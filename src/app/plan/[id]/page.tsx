@@ -12,10 +12,11 @@ import { SignupGate } from "@/components/signup-gate";
 import { hasLiveTables, TableAvailability, TableAvailabilityLoading } from "@/components/table-availability";
 import { button } from "@/components/ui";
 import { isAdminEmail } from "@/lib/admin";
+import { curateNight, sharedCuration } from "@/lib/ai/curate";
 import { bookingFact, bookingTarget, type BookingRequest } from "@/lib/booking/links";
-import { clock, friendlyTime, londonToday, longDate, priceBandLabel, priceLine } from "@/lib/format";
-import { decodeAnswers, encodeAnswers, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
-import { buildPlan, type PlannedStop } from "@/lib/plan/build";
+import { clock, friendlyTime, londonToday, longDate, priceLine } from "@/lib/format";
+import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
+import { buildPlan, type Curated, type ExtraCard, type Plan, type PlannedStop } from "@/lib/plan/build";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
 import { isSharedLink, sharePath } from "@/lib/plan/share";
 import { photo, type Photo } from "@/lib/photos";
@@ -49,7 +50,21 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   if (!answers) notFound();
 
   const [candidates, viewer] = await Promise.all([planCandidates(answers), planViewer(answers.date)]);
-  const plan = buildPlan(answers, candidates, listAreas(), londonToday());
+  const sharedLink = isSharedLink(id, query.s);
+  // Opened from the Control Center to see someone else's plan: don't save it to the admin's own account.
+  const adminView = query.admin === "1" && isAdminEmail(viewer.user?.email);
+
+  // Claude's picks, for signed-in people only. Usually already stored by the time
+  // they get here (sign-up and "Show my night" start it); otherwise this waits a few
+  // seconds at most, then shows the scored plan. Friends on a shared link and the
+  // admin get stored reasons only, never a new AI call.
+  const curated: Curated | null =
+    viewer.user && !adminView
+      ? await curateNight(viewer.user.id, answers, 5000)
+      : sharedLink || adminView
+        ? await sharedCuration(answers)
+        : null;
+  const plan = buildPlan(answers, candidates, listAreas(), londonToday(), curated ?? undefined);
   const filledStops = plan.stops.filter((s) => s.venue);
   const hasAnyVenue = filledStops.length > 0;
   const firstVenueArea = filledStops[0]?.venue?.areaSlug;
@@ -62,9 +77,13 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   // Signed-out guests see an outline of the night and a sign-up pop-up, unless a
   // friend shared the plan with them. The venues themselves never reach their browser.
   // An empty plan isn't worth signing up for, so that shows as normal.
-  const locked = authConfigured && !viewer.user && hasAnyVenue && !isSharedLink(id, query.s);
-  // Opened from the Control Center to see someone else's plan: don't save it to the admin's own account.
-  const adminView = query.admin === "1" && isAdminEmail(viewer.user?.email);
+  const locked = authConfigured && !viewer.user && hasAnyVenue && !sharedLink;
+  // The shared link pins the venues shown here, so friends see the same night.
+  const pinned: Answers = {
+    ...answers,
+    swaps: Object.fromEntries(filledStops.map((s) => [s.stop, s.venue!.slug])),
+  };
+  const shareKey = hasAnyVenue ? encodeAnswers(pinned) : id;
 
   if (locked) {
     const count = filledStops.length;
@@ -75,7 +94,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
         <div className="mx-auto max-w-7xl px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-32">
           <PlanTeaser stops={filledStops} />
         </div>
-        <SignupGate next={`/plan/${id}`} summary={summary} editHref={`/plan?edit=${id}`} />
+        <SignupGate next={`/plan/${id}`} summary={summary} editHref={`/plan?edit=${id}`} planKey={id} />
       </>
     );
   }
@@ -84,7 +103,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
     <>
       <PlanHero answers={answers} heroPhoto={heroPhoto}>
         <div className="mt-8 flex flex-wrap gap-3">
-          <CopyLinkButton path={sharePath(id)} />
+          <CopyLinkButton path={sharePath(shareKey)} />
           <Link href={`/plan?edit=${id}`} className={button.ghost}>
             Change answers
           </Link>
@@ -100,6 +119,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
 
       <div className="mx-auto grid max-w-7xl gap-16 px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-32 lg:grid-cols-[1.4fr_1fr] lg:gap-24">
         <section aria-label="Itinerary">
+          {plan.intro && <p className="mb-12 max-w-xl text-xl font-light text-white/85">{plan.intro}</p>}
           <NightLine
             stops={plan.stops}
             renderDetails={(s) => (
@@ -165,6 +185,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
               </p>
             )}
           />
+          {plan.extra && <ExtraCardView extra={plan.extra} plan={plan} planKey={id} swapHref={swapHref} />}
           <p className="text-sm text-ash">
             Times include travel between stops. Walking times are estimates.
             {!usingSampleData && " Venue details come from Foursquare unless we've checked the place ourselves."}
@@ -194,7 +215,7 @@ function PlanHero({ answers, heroPhoto, children }: { answers: Answers; heroPhot
       <p className="mt-4 text-lg font-light text-white/80">
         {longDate(answers.date)} in {whereLabel(answers.area)}. {answers.partySize}{" "}
         {answers.partySize === 1 ? "person" : "people"},{" "}
-        <span className="whitespace-nowrap">{priceBandLabel(answers.budget)}</span>.
+        <span className="whitespace-nowrap">{budgetBand(answers).label.replace(/^U/, "u")} a head</span>.
       </p>
       {children}
     </PhotoHero>
@@ -249,6 +270,42 @@ function BookingLink({ venue, request, stop, planKey }: { venue: Venue; request:
       {target.label}
       <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
     </OutboundLink>
+  );
+}
+
+// The one optional card at the end of the night: a step up, or a way to save.
+function ExtraCardView({
+  extra,
+  plan,
+  planKey,
+  swapHref,
+}: {
+  extra: ExtraCard;
+  plan: Plan;
+  planKey: string;
+  swapHref: (stop: PlannedStop, slug: string) => string;
+}) {
+  const stop = plan.stops.find((s) => s.stop === extra.stop)!;
+  const sameVenue = stop.venue?.slug === extra.venue.slug;
+  return (
+    <aside className="mb-12 max-w-xl border border-line p-6 sm:p-8">
+      <p className="text-xs tracking-[0.3em] text-ash">{extra.kind === "upgrade" ? "MAKE IT BIGGER" : "SAVE A LITTLE"}</p>
+      <p className="mt-3 text-lg font-light">{extra.line}</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        {sameVenue ? (
+          <BookingLink
+            venue={extra.venue}
+            stop={extra.stop}
+            planKey={planKey}
+            request={{ date: plan.answers.date, time: clock(stop.arrive), partySize: plan.answers.partySize }}
+          />
+        ) : (
+          <Link href={swapHref(stop, extra.venue.slug)} scroll={false} className={button.ghost}>
+            Swap to {extra.venue.name}
+          </Link>
+        )}
+      </div>
+    </aside>
   );
 }
 

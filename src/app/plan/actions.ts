@@ -1,8 +1,27 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { Stop } from "@/lib/plan/answers";
+import { curateNight } from "@/lib/ai/curate";
+import { decodeAnswers, type Stop } from "@/lib/plan/answers";
 import { serverSupabase } from "@/lib/supabase/server";
+
+// How long sign-in (or "Show my night") waits for Claude before moving on. If Claude
+// is slower, the plan page picks up the result when it lands.
+const prepareWaitMs = 4500;
+
+/**
+ * Curates the night for a plan id the moment the person is signed in, so the plan
+ * page opens with Claude's picks already stored. Does nothing for signed-out guests:
+ * AI only ever runs for an account.
+ */
+export async function prepareNight(planKey: string): Promise<boolean> {
+  const answers = decodeAnswers(planKey);
+  if (!answers) return false;
+  const supabase = await serverSupabase();
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+  if (!user) return false;
+  return Boolean(await curateNight(user.id, answers, prepareWaitMs));
+}
 
 export type BookingInput = { venueSlug: string; nightDate: string; stop: Stop; partySize: number; planKey: string };
 

@@ -43,7 +43,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
                 <span className={`self-center text-sm ${c.muted}`}>
                   {s.travel.mode === "walk"
                     ? `${s.travel.minutes} minute walk`
-                    : `About ${s.travel.minutes} minutes by Tube or taxi`}
+                    : `About ${s.travel.minutes} minutes by ${s.travel.mode === "cab" ? "cab" : "Tube"}`}
                 </span>
               </div>
             )}

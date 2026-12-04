@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { prepareNight } from "@/app/plan/actions";
 import { AuthForm } from "@/components/auth-form";
 
 // The pop-up over a signed-out guest's plan. It can't be closed: the plan behind it
 // is only a blurred outline until they create an account or sign in, and then the
 // page reloads with the full night. "Change answers" is the way out.
-export function SignupGate({ next, summary, editHref }: { next: string; summary: string; editHref: string }) {
+export function SignupGate({ next, summary, editHref, planKey }: { next: string; summary: string; editHref: string; planKey: string }) {
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const panel = useRef<HTMLDivElement>(null);
 
@@ -39,7 +40,7 @@ export function SignupGate({ next, summary, editHref }: { next: string; summary:
           {summary} We&apos;ll keep it in your account, along with every night you plan after it.
         </p>
 
-        <AuthForm key={mode} mode={mode} next={next} onSwitchMode={setMode} />
+        <AuthForm key={mode} mode={mode} next={next} onSwitchMode={setMode} onSignedIn={() => prepareNight(planKey)} />
 
         <p className="mt-6 border-t border-line pt-5 text-sm text-ash">
           <Link href={editHref} className="hover:text-white">

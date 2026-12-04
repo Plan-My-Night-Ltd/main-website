@@ -23,18 +23,31 @@ type Props = {
   linkError?: boolean;
   /** When given, the "sign in instead" link switches mode in place (used by the sign-up pop-up). */
   onSwitchMode?: (mode: Mode) => void;
+  /** Runs once signed in, before going on to `next` (the plan pop-up uses it to have Claude curate the night). */
+  onSignedIn?: () => Promise<unknown>;
 };
 
-export function AuthForm({ mode, next, linkError, onSwitchMode }: Props) {
+export function AuthForm({ mode, next, linkError, onSwitchMode, onSignedIn }: Props) {
   const router = useRouter();
   const supabase = browserSupabase();
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(
     linkError ? "That link has expired or was already used. Sign in again, or request a new link." : null,
   );
   const [checkEmail, setCheckEmail] = useState<string | null>(null);
 
   const callback = (path: string) => `${window.location.origin}/auth/callback?next=${encodeURIComponent(path)}`;
+
+  // Signed in: give onSignedIn a moment (it has its own time limit), then go on whatever happens.
+  async function goOn() {
+    if (onSignedIn) {
+      setPreparing(true);
+      await onSignedIn().catch(() => undefined);
+    }
+    router.push(next);
+    router.refresh();
+  }
 
   const notConnected = "Accounts aren't switched on in this preview yet. They'll work once Supabase is connected.";
 
@@ -71,8 +84,7 @@ export function AuthForm({ mode, next, linkError, onSwitchMode }: Props) {
         setBusy(false);
         return;
       }
-      router.push(next);
-      router.refresh();
+      await goOn();
       return;
     }
 
@@ -91,8 +103,7 @@ export function AuthForm({ mode, next, linkError, onSwitchMode }: Props) {
       return;
     }
     if (data.session) {
-      router.push(next);
-      router.refresh();
+      await goOn();
     } else {
       setCheckEmail(email);
       setBusy(false);
@@ -166,7 +177,7 @@ export function AuthForm({ mode, next, linkError, onSwitchMode }: Props) {
           </p>
         )}
         <button type="submit" disabled={busy} className={`${button.ghost} w-full`}>
-          {busy ? "One moment…" : mode === "login" ? "Sign in" : "Create account"}
+          {preparing ? "Building your night…" : busy ? "One moment…" : mode === "login" ? "Sign in" : "Create account"}
         </button>
       </form>
 

@@ -182,7 +182,15 @@ const vibeRules: [string, RegExp][] = [
   ["rowdy", /dive bar|sports bar|karaoke|beer hall|rowdy|\bloud\b|cheap drinks|happy hour/i],
   ["romantic", /wine bar|romantic|good for dates|date night|intimate|candle|\bcute\b/i],
   ["relaxed", /relaxed|chill|quiet|laid.back|calm|beer garden|\bgardens?\b|cosy|cozy|\bcasual\b/i],
+  ["aesthetic", /instagram|design|beautiful|art deco|stylish|decor/i],
+  ["dancing", /night ?club|dance ?floor|dancing|\bdj\b|disco/i],
+  ["live-music", /live music|music venue|jazz|blues|piano bar|live bands?|cabaret/i],
+  ["groups", /good for groups|large groups|group dining|private (dining|room)|beer hall/i],
 ];
+
+// An address on a high floor ("Level 39", "12th Floor") or a roof is a strong hint of
+// views, even when Foursquare's categories don't say rooftop.
+const highUp = /\b(roof|rooftop)\b|\bsky ?(garden|bar|pod|lounge|terrace|light)\b|\b(level|floor)\s*([5-9]|\d{2,})\b|\b([5-9]|\d{2,})(st|nd|rd|th)\s+floor\b/i;
 const musicRules: [string, RegExp][] = [
   ["live-jazz", /jazz|blues|live music|music venue|piano bar/i],
   ["house-techno", /techno|house music|electronic|\bedm\b/i],
@@ -273,7 +281,9 @@ function toRow({ place: p, types }: Found): { row: Row; hours: ReturnType<typeof
       rating: p.rating ?? null,
       fsq_categories: categories,
       fsq_tastes: p.tastes ?? [],
-      auto_vibe_tags: tagsFrom(vibeRules, texts),
+      auto_vibe_tags: [
+        ...new Set([...tagsFrom(vibeRules, texts), ...(highUp.test(`${p.name} ${p.location?.address ?? ""}`) ? ["views"] : [])]),
+      ],
       auto_music_tags: type === "restaurant" ? [] : tagsFrom(musicRules, texts),
       website_url: p.website ?? null,
       last_seen_at: runStart.toISOString(),

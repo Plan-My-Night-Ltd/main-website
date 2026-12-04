@@ -34,8 +34,12 @@ export type Venue = {
   nearestTube?: string;
   priceBand?: 1 | 2 | 3 | 4;
   pricePerHeadGbp?: number; // checked
-  vibeTags: string[]; // hand-set and inferred tags together
+  vibeTags: string[]; // hand-set, rule-inferred and Claude's tags together
   musicTags: string[];
+  categories?: string[]; // Foursquare's, most specific first
+  tastes?: string[]; // Foursquare's "tastes", e.g. "cocktails", "rooftop", "cozy"
+  aiSetting?: "rooftop" | "upper-floor" | "ground" | "basement"; // from Claude's tagging, when it could tell
+  aiSummary?: string; // one line from Claude's tagging, used until someone writes a description
   cuisine?: string;
   dressCode?: string; // checked
   doorPolicy?: string; // checked

@@ -3,16 +3,25 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { prepareNight } from "@/app/plan/actions";
 import { button } from "@/components/ui";
 import {
-  budgetOptions,
+  budgetBands,
+  cuisineOptions,
   encodeAnswers,
+  energyOptions,
   groupOptions,
+  kindOptions,
+  maxPartySize,
   musicOptions,
-  nightShapes,
+  needsCuisine,
+  needsMusic,
+  stopsFor,
+  transportOptions,
   vibeOptions,
   type Answers,
 } from "@/lib/plan/answers";
+import { useUser } from "@/lib/supabase/use-user";
 
 export type DateOption = { value: string; label: string };
 type AreaOption = { slug: string; name: string };
@@ -23,25 +32,32 @@ type Props = {
   initial: Partial<Answers>;
 };
 
-type StepId = "when" | "shape" | "who" | "where" | "budget" | "vibe" | "music";
+type StepId = "where" | "when" | "who" | "kind" | "budget" | "mood" | "details";
 
 const startTimes = ["18:00", "19:00", "19:30", "20:00", "21:00", "22:00"];
-const maxVibes = 3;
+
+function stepsFor(a: Partial<Answers>): StepId[] {
+  const details = needsCuisine(a) || needsMusic(a);
+  return ["where", "when", "who", "kind", "budget", "mood", ...(details ? (["details"] as const) : [])];
+}
 
 export function Questionnaire({ dateOptions, areas, initial }: Props) {
   const router = useRouter();
+  const user = useUser();
   const [a, setA] = useState<Partial<Answers>>({
     date: dateOptions[0].value,
     start: "19:30",
+    transport: "tube",
     partySize: 2,
     vibes: [],
+    cuisine: "any",
+    music: "any",
     ...initial,
   });
   const [stepIndex, setStepIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
-  const needsMusic = !a.stops || a.stops.some((s) => s !== "dinner");
-  const steps: StepId[] = ["when", "shape", "who", "where", "budget", "vibe", ...(needsMusic ? (["music"] as const) : [])];
+  const steps = stepsFor(a);
   const step = steps[Math.min(stepIndex, steps.length - 1)];
   const isLast = stepIndex >= steps.length - 1;
 
@@ -52,39 +68,46 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
   function next(patch: Partial<Answers> = {}) {
     const merged = { ...a, ...patch };
     setA(merged);
-    const musicNeeded = merged.stops?.some((s) => s !== "dinner") ?? true;
-    const total = 6 + (musicNeeded ? 1 : 0);
-    if (stepIndex + 1 >= total) finish(merged);
+    if (stepIndex + 1 >= stepsFor(merged).length) finish(merged);
     else {
       setStepIndex(stepIndex + 1);
       window.scrollTo({ top: 0 });
     }
   }
 
-  function finish(final: Partial<Answers>) {
+  async function finish(final: Partial<Answers>) {
     setSubmitting(true);
+    const kind = final.kind!;
     const answers: Answers = {
       date: final.date!,
       start: final.start!,
-      stops: final.stops!,
-      group: final.group!,
-      partySize: final.partySize ?? 2,
       area: final.area ?? "anywhere",
+      transport: final.transport ?? "tube",
+      group: final.group!,
+      partySize: final.group === "solo" ? 1 : (final.partySize ?? 2),
+      kind,
+      stops: stopsFor(kind),
       budget: final.budget!,
+      energy: final.energy!,
       vibes: final.vibes ?? [],
-      music: final.music ?? "any",
+      cuisine: needsCuisine(final) ? (final.cuisine ?? "any") : "any",
+      music: needsMusic(final) ? (final.music ?? "any") : "any",
     };
-    router.push(`/plan/${encodeAnswers(answers)}`);
+    const key = encodeAnswers(answers);
+    // Signed in: Claude curates the night now, so the plan opens ready. Signed out:
+    // nothing runs until they create an account from the plan page.
+    if (user) await prepareNight(key).catch(() => undefined);
+    router.push(`/plan/${key}`);
   }
 
   const canContinue: Record<StepId, boolean> = {
-    when: Boolean(a.date && a.start),
-    shape: Boolean(a.stops),
-    who: Boolean(a.group),
     where: Boolean(a.area),
+    when: Boolean(a.date && a.start && a.transport),
+    who: Boolean(a.group),
+    kind: Boolean(a.kind),
     budget: Boolean(a.budget),
-    vibe: true,
-    music: Boolean(a.music),
+    mood: Boolean(a.energy),
+    details: true,
   };
 
   return (
@@ -116,83 +139,8 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
       </div>
 
       <div className="mt-12 sm:mt-16" key={step}>
-        {step === "when" && (
-          <Question title="Which night?">
-            <Choices>
-              {dateOptions.map((d) => (
-                <Chip key={d.value} selected={a.date === d.value} onClick={() => update({ date: d.value })}>
-                  {d.label}
-                </Chip>
-              ))}
-            </Choices>
-            <label className="mt-5 flex items-center gap-3 text-sm text-ash">
-              Or pick a date
-              <input
-                type="date"
-                min={dateOptions[0].value}
-                value={a.date}
-                onChange={(e) => e.target.value && update({ date: e.target.value })}
-                className="border-0 border-b border-white/30 bg-transparent px-0 py-1.5 text-white focus:border-white focus:outline-none"
-              />
-            </label>
-            <h3 className="mt-12 text-xl font-light">What time would you like to start?</h3>
-            <div className="mt-5">
-              <Choices>
-                {startTimes.map((t) => (
-                  <Chip key={t} selected={a.start === t} onClick={() => update({ start: t })}>
-                    {formatStart(t)}
-                  </Chip>
-                ))}
-              </Choices>
-            </div>
-          </Question>
-        )}
-
-        {step === "shape" && (
-          <Question title="What kind of night?">
-            <Options>
-              {nightShapes.map((n) => (
-                <Option
-                  key={n.label}
-                  label={n.label}
-                  hint={n.hint}
-                  selected={a.stops?.join() === n.stops.join()}
-                  onClick={() => next({ stops: n.stops })}
-                />
-              ))}
-            </Options>
-          </Question>
-        )}
-
-        {step === "who" && (
-          <Question title="Who's coming?">
-            <Options>
-              {groupOptions.map((g) => (
-                <Option
-                  key={g.value}
-                  label={g.label}
-                  hint={g.hint}
-                  selected={a.group === g.value}
-                  onClick={() =>
-                    update({
-                      group: g.value,
-                      partySize: g.value === "solo" ? 1 : g.value === "date" ? 2 : Math.max(a.partySize ?? 2, 2),
-                    })
-                  }
-                />
-              ))}
-            </Options>
-            {a.group && a.group !== "solo" && a.group !== "date" && (
-              <div className="mt-10 flex items-center gap-6">
-                <span className="text-xl font-light">How many of you?</span>
-                <Stepper value={a.partySize ?? 2} onChange={(n) => update({ partySize: n })} />
-              </div>
-            )}
-          </Question>
-        )}
-
         {step === "where" && (
-          <Question title="Where in London?" hint="We'll keep every stop within walking distance where we can.">
+          <Question title="Where in London?" hint="We'll keep the stops close together.">
             <div className="grid gap-px border-y border-line bg-line sm:grid-cols-2">
               <Option
                 label="Anywhere central"
@@ -218,10 +166,94 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
           </Question>
         )}
 
-        {step === "budget" && (
-          <Question title="What would you like to spend?" hint="Per person, at each stop.">
+        {step === "when" && (
+          <Question title="Which night?">
+            <Choices>
+              {dateOptions.map((d) => (
+                <Chip key={d.value} selected={a.date === d.value} onClick={() => update({ date: d.value })}>
+                  {d.label}
+                </Chip>
+              ))}
+            </Choices>
+            <label className="mt-5 flex items-center gap-3 text-sm text-ash">
+              Or pick a date
+              <input
+                type="date"
+                min={dateOptions[0].value}
+                value={a.date}
+                onChange={(e) => e.target.value && update({ date: e.target.value })}
+                className="border-0 border-b border-white/30 bg-transparent px-0 py-1.5 text-white focus:border-white focus:outline-none"
+              />
+            </label>
+            <SubQuestion title="What time would you like to start?">
+              <Choices>
+                {startTimes.map((t) => (
+                  <Chip key={t} selected={a.start === t} onClick={() => update({ start: t })}>
+                    {formatStart(t)}
+                  </Chip>
+                ))}
+              </Choices>
+            </SubQuestion>
+            <SubQuestion title="How are you getting around?">
+              <Choices>
+                {transportOptions.map((t) => (
+                  <Chip key={t.value} selected={a.transport === t.value} onClick={() => update({ transport: t.value })}>
+                    {t.label}
+                  </Chip>
+                ))}
+              </Choices>
+              <p className="mt-3 text-sm text-ash">{transportOptions.find((t) => t.value === a.transport)?.hint}</p>
+            </SubQuestion>
+          </Question>
+        )}
+
+        {step === "who" && (
+          <Question title="Who's coming?">
             <Options>
-              {budgetOptions.map((b) => (
+              {groupOptions.map((g) => (
+                <Option
+                  key={g.value}
+                  label={g.label}
+                  hint={g.hint}
+                  selected={a.group === g.value}
+                  onClick={() =>
+                    g.value === "solo"
+                      ? next({ group: "solo", partySize: 1 })
+                      : update({ group: g.value, partySize: Math.max(a.partySize ?? 2, 2) })
+                  }
+                />
+              ))}
+            </Options>
+            {a.group && a.group !== "solo" && (
+              <div className="mt-10 flex flex-wrap items-center gap-6">
+                <span className="text-xl font-light">How many of you?</span>
+                <Stepper value={a.partySize ?? 2} min={2} max={maxPartySize} onChange={(n) => update({ partySize: n })} />
+              </div>
+            )}
+          </Question>
+        )}
+
+        {step === "kind" && (
+          <Question title="What kind of night?">
+            <Options>
+              {kindOptions.map((k) => (
+                <Option
+                  key={k.value}
+                  label={k.label}
+                  hint={k.hint}
+                  selected={a.kind === k.value}
+                  // The budget bands mean different things for each kind, so a change asks again.
+                  onClick={() => next({ kind: k.value, budget: a.kind === k.value ? a.budget : undefined })}
+                />
+              ))}
+            </Options>
+          </Question>
+        )}
+
+        {step === "budget" && a.kind && (
+          <Question title="What would you like to spend?" hint="Per person, for the whole night.">
+            <Options>
+              {budgetBands[a.kind].map((b) => (
                 <Option
                   key={b.value}
                   label={b.label}
@@ -234,43 +266,71 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
           </Question>
         )}
 
-        {step === "vibe" && (
-          <Question title="How should it feel?" hint={`Choose up to ${maxVibes}, or skip.`}>
-            <Choices>
-              {vibeOptions.map((v) => {
-                const selected = a.vibes?.includes(v.value) ?? false;
-                const full = (a.vibes?.length ?? 0) >= maxVibes;
-                return (
-                  <Chip
-                    key={v.value}
-                    selected={selected}
-                    disabled={!selected && full}
-                    onClick={() =>
-                      update({
-                        vibes: selected ? a.vibes!.filter((x) => x !== v.value) : [...(a.vibes ?? []), v.value],
-                      })
-                    }
-                  >
-                    {v.label}
-                  </Chip>
-                );
-              })}
-            </Choices>
+        {step === "mood" && (
+          <Question title="Set the mood">
+            <h3 className="text-xl font-light">Energy</h3>
+            <div className="mt-5 grid grid-cols-2 gap-px border-y border-line bg-line">
+              {energyOptions.map((e) => (
+                <Option key={e.value} label={e.label} hint={e.hint} selected={a.energy === e.value} onClick={() => update({ energy: e.value })} />
+              ))}
+            </div>
+            <SubQuestion title="Vibe" hint="Optional. Choose any that appeal.">
+              <Choices>
+                {vibeOptions.map((v) => {
+                  const selected = a.vibes?.includes(v.value) ?? false;
+                  return (
+                    <Chip
+                      key={v.value}
+                      selected={selected}
+                      onClick={() =>
+                        update({
+                          vibes: selected ? a.vibes!.filter((x) => x !== v.value) : [...(a.vibes ?? []), v.value],
+                        })
+                      }
+                    >
+                      {v.label}
+                    </Chip>
+                  );
+                })}
+              </Choices>
+            </SubQuestion>
           </Question>
         )}
 
-        {step === "music" && (
-          <Question title="What would you like to hear?">
-            <Options>
-              {musicOptions.map((m) => (
-                <Option key={m.value} label={m.label} selected={a.music === m.value} onClick={() => next({ music: m.value })} />
+        {step === "details" && (
+          <Question title="A few details">
+            {needsCuisine(a) && (
+              <>
+                <h3 className="text-xl font-light">Any food you&apos;re after?</h3>
+                <div className="mt-5">
+                  <Choices>
+                    {cuisineOptions.map((c) => (
+                      <Chip key={c.value} selected={a.cuisine === c.value} onClick={() => update({ cuisine: c.value })}>
+                        {c.label}
+                      </Chip>
+                    ))}
+                  </Choices>
+                </div>
+              </>
+            )}
+            {needsMusic(a) &&
+              (needsCuisine(a) ? (
+                <SubQuestion title="What would you like to dance to?">
+                  <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
+                </SubQuestion>
+              ) : (
+                <>
+                  <h3 className="text-xl font-light">What would you like to dance to?</h3>
+                  <div className="mt-5">
+                    <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
+                  </div>
+                </>
               ))}
-            </Options>
           </Question>
         )}
       </div>
 
-      {(step === "when" || step === "who" || step === "vibe" || isLast) && (
+      {(step === "when" || step === "who" || step === "mood" || isLast) && (
         <div className="mt-14">
           <button
             type="button"
@@ -278,10 +338,32 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
             onClick={() => (isLast ? finish(a) : next())}
             className={`${button.light} w-full sm:w-auto sm:min-w-48`}
           >
-            {submitting ? "Planning your night…" : isLast ? "Show my night" : step === "vibe" && !a.vibes?.length ? "Skip" : "Continue"}
+            {submitting ? "Planning your night…" : isLast ? "Show my night" : "Continue"}
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function MusicChoices({ value, onChange }: { value?: Answers["music"]; onChange: (m: Answers["music"]) => void }) {
+  return (
+    <Choices>
+      {musicOptions.map((m) => (
+        <Chip key={m.value} selected={value === m.value} onClick={() => onChange(m.value)}>
+          {m.label}
+        </Chip>
+      ))}
+    </Choices>
+  );
+}
+
+function SubQuestion({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="mt-12">
+      <h3 className="text-xl font-light">{title}</h3>
+      {hint && <p className="mt-2 text-sm text-ash">{hint}</p>}
+      <div className="mt-5">{children}</div>
     </div>
   );
 }
@@ -380,17 +462,17 @@ function Chip({
   );
 }
 
-function Stepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+function Stepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (n: number) => void }) {
   const btn = "size-11 rounded-full border border-white/30 text-xl font-light hover:border-white disabled:opacity-30";
   return (
     <div className="flex items-center gap-4">
-      <button type="button" className={btn} aria-label="Fewer people" disabled={value <= 2} onClick={() => onChange(value - 1)}>
+      <button type="button" className={btn} aria-label="Fewer people" disabled={value <= min} onClick={() => onChange(value - 1)}>
         −
       </button>
       <span className="w-8 text-center text-2xl font-light tabular-nums" aria-live="polite">
         {value}
       </span>
-      <button type="button" className={btn} aria-label="More people" disabled={value >= 30} onClick={() => onChange(value + 1)}>
+      <button type="button" className={btn} aria-label="More people" disabled={value >= max} onClick={() => onChange(value + 1)}>
         +
       </button>
     </div>

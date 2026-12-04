@@ -1,0 +1,383 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { chatModel, recordUsage, supportsFallbacks } from "@/lib/ai/config";
+import { cachedCuration, curateNight, saveCuration } from "@/lib/ai/curate";
+import { timeText, venueDetails, venueLine } from "@/lib/ai/venue-text";
+import { londonToday, longDate } from "@/lib/format";
+import {
+  budgetBand,
+  cuisineOptions,
+  encodeAnswers,
+  energyOptions,
+  groupOptions,
+  kindOptions,
+  maxPartySize,
+  musicOptions,
+  normalizeAnswers,
+  stopLabel,
+  stopOrder,
+  transportOptions,
+  vibeOptions,
+  type Answers,
+  type Stop,
+} from "@/lib/plan/answers";
+import { buildPlan, shortlist, type Curated, type Plan } from "@/lib/plan/build";
+import { searchKey, whereLabel } from "@/lib/plan/describe";
+import { findVenuesByName, getArea, getVenue, listAreas, planCandidates } from "@/lib/venues";
+
+// The chat on the plan page. The guest asks for changes ("more of a lads' night",
+// "somewhere cheaper for drinks") or asks about the venues, and Claude answers,
+// searching our venues and rebuilding the plan with tools. Every venue it can pick
+// comes from the same checked shortlists as the plan itself.
+
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+export type ChatEvent =
+  | { t: "text"; v: string }
+  | { t: "status"; v: string }
+  | { t: "plan"; key: string }
+  | { t: "error"; v: string }
+  | { t: "done" };
+
+const maxToolRounds = 5;
+
+const stopEnum = ["dinner", "drinks", "club"] as const;
+
+const tools: Anthropic.Beta.BetaTool[] = [
+  {
+    name: "find_venues",
+    description:
+      "Search our venues for one stop of the night. Returns a shortlist of venues that are open when the guest would arrive, near the area and budget, each with its facts. Use it before choosing a different venue, and to answer questions like 'anywhere with a rooftop near here?'. Overrides apply to this search only; to change the plan, call update_plan.",
+    eager_input_streaming: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        stop: { type: "string", enum: [...stopEnum], description: "dinner = restaurant, drinks = bar, club = dancing" },
+        area: { type: "string", description: "Area slug (see the list in the instructions), 'region:central', or 'anywhere'. Leave out to keep the plan's area." },
+        budget: { type: "integer", enum: [1, 2, 3, 4], description: "Budget level, 1 lowest to 4 highest. Leave out to keep the plan's." },
+        energy: { type: "string", enum: energyOptions.map((e) => e.value) },
+        vibes: { type: "array", items: { type: "string", enum: vibeOptions.map((v) => v.value) } },
+        group: { type: "string", enum: groupOptions.map((g) => g.value) },
+        cuisine: { type: "string", enum: cuisineOptions.map((c) => c.value) },
+        music: { type: "string", enum: musicOptions.map((m) => m.value) },
+        keywords: { type: "string", description: "Optional words to look for in names, categories and tastes, e.g. 'karaoke', 'oysters', 'sports'." },
+      },
+      required: ["stop"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "venue_details",
+    description: "Everything we hold on one venue: categories, price, rating, address, hours for each day, booking, dress code and notes. Use it to answer questions about a venue.",
+    eager_input_streaming: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", description: "The venue's slug, shown in [brackets]." },
+        name: { type: "string", description: "The venue's name, if you don't have its slug." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "update_plan",
+    description:
+      "Change the guest's plan. `changes` updates their answers (the night is then re-planned around them); `picks` sets specific venues for stops, using slugs from find_venues or the plan. Give a reason for each pick, written to the guest. Returns the new itinerary, which the guest sees straight away.",
+    eager_input_streaming: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        changes: {
+          type: "object",
+          properties: {
+            area: { type: "string" },
+            transport: { type: "string", enum: transportOptions.map((t) => t.value) },
+            start: { type: "string", description: "HH:MM, 24-hour" },
+            group: { type: "string", enum: groupOptions.map((g) => g.value) },
+            partySize: { type: "integer", minimum: 1, maximum: maxPartySize },
+            kind: { type: "string", enum: kindOptions.map((k) => k.value) },
+            budget: { type: "integer", enum: [1, 2, 3, 4] },
+            energy: { type: "string", enum: energyOptions.map((e) => e.value) },
+            vibes: { type: "array", items: { type: "string", enum: vibeOptions.map((v) => v.value) } },
+            cuisine: { type: "string", enum: cuisineOptions.map((c) => c.value) },
+            music: { type: "string", enum: musicOptions.map((m) => m.value) },
+          },
+          additionalProperties: false,
+        },
+        picks: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              stop: { type: "string", enum: [...stopEnum] },
+              slug: { type: "string" },
+              reason: { type: "string", description: "One sentence, at most 25 words, to the guest." },
+            },
+            required: ["stop", "slug", "reason"],
+            additionalProperties: false,
+          },
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+];
+
+function systemPrompt(): string {
+  const areas = listAreas()
+    .map((a) => `${a.slug} (${a.name})`)
+    .join(", ");
+  return `You're the PlanMyNights concierge, a friend who knows London's restaurants, bars and clubs. You're talking to a guest on the page showing their planned night out. You can change the plan with your tools, and answer questions about the venues in it.
+
+What you can do:
+- Change the night when they ask ("more of a lads' night", "somewhere cheaper for drinks", "we want to dance", "move it to Shoreditch"). Work out which answers or venues that means, use find_venues to see real options when you're choosing venues yourself, then call update_plan. Changing answers alone re-plans the night; add picks when you've chosen specific venues.
+- Answer questions about the venues using venue_details and the facts in the plan. If we don't hold a fact (a menu, an event, whether there's a DJ that night), say so plainly and suggest checking the venue's website or calling them.
+
+How to interpret requests: "lads' night", "the boys", "the girls" means friends, buzzy and lively, good for a group, usually drinks with dancing later. "Fun night out" means buzzier energy and often dancing. "Romantic", "anniversary" means a date. "Classy", "fancy", "treat" means a higher budget and an aesthetic vibe. "Cheaper" means one budget level down. A club needs the full night (kind "full"); dancing at bars without a club is energy "dancing".
+
+Rules:
+- Only recommend venues from our tools and the plan, by name. Never invent venues, prices, dishes, events or opening times. A careful inference is fine if you say it is one: a bar on a high floor or a rooftop should have views.
+- Keep replies short: two to four sentences unless they ask for more. British English, warm and plain. No exclamation marks, no lists of more than three items, no markdown headings.
+- After update_plan, tell them what changed in a sentence or two. The page updates on its own.
+- If they ask for something outside planning a night out in London, steer back politely.
+
+Area slugs: ${areas}. Budget levels run 1 to 4; what they mean in pounds depends on the kind of night (shown in the plan).`;
+}
+
+function label<T extends { value: string; label: string }>(list: T[], v: string): string {
+  return list.find((o) => o.value === v)?.label ?? v;
+}
+
+function describeAnswers(a: Answers): string {
+  return [
+    `${longDate(a.date)}, from ${a.start}, in ${whereLabel(a.area)} (area: ${a.area}), getting around by ${a.transport}.`,
+    `Who: ${label(groupOptions, a.group)}, ${a.partySize} ${a.partySize === 1 ? "person" : "people"}. Kind: ${label(kindOptions, a.kind)} (kind ${a.kind}).`,
+    `Budget level ${a.budget}: ${budgetBand(a).label} per person for the night. Energy: ${label(energyOptions, a.energy)}. Vibe: ${a.vibes.map((v) => label(vibeOptions, v)).join(", ") || "none"}.`,
+    a.stops.includes("dinner") ? `Cuisine: ${label(cuisineOptions, a.cuisine)}.` : "",
+    a.energy === "dancing" ? `Music: ${label(musicOptions, a.music)}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function describePlan(plan: Plan): string {
+  const lines = [`The guest's answers: ${describeAnswers(plan.answers)}`, "", "The plan as they see it now:"];
+  for (const s of plan.stops) {
+    if (!s.venue) {
+      lines.push(`- ${stopLabel[s.stop]}: nothing found that fits.`);
+      continue;
+    }
+    lines.push(`- ${stopLabel[s.stop]} at ${timeText(s.arrive)} until ${timeText(s.leave ?? s.arrive)}: ${venueLine(s.venue, [`open until ${timeText(s.closes ?? 0)}`])}`);
+    if (s.reason) lines.push(`  Why we chose it: ${s.reason}`);
+    if (s.alternatives.length) lines.push(`  Alternatives offered: ${s.alternatives.map((v) => `${v.name} [${v.slug}]`).join(", ")}`);
+  }
+  if (plan.extra) lines.push("", `Extra card shown: ${plan.extra.kind}, ${plan.extra.line}`);
+  return lines.join("\n");
+}
+
+/** The current plan for a key, as the page shows it to a signed-in guest (stored picks only, no new AI call). */
+async function currentPlan(userId: string, answers: Answers): Promise<Plan> {
+  const [candidates, curated] = await Promise.all([planCandidates(answers), cachedCuration(userId, answers)]);
+  return buildPlan(answers, candidates, listAreas(), londonToday(), curated ?? undefined);
+}
+
+type Input = Record<string, unknown>;
+
+function validArea(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  if (v === "anywhere" || /^region:(central|east|west|south|north)$/.test(v) || getArea(v)) return v;
+  return undefined;
+}
+
+/** Answers with the overrides a tool asked for, checked. Unknown values are dropped. */
+function withChanges(answers: Answers, changes: Input): Answers {
+  const merged: Record<string, unknown> = { ...answers, swaps: undefined };
+  for (const [k, v] of Object.entries(changes)) {
+    if (k === "area") {
+      const area = validArea(v);
+      if (area) merged.area = area;
+    } else if (k === "partySize" && typeof v === "number") merged.partySize = v;
+    else if (v !== undefined && v !== null) merged[k] = v;
+  }
+  if (changes.group && changes.group !== "solo" && answers.group === "solo" && changes.partySize === undefined) merged.partySize = 2;
+  return normalizeAnswers(merged) ?? answers;
+}
+
+class Session {
+  constructor(
+    private userId: string,
+    public answers: Answers,
+    public planKey: string,
+    private emit: (e: ChatEvent) => void,
+  ) {}
+
+  async run(name: string, input: Input): Promise<{ content: string; isError?: boolean }> {
+    if (name === "find_venues") return this.findVenues(input);
+    if (name === "venue_details") return this.venueDetails(input);
+    if (name === "update_plan") return this.updatePlan(input);
+    return { content: `Unknown tool ${name}`, isError: true };
+  }
+
+  private async findVenues(input: Input) {
+    const stop = input.stop as Stop;
+    if (!stopOrder.includes(stop)) return { content: "stop must be dinner, drinks or club", isError: true };
+    this.emit({ t: "status", v: `Looking for ${stop === "club" ? "somewhere to dance" : stop === "dinner" ? "dinner spots" : "bars"}…` });
+    const { keywords, ...rest } = input;
+    const overrides = Object.fromEntries(Object.entries(rest).filter(([k]) => k !== "stop"));
+    let search = withChanges(this.answers, overrides);
+    if (!search.stops.includes(stop)) search = { ...search, kind: "full", stops: ["dinner", "drinks", "club"] };
+    const candidates = await planCandidates(search);
+    let list = shortlist(search, candidates, listAreas(), `${this.userId}:chat:${Date.now()}`, { top: 14, explore: 6, today: londonToday() }).get(stop) ?? [];
+    if (typeof keywords === "string" && keywords.trim()) {
+      const words = keywords.toLowerCase().split(/[\s,]+/).filter((w) => w.length > 2);
+      const hits = list.filter((e) => words.some((w) => venueLine(e.venue).toLowerCase().includes(w)));
+      if (hits.length) list = hits;
+      else {
+        // Look wider than the shortlist before saying no.
+        const wide = shortlist(search, candidates, listAreas(), "wide", { top: 100, explore: 0, today: londonToday() }).get(stop) ?? [];
+        const wideHits = wide.filter((e) => words.some((w) => venueLine(e.venue).toLowerCase().includes(w)));
+        if (wideHits.length) list = wideHits;
+        else return { content: `Nothing open for ${stop} mentions "${keywords}". Closest options:\n${list.slice(0, 8).map((e) => `- ${venueLine(e.venue, [`open until ${timeText(e.closes)}`])}`).join("\n")}` };
+      }
+    }
+    if (list.length === 0) return { content: `Nothing open for ${stop} fits those filters. Try another area or budget.` };
+    return {
+      content: `Venues for ${stop} (arriving about ${timeText(list[0].arrive)}):\n${list
+        .slice(0, 14)
+        .map((e) => `- ${venueLine(e.venue, [`open until ${timeText(e.closes)}`])}`)
+        .join("\n")}`,
+    };
+  }
+
+  private async venueDetails(input: Input) {
+    const venue =
+      (typeof input.slug === "string" && (await getVenue(input.slug))) ||
+      (typeof input.name === "string" && (await findVenuesByName(input.name, 1))[0]) ||
+      null;
+    if (!venue) return { content: "We don't have that venue." };
+    return { content: venueDetails(venue) };
+  }
+
+  private async updatePlan(input: Input) {
+    this.emit({ t: "status", v: "Updating your plan…" });
+    const changes = (input.changes && typeof input.changes === "object" ? input.changes : {}) as Input;
+    const picks = (Array.isArray(input.picks) ? input.picks : []).filter(
+      (p): p is { stop: Stop; slug: string; reason: string } =>
+        p && stopOrder.includes(p.stop) && typeof p.slug === "string" && typeof p.reason === "string",
+    );
+
+    const before = searchKey(this.answers);
+    const next = Object.keys(changes).length ? withChanges(this.answers, changes) : { ...this.answers };
+    const changedAnswers = searchKey(next) !== before;
+    // New answers get Claude's usual curation first; the chat's own picks then sit on top.
+    if (changedAnswers) await curateNight(this.userId, next, 8000);
+
+    const swaps: Partial<Record<Stop, string>> = changedAnswers ? {} : { ...this.answers.swaps };
+    for (const p of picks) if (next.stops.includes(p.stop)) swaps[p.stop] = p.slug;
+    const pinned: Answers = { ...next, swaps: Object.keys(swaps).length ? swaps : undefined };
+
+    const candidates = await planCandidates(pinned);
+    const extraSlugs = picks.map((p) => p.slug).filter((slug) => !candidates.some((v) => v.slug === slug));
+    for (const slug of extraSlugs) {
+      const v = await getVenue(slug);
+      if (v) candidates.push(v);
+    }
+    if (picks.length) {
+      await saveCuration(this.userId, pinned, {
+        reasons: Object.fromEntries(picks.map((p) => [p.slug, p.reason.replace(/\s+/g, " ").trim().slice(0, 300)])),
+      });
+    }
+    const curated: Curated | null = await cachedCuration(this.userId, pinned);
+    const plan = buildPlan(pinned, candidates, listAreas(), londonToday(), curated ?? undefined);
+
+    const problems = picks
+      .filter((p) => plan.stops.find((s) => s.stop === p.stop)?.venue?.slug !== p.slug)
+      .map((p) => `Couldn't use ${p.slug} for ${p.stop}: it's closed at that time, out of budget or too far from the stop before.`);
+
+    // Keep only the swaps that took, so the link doesn't carry dead ones.
+    const kept = Object.fromEntries(Object.entries(swaps).filter(([stop, slug]) => plan.stops.find((s) => s.stop === stop)?.venue?.slug === slug));
+    this.answers = { ...pinned, swaps: Object.keys(kept).length ? kept : undefined };
+    this.planKey = encodeAnswers(this.answers);
+    this.emit({ t: "plan", key: this.planKey });
+
+    return { content: [...problems, describePlan(plan)].join("\n") };
+  }
+}
+
+/**
+ * One chat turn: the guest's latest message, with the earlier conversation as text.
+ * Streams events through `emit`. Returns the plan key the guest is now on.
+ */
+export async function runChat(
+  client: Anthropic,
+  userId: string,
+  planKey: string,
+  answers: Answers,
+  history: ChatTurn[],
+  emit: (e: ChatEvent) => void,
+): Promise<string> {
+  const session = new Session(userId, answers, planKey, emit);
+  const plan = await currentPlan(userId, answers);
+
+  const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [
+    { type: "text", text: systemPrompt() },
+    { type: "text", text: describePlan(plan) },
+  ];
+  const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+
+  try {
+    for (let round = 0; round <= maxToolRounds; round++) {
+      const stream = client.beta.messages.stream(
+        {
+          model: chatModel,
+          max_tokens: 8000,
+          output_config: { effort: "low" },
+          cache_control: { type: "ephemeral" },
+          system,
+          tools,
+          messages,
+          ...(supportsFallbacks(chatModel) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+        },
+        { timeout: 60_000 },
+      );
+      stream.on("text", (delta) => emit({ t: "text", v: delta }));
+      const message = await stream.finalMessage();
+      usage.input_tokens += message.usage.input_tokens;
+      usage.output_tokens += message.usage.output_tokens;
+      usage.cache_read_input_tokens += message.usage.cache_read_input_tokens ?? 0;
+      usage.cache_creation_input_tokens += message.usage.cache_creation_input_tokens ?? 0;
+
+      if (message.stop_reason === "refusal") {
+        emit({ t: "text", v: "Sorry, I can't help with that one. Ask me anything about your night." });
+        break;
+      }
+      const toolUses = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+      if (message.stop_reason !== "tool_use" || toolUses.length === 0) break;
+      if (round === maxToolRounds) {
+        emit({ t: "text", v: "\n\nThat took more digging than I expected. Ask again and I'll pick up from here." });
+        break;
+      }
+
+      messages.push({ role: "assistant", content: message.content });
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const use of toolUses) {
+        const input = use.input && typeof use.input === "object" ? (use.input as Input) : null;
+        if (!input) {
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: "Input wasn't valid JSON. Try again." });
+          continue;
+        }
+        try {
+          const r = await session.run(use.name, input);
+          results.push({ type: "tool_result", tool_use_id: use.id, content: r.content, is_error: r.isError });
+        } catch (err) {
+          console.error("[chat] tool failed", use.name, err);
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: "That didn't work on our side. Try something else." });
+        }
+      }
+      messages.push({ role: "user", content: results });
+    }
+  } finally {
+    void recordUsage(userId, "chat", chatModel, usage);
+  }
+  return session.planKey;
+}

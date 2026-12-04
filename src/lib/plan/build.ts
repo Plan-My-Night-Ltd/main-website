@@ -1,10 +1,22 @@
 import { canPrefill, usualBusyness } from "@/lib/booking/links";
 import { friendlyTime, clock, toMinutes, weekdayOf } from "@/lib/format";
-import { groupOptions, stopOrder, vibeOptions, type Answers, type Stop } from "@/lib/plan/answers";
+import {
+  cuisinePattern,
+  impliedTags,
+  maxHopKm,
+  stopOrder,
+  vibeOptions,
+  wantedMusic,
+  wantedTags,
+  type Answers,
+  type Stop,
+} from "@/lib/plan/answers";
 import type { Area, Venue, VenueType } from "@/lib/types";
 
-// The matching engine: hard filters, tag scoring, then itinerary timing. Runs on
-// the shortlist from planCandidates() in venues.ts. Claude reranking slots in later.
+// The matching engine: hard filters, tag scoring, then itinerary timing. Runs on the
+// shortlist from planCandidates() in venues.ts. For signed-in guests, Claude chooses
+// from shortlist() below (src/lib/ai/curate.ts) and buildPlan() checks its picks: a
+// pick that's closed at that time or too far from the last stop is passed over.
 
 export const stopVenueType: Record<Stop, VenueType> = { dinner: "restaurant", drinks: "bar", club: "club" };
 
@@ -12,11 +24,10 @@ export const stopVenueType: Record<Stop, VenueType> = { dinner: "restaurant", dr
 const stay: Record<Stop, number> = { dinner: 120, drinks: 105, club: 180 };
 const minOpenAfterArrival: Record<Stop, number> = { dinner: 90, drinks: 60, club: 90 };
 const clubsFillFrom = toMinutes("22:30");
-export const maxHopKm = 3;
 export const areaRadiusKm = 1.8;
 const alternativesShown = 3;
 
-export type Travel = { mode: "walk" | "ride"; minutes: number; km: number };
+export type Travel = { mode: "walk" | "tube" | "cab"; minutes: number; km: number };
 
 export type PlannedStop = {
   stop: Stop;
@@ -29,10 +40,28 @@ export type PlannedStop = {
   alternatives: Venue[];
 };
 
+export type ExtraCard = {
+  kind: "upgrade" | "save";
+  stop: Stop;
+  venue: Venue;
+  line: string;
+};
+
 export type Plan = {
   answers: Answers;
   weekday: number;
   stops: PlannedStop[];
+  intro?: string;
+  extra?: ExtraCard;
+};
+
+/** Claude's choices for a plan, from src/lib/ai/curate.ts. Every field is optional. */
+export type Curated = {
+  picks?: Partial<Record<Stop, string>>;
+  alternatives?: Partial<Record<Stop, string[]>>;
+  reasons?: Record<string, string>; // venue slug -> why it suits this night
+  intro?: string;
+  extra?: { kind: "upgrade" | "save"; stop: Stop; slug: string; line: string } | null;
 };
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -44,11 +73,13 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 }
 
 // Estimate until real routing is wired in: streets add ~30% over a straight line,
-// walking at 4.8 km/h; beyond 1.6 km assume a Tube or cab hop.
-export function estimateTravel(a: Venue, b: Venue): Travel {
+// walking at 4.8 km/h. Walkers walk up to 2 km; everyone else walks up to 1.2 km.
+export function estimateTravel(a: Venue, b: Venue, transport: Answers["transport"] = "tube"): Travel {
   const km = distanceKm(a, b);
-  if (km <= 1.6) return { mode: "walk", km, minutes: Math.max(2, Math.round(((km * 1.3) / 4.8) * 60)) };
-  return { mode: "ride", km, minutes: Math.round(10 + km * 3) };
+  const walkLimit = transport === "walk" ? 2 : 1.2;
+  if (km <= walkLimit) return { mode: "walk", km, minutes: Math.max(2, Math.round(((km * 1.3) / 4.8) * 60)) };
+  if (transport === "cab") return { mode: "cab", km, minutes: Math.round(6 + km * 3) };
+  return { mode: "tube", km, minutes: Math.round(12 + km * 2.5) };
 }
 
 /** Closing time (minutes on the night) if the venue is open at `arrive` for at least `minStay`, else null. */
@@ -63,7 +94,7 @@ export function closingTimeIfOpen(venue: Venue, weekday: number, arrive: number,
   return null;
 }
 
-function inChosenArea(venue: Venue, answers: Answers, areas: Area[]): boolean {
+export function inChosenArea(venue: Venue, answers: Answers, areas: Area[]): boolean {
   if (answers.area === "anywhere") return true;
   if (answers.area.startsWith("region:")) {
     const region = answers.area.slice("region:".length);
@@ -87,8 +118,9 @@ function bookingScore(venue: Venue, stop: Stop, answers: Answers, when: When): n
   // Dinner picks whose Book button opens their own booking page, filled in, come first.
   if (stop === "dinner" && canPrefill(venue)) s += 3;
   const weekendPrime = (when.weekday === 4 || when.weekday === 5) && when.arrive >= toMinutes("19:00") && when.arrive <= toMinutes("21:00");
-  // Big groups and Friday or Saturday prime time need somewhere that takes bookings.
-  if (stop === "dinner" && (answers.partySize >= bigGroup || weekendPrime)) {
+  // Big groups, work dos, celebrations and Friday or Saturday prime time need somewhere that takes bookings.
+  const mustBook = answers.partySize >= bigGroup || answers.group === "celebration" || answers.group === "work";
+  if (stop === "dinner" && (mustBook || weekendPrime)) {
     if (venue.acceptsReservations || venue.bookingUrl) s += 2;
     else if (venue.acceptsReservations === false && answers.partySize >= bigGroup) s -= 2;
   }
@@ -101,38 +133,69 @@ function bookingScore(venue: Venue, stop: Stop, answers: Answers, when: When): n
   return s;
 }
 
-function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | null, when: When): number {
-  const groupTags = groupOptions.find((g) => g.value === answers.group)?.tags ?? [];
+function matchesCuisine(venue: Venue, pattern: string | null): boolean {
+  if (!pattern) return false;
+  const re = new RegExp(pattern, "i");
+  return re.test(venue.cuisine ?? "") || (venue.categories ?? []).some((c) => re.test(c));
+}
+
+const pubCategory = /\bpub\b|gastropub|beer|ale house|tavern/i;
+
+export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | null, when: When): number {
+  const wanted = wantedTags(answers);
+  const implied = impliedTags(answers);
   let s = 0;
-  s += 3 * venue.vibeTags.filter((t) => answers.vibes.includes(t)).length;
-  s += 2 * venue.vibeTags.filter((t) => groupTags.includes(t)).length;
-  if (stop !== "dinner" && answers.music !== "any") {
-    if (venue.musicTags.includes(answers.music)) s += 4;
+  s += 3 * venue.vibeTags.filter((t) => wanted.includes(t)).length;
+  s += 2 * venue.vibeTags.filter((t) => implied.includes(t)).length;
+  if (answers.energy === "pub" && stop === "drinks" && (venue.categories ?? []).some((c) => pubCategory.test(c))) s += 4;
+  const music = wantedMusic(answers, stop);
+  if (music) {
+    if (venue.musicTags.includes(music)) s += 4;
     else if (stop === "club") s -= 2;
+  }
+  if (stop === "dinner") {
+    const pattern = cuisinePattern(answers);
+    if (pattern) s += matchesCuisine(venue, pattern) ? 6 : -3;
   }
   if (venue.priceBand === answers.budget) s += 3;
   if (venue.areaSlug === answers.area) s += 3;
   if (venue.verified) s += 2;
   if (venue.rating !== undefined) s += 1.5 * (venue.rating - 7.5);
-  if (prev) s -= 1.5 * distanceKm(prev, venue);
+  if (prev) s -= (answers.transport === "walk" ? 3 : answers.transport === "tube" ? 1.5 : 0.5) * distanceKm(prev, venue);
   s += bookingScore(venue, stop, answers, when);
   return s;
 }
 
 function reasonFor(venue: Venue, stop: Stop, answers: Answers, closes: number, travel?: Travel): string {
+  const wanted = wantedTags(answers);
+  const labels: Record<string, string> = {
+    aesthetic: "beautiful room",
+    glamorous: "glamorous",
+    hidden: "hidden away",
+    views: "views",
+    "live-music": "live music",
+    relaxed: "laid-back",
+    buzzy: "buzzy",
+    classic: "proper old-school pub",
+    dancing: "a dance floor",
+  };
   const vibeLabels = venue.vibeTags
-    .filter((t) => answers.vibes.includes(t))
-    .map((t) => vibeOptions.find((v) => v.value === t)?.label.toLowerCase())
-    .filter(Boolean) as string[];
+    .filter((t) => wanted.includes(t) && labels[t])
+    .map((t) => labels[t] ?? vibeOptions.find((v) => v.value === t)?.label.toLowerCase());
   const parts: string[] = [];
-  if (vibeLabels.length) parts.push(capitalise(vibeLabels.slice(0, 2).join(" and ")));
-  if (stop !== "dinner" && answers.music !== "any" && venue.musicTags.includes(answers.music)) {
-    parts.push("plays what you asked for");
-  }
+  if (vibeLabels.length) parts.push(capitalise([...new Set(vibeLabels)].slice(0, 2).join(" and ")));
+  const music = wantedMusic(answers, stop);
+  if (music && venue.musicTags.includes(music)) parts.push("plays what you asked for");
+  if (stop === "dinner" && matchesCuisine(venue, cuisinePattern(answers)) && venue.cuisine) parts.push(`${venue.cuisine.toLowerCase()} as you asked`);
   if (venue.rating !== undefined && venue.rating >= 8.5) parts.push(`rated ${venue.rating.toFixed(1)} out of 10 on Foursquare`);
-  if (travel) parts.push(travel.mode === "walk" ? `${travel.minutes} minutes' walk from your last stop` : "a short ride from your last stop");
+  if (travel) parts.push(travelPhrase(travel));
   parts.push(`open until ${friendlyTime(clock(closes))}`);
   return capitalise(parts.join(", ")) + ".";
+}
+
+function travelPhrase(t: Travel): string {
+  if (t.mode === "walk") return `${t.minutes} minutes' walk from your last stop`;
+  return t.mode === "cab" ? "a short cab from your last stop" : "a short hop on the Tube from your last stop";
 }
 
 function roundUpToFive(minutes: number): number {
@@ -143,32 +206,53 @@ function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** `today` (YYYY-MM-DD in London) turns on the "tonight" signals; leave it out to ignore them. */
-export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], today?: string): Plan {
+type Ranked = { v: Venue; travel: Travel | undefined; arrive: number; closes: number; s: number };
+
+function rankForStop(
+  stop: Stop,
+  answers: Answers,
+  venues: Venue[],
+  areas: Area[],
+  prev: Venue | null,
+  earliest: number,
+  weekday: number,
+  tonight: boolean,
+): Ranked[] {
+  const hop = maxHopKm[answers.transport];
+  return venues
+    .filter((v) => v.type === stopVenueType[stop])
+    .filter((v) => v.priceBand === undefined || Math.abs(v.priceBand - answers.budget) <= 1)
+    .filter((v) => (prev ? distanceKm(prev, v) <= hop || (inChosenArea(v, answers, areas) && answers.transport !== "walk") : inChosenArea(v, answers, areas)))
+    .map((v) => {
+      const travel: Travel | undefined = prev ? estimateTravel(prev, v, answers.transport) : undefined;
+      const arrive = roundUpToFive(earliest + (travel?.minutes ?? 0));
+      const closes = closingTimeIfOpen(v, weekday, arrive, minOpenAfterArrival[stop]);
+      return { v, travel, arrive, closes, s: score(v, stop, answers, prev, { weekday, arrive, tonight }) };
+    })
+    .filter((c): c is Ranked => c.closes !== null)
+    .sort((a, b) => b.s - a.s || a.v.name.localeCompare(b.v.name));
+}
+
+/**
+ * `today` (YYYY-MM-DD in London) turns on the "tonight" signals; leave it out to ignore them.
+ * `curated` is Claude's choice: its picks win over the scored order when they fit (the
+ * guest's own swaps win over both), and its reasons replace the generated ones.
+ */
+export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], today?: string, curated?: Curated): Plan {
   const weekday = weekdayOf(answers.date);
   const tonight = answers.date === today;
   const stops: PlannedStop[] = [];
   let prev: Venue | null = null;
   let clockNow = toMinutes(answers.start);
+  const rankedByStop = new Map<Stop, Ranked[]>();
 
   for (const stop of stopOrder.filter((s) => answers.stops.includes(s))) {
     const earliest = stop === "club" ? Math.max(clockNow, clubsFillFrom) : clockNow;
+    const ranked = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight);
+    rankedByStop.set(stop, ranked);
 
-    const ranked = venues
-      .filter((v) => v.type === stopVenueType[stop])
-      .filter((v) => v.priceBand === undefined || Math.abs(v.priceBand - answers.budget) <= 1)
-      .filter((v) => inChosenArea(v, answers, areas) || (prev !== null && distanceKm(prev, v) <= maxHopKm))
-      .map((v) => {
-        const travel: Travel | undefined = prev ? estimateTravel(prev, v) : undefined;
-        const arrive = roundUpToFive(earliest + (travel?.minutes ?? 0));
-        const closes = closingTimeIfOpen(v, weekday, arrive, minOpenAfterArrival[stop]);
-        return { v, travel, arrive, closes, s: score(v, stop, answers, prev, { weekday, arrive, tonight }) };
-      })
-      .filter((c): c is typeof c & { closes: number } => c.closes !== null)
-      .sort((a, b) => b.s - a.s || a.v.name.localeCompare(b.v.name));
-
-    const swapped = answers.swaps?.[stop];
-    const pick = ranked.find((c) => c.v.slug === swapped) ?? ranked[0];
+    const bySlug = (slug?: string) => (slug ? ranked.find((c) => c.v.slug === slug) : undefined);
+    const pick = bySlug(answers.swaps?.[stop]) ?? bySlug(curated?.picks?.[stop]) ?? ranked[0];
 
     if (!pick) {
       stops.push({ stop, arrive: earliest, venue: null, alternatives: [] });
@@ -176,6 +260,9 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
     }
 
     const leave = Math.min(pick.arrive + stay[stop], pick.closes);
+    const aiReason = curated?.reasons?.[pick.v.slug];
+    const aiAlternatives = (curated?.alternatives?.[stop] ?? []).map(bySlug).filter((c): c is Ranked => Boolean(c) && c !== pick);
+    const alternatives = [...new Set([...aiAlternatives, ...ranked.filter((c) => c !== pick)])].slice(0, alternativesShown);
     stops.push({
       stop,
       arrive: pick.arrive,
@@ -183,12 +270,129 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
       leave,
       closes: pick.closes,
       travel: pick.travel,
-      reason: reasonFor(pick.v, stop, answers, pick.closes, pick.travel),
-      alternatives: ranked.filter((c) => c !== pick).slice(0, alternativesShown).map((c) => c.v),
+      reason: aiReason
+        ? `${aiReason.replace(/\s*$/, "")} Open until ${friendlyTime(clock(pick.closes))}.`
+        : reasonFor(pick.v, stop, answers, pick.closes, pick.travel),
+      alternatives: alternatives.map((c) => c.v),
     });
     prev = pick.v;
     clockNow = leave;
   }
 
-  return { answers, weekday, stops };
+  const plan: Plan = { answers, weekday, stops, intro: curated?.intro };
+  // Claude saying "nothing worth offering" (extra: null) is respected; no Claude falls back to the rules.
+  plan.extra = curated?.extra === null ? undefined : (extraFromCurated(plan, curated, rankedByStop) ?? extraCard(plan, rankedByStop));
+  return plan;
+}
+
+// ---------- The optional card at the end: an upgrade, or a way to save ----------
+
+function extraFromCurated(plan: Plan, curated: Curated | undefined, ranked: Map<Stop, Ranked[]>): ExtraCard | undefined {
+  const e = curated?.extra;
+  if (!e) return undefined;
+  const current = plan.stops.find((s) => s.stop === e.stop)?.venue;
+  const venue = ranked.get(e.stop)?.find((c) => c.v.slug === e.slug)?.v;
+  // Same venue is only meaningful as a club table upgrade.
+  if (!current || !venue || (venue.slug === current.slug && !(e.kind === "upgrade" && e.stop === "club"))) return undefined;
+  return { kind: e.kind, stop: e.stop, venue, line: e.line };
+}
+
+/** Without Claude: offer a step up when the budget has room, otherwise a cheaper swap for the priciest stop. */
+function extraCard(plan: Plan, ranked: Map<Stop, Ranked[]>): ExtraCard | undefined {
+  const { answers } = plan;
+  const filled = plan.stops.filter((s) => s.venue);
+  if (filled.length === 0) return undefined;
+  const band = (v: Venue) => v.priceBand ?? answers.budget;
+  const rated = (c: Ranked) => (c.v.rating ?? 0) >= 8;
+  const people = answers.partySize;
+
+  const club = filled.find((s) => s.stop === "club");
+  if (club && people >= 4 && answers.budget >= 2) {
+    return {
+      kind: "upgrade",
+      stop: "club",
+      venue: club.venue!,
+      line: `Book a table at ${club.venue!.name}. Tables come with a minimum spend, and split ${people} ways it's often close to paying entry and buying rounds, with somewhere to sit and no queue. Ask the club for the minimum on your night.`,
+    };
+  }
+
+  if (answers.budget <= 2) {
+    for (const s of filled) {
+      const step = ranked.get(s.stop)?.find((c) => band(c.v) > band(s.venue!) && rated(c));
+      if (step)
+        return {
+          kind: "upgrade",
+          stop: s.stop,
+          venue: step.v,
+          line: `Worth pushing the boat out? ${step.v.name} is a step up for ${s.stop === "dinner" ? "dinner" : "drinks"}${step.v.rating ? `, rated ${step.v.rating.toFixed(1)} on Foursquare` : ""}.`,
+        };
+    }
+  }
+
+  const priciest = [...filled].sort((a, b) => band(b.venue!) - band(a.venue!))[0];
+  const cheaper = ranked.get(priciest.stop)?.find((c) => band(c.v) < band(priciest.venue!) && rated(c));
+  if (cheaper)
+    return {
+      kind: "save",
+      stop: priciest.stop,
+      venue: cheaper.v,
+      line: `Save a little: swap ${priciest.venue!.name} for ${cheaper.v.name}, a cheaper ${priciest.stop === "dinner" ? "table" : "bar"} that's still well rated.`,
+    };
+  return undefined;
+}
+
+// ---------- The shortlist Claude chooses from ----------
+
+export type ShortlistEntry = { venue: Venue; arrive: number; closes: number; score: number };
+
+/** A small, seeded random number generator, so the same guest and search get the same sample. */
+function seeded(seed: string): () => number {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * For each stop: venues open when the guest would arrive, in the area, within budget.
+ * The best `top` by score, plus `explore` drawn at random from the next `pool`, so
+ * Claude sees some less obvious places and every guest doesn't get the same night.
+ * Timing comes from the plan the scored order would make.
+ */
+export function shortlist(
+  answers: Answers,
+  venues: Venue[],
+  areas: Area[],
+  seed: string,
+  opts: { top?: number; explore?: number; pool?: number; today?: string } = {},
+): Map<Stop, ShortlistEntry[]> {
+  const { top = 10, explore = 8, pool = 40, today } = opts;
+  const base = buildPlan(answers, venues, areas, today);
+  const weekday = base.weekday;
+  const rand = seeded(seed);
+  const out = new Map<Stop, ShortlistEntry[]>();
+
+  for (const planned of base.stops) {
+    const stop = planned.stop;
+    // No previous stop, so this is everything in the chosen area; buildPlan() later
+    // passes over a pick that turns out too far from the stop before.
+    const ranked = rankForStop(stop, answers, venues, areas, null, planned.arrive, weekday, answers.date === today);
+    const head = ranked.slice(0, top);
+    const rest = ranked.slice(top, top + pool);
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [rest[i], rest[j]] = [rest[j], rest[i]];
+    }
+    out.set(
+      stop,
+      [...head, ...rest.slice(0, explore)].map((c) => ({ venue: c.v, arrive: c.arrive, closes: c.closes, score: c.s })),
+    );
+  }
+  return out;
 }

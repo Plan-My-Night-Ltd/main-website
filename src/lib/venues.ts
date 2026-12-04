@@ -3,8 +3,8 @@ import { isBookingPlatform } from "@/lib/booking/platforms";
 import { areas } from "@/lib/data/areas";
 import { sampleVenues } from "@/lib/data/sample-venues";
 import { weekdayOf } from "@/lib/format";
-import type { Answers } from "@/lib/plan/answers";
-import { areaRadiusKm, maxHopKm, stopVenueType } from "@/lib/plan/build";
+import { cuisinePattern, impliedTags, maxHopKm, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
+import { areaRadiusKm, stopVenueType } from "@/lib/plan/build";
 import { authConfigured } from "@/lib/supabase/env";
 import { publicSupabase } from "@/lib/supabase/public";
 import type { Area, Venue, VenueType } from "@/lib/types";
@@ -23,7 +23,7 @@ export function getArea(slug: string): Area | undefined {
 }
 
 const listColumns =
-  "slug, name, type, area_slug, address, lat, lng, nearest_tube, price_band, price_per_head_gbp, vibe_tags, auto_vibe_tags, music_tags, auto_music_tags, cuisine, fsq_categories, dress_code, door_policy, booking_url, booking_platform, accepts_reservations, popular_times, website_url, description, rating, verified, source";
+  "slug, name, type, area_slug, address, lat, lng, nearest_tube, price_band, price_per_head_gbp, vibe_tags, auto_vibe_tags, music_tags, auto_music_tags, cuisine, fsq_categories, fsq_tastes, ai_tags, ai_music_tags, ai_setting, ai_summary, dress_code, door_policy, booking_url, booking_platform, accepts_reservations, popular_times, website_url, description, rating, verified, source";
 
 type VenueRow = {
   slug: string;
@@ -42,6 +42,11 @@ type VenueRow = {
   auto_music_tags: string[];
   cuisine: string | null;
   fsq_categories: string[];
+  fsq_tastes: string[];
+  ai_tags: string[];
+  ai_music_tags: string[];
+  ai_setting: string | null;
+  ai_summary: string | null;
   dress_code: string | null;
   door_policy: string | null;
   booking_url: string | null;
@@ -124,27 +129,46 @@ export async function venueCountsByArea(): Promise<Map<string, number>> {
 // night can end this far from the chosen area's centre.
 const candidatesPerStop = 100;
 
+/** Venues whose name contains `query`, best-rated first. Hours included. For the plan chat. */
+export async function findVenuesByName(query: string, limit = 5): Promise<Venue[]> {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  if (usingSampleData) return sampleVenues.filter((v) => v.name.toLowerCase().includes(q)).slice(0, limit);
+  const { data, error } = await db()
+    .from("venues")
+    .select(`${listColumns}, venue_hours (weekday, opens, closes)`)
+    .eq("published", true)
+    .ilike("name", `%${q.replace(/[%_\\]/g, "")}%`)
+    .order("rating", { ascending: false, nullsFirst: false })
+    .limit(limit)
+    .overrideTypes<VenueRow[], { merge: false }>();
+  if (error) fail("venues", error);
+  return data.map(toVenue);
+}
+
 /** Shortlist for buildPlan: the best venues for each stop out of everything in the database. */
-export async function planCandidates(answers: Answers): Promise<Venue[]> {
+export async function planCandidates(answers: Answers, only?: Stop[]): Promise<Venue[]> {
   if (usingSampleData) return sampleVenues;
   const weekday = weekdayOf(answers.date);
   const centre = getArea(answers.area);
   const region = answers.area.startsWith("region:") ? answers.area.slice("region:".length) : null;
   const where = centre
-    ? { p_lat: centre.lat, p_lng: centre.lng, p_radius_km: areaRadiusKm + maxHopKm * (answers.stops.length - 1) }
+    ? { p_lat: centre.lat, p_lng: centre.lng, p_radius_km: areaRadiusKm + maxHopKm[answers.transport] * (answers.stops.length - 1) }
     : region
       ? { p_area_slugs: areas.filter((a) => a.region === region).map((a) => a.slug) }
       : {};
 
+  const tags = [...new Set([...wantedTags(answers), ...impliedTags(answers)])];
   const lists = await Promise.all(
-    answers.stops.map(async (stop) => {
+    answers.stops.filter((s) => !only || only.includes(s)).map(async (stop) => {
       const { data, error } = await db()
         .rpc("plan_candidates", {
           p_type: stopVenueType[stop],
           p_weekday: weekday,
           p_budget: answers.budget,
-          p_vibes: answers.vibes,
-          p_music: stop === "dinner" || answers.music === "any" ? null : answers.music,
+          p_vibes: tags,
+          p_music: wantedMusic(answers, stop),
+          p_cuisine: stop === "dinner" ? cuisinePattern(answers) : null,
           p_limit: candidatesPerStop,
           ...where,
         })
@@ -169,8 +193,12 @@ function toVenue(r: VenueRow): Venue {
     nearestTube: r.nearest_tube ?? undefined,
     priceBand: r.price_band ?? undefined,
     pricePerHeadGbp: r.price_per_head_gbp ?? undefined,
-    vibeTags: [...new Set([...r.vibe_tags, ...r.auto_vibe_tags])],
-    musicTags: [...new Set([...r.music_tags, ...r.auto_music_tags])],
+    vibeTags: [...new Set([...r.vibe_tags, ...r.auto_vibe_tags, ...(r.ai_tags ?? [])])],
+    musicTags: [...new Set([...r.music_tags, ...r.auto_music_tags, ...(r.ai_music_tags ?? [])])],
+    categories: r.fsq_categories,
+    tastes: r.fsq_tastes ?? [],
+    aiSetting: r.ai_setting && r.ai_setting !== "unknown" ? (r.ai_setting as Venue["aiSetting"]) : undefined,
+    aiSummary: r.ai_summary ?? undefined,
     cuisine: r.cuisine ?? (r.type === "restaurant" ? cuisineFrom(r.fsq_categories) : undefined),
     dressCode: r.dress_code ?? undefined,
     doorPolicy: r.door_policy ?? undefined,
@@ -179,7 +207,7 @@ function toVenue(r: VenueRow): Venue {
     acceptsReservations: r.accepts_reservations ?? undefined,
     popularTimes: r.popular_times ?? undefined,
     websiteUrl: r.website_url ?? undefined,
-    description: r.description ?? describeFromCategories(r),
+    description: r.description ?? r.ai_summary ?? describeFromCategories(r),
     rating: r.rating ?? undefined,
     verified: r.verified,
     source: r.source,

@@ -18,13 +18,17 @@ export const revalidate = 3600;
 const exampleAnswers: Answers = {
   date: "2026-11-07",
   start: "19:30",
-  stops: ["dinner", "drinks", "club"],
+  area: "soho",
+  transport: "walk",
   group: "friends",
   partySize: 4,
-  area: "soho",
+  kind: "full",
+  stops: ["dinner", "drinks", "club"],
   budget: 2,
-  vibes: ["buzzy"],
-  music: "house-techno",
+  energy: "dancing",
+  vibes: [],
+  cuisine: "any",
+  music: "house-electronic",
 };
 
 export default async function Home() {

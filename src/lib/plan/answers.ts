@@ -1,21 +1,44 @@
 // What the questionnaire collects, and how it travels in the shareable URL.
-// Until plans are stored in Supabase, /plan/[id] carries the answers in the id.
+// /plan/[id] carries the answers in the id. Links made before the December 2026
+// questionnaire are still read: decodeAnswers() translates them.
 
 export type Stop = "dinner" | "drinks" | "club";
-export type Group = "date" | "friends" | "celebration" | "solo";
-export type Music = "house-techno" | "hiphop-rnb" | "live-jazz" | "pop-throwbacks" | "any";
+export type Group = "date" | "friends" | "celebration" | "work" | "solo";
+export type Transport = "walk" | "tube" | "cab";
+export type Kind = "dinner" | "drinks" | "dinner-drinks" | "full";
+export type Energy = "chilled" | "buzzy" | "pub" | "dancing";
+export type Vibe = "aesthetic" | "hidden" | "rooftop" | "live-music";
+export type Music = "chart-party" | "rnb-hiphop" | "house-electronic" | "any";
+export type Cuisine =
+  | "any"
+  | "british"
+  | "italian"
+  | "french"
+  | "spanish"
+  | "japanese"
+  | "chinese"
+  | "indian"
+  | "middle-eastern"
+  | "asian"
+  | "latin"
+  | "steak"
+  | "seafood";
 
 export type Answers = {
   date: string; // YYYY-MM-DD
   start: string; // HH:MM
-  stops: Stop[];
+  area: string; // area slug, "region:<region>", or "anywhere"
+  transport: Transport;
   group: Group;
   partySize: number;
-  area: string; // area slug, "region:<region>", or "anywhere"
-  budget: 1 | 2 | 3 | 4;
-  vibes: string[];
-  music: Music;
-  swaps?: Partial<Record<Stop, string>>; // stop -> venue slug the guest picked instead
+  kind: Kind;
+  stops: Stop[]; // follows from kind; kept so reports and older code can read it
+  budget: 1 | 2 | 3 | 4; // per person for the whole night; what each level means depends on kind
+  energy: Energy;
+  vibes: Vibe[];
+  cuisine: Cuisine; // only asked when dinner is part of the night
+  music: Music; // only asked when energy is "dancing"
+  swaps?: Partial<Record<Stop, string>>; // stop -> venue slug the guest (or the chat) picked instead
 };
 
 export const stopOrder: Stop[] = ["dinner", "drinks", "club"];
@@ -26,45 +49,174 @@ export const stopLabel: Record<Stop, string> = {
   club: "Dancing",
 };
 
-export const groupOptions: { value: Group; label: string; hint: string; tags: string[] }[] = [
-  { value: "date", label: "A date", hint: "Somewhere you can talk", tags: ["romantic", "hidden"] },
-  { value: "friends", label: "Friends", hint: "Loud, easy, good value", tags: ["buzzy", "rowdy"] },
-  { value: "celebration", label: "A celebration", hint: "Birthdays, hen and stag dos, big news", tags: ["glamorous", "buzzy"] },
-  { value: "solo", label: "Just me", hint: "Bar seats and good company", tags: ["relaxed", "classic"] },
+export const maxPartySize = 20;
+
+// ---------- Options shown in the questionnaire ----------
+
+export const transportOptions: { value: Transport; label: string; hint: string }[] = [
+  { value: "walk", label: "Walk", hint: "Every stop a short walk from the last" },
+  { value: "tube", label: "Tube", hint: "Happy to hop a stop or two" },
+  { value: "cab", label: "Cab", hint: "Distance doesn't matter" },
 ];
 
-export const vibeOptions: { value: string; label: string }[] = [
-  { value: "buzzy", label: "Buzzy" },
-  { value: "romantic", label: "Romantic" },
-  { value: "glamorous", label: "Glamorous" },
-  { value: "hidden", label: "Hidden away" },
-  { value: "relaxed", label: "Laid-back" },
-  { value: "rowdy", label: "Rowdy" },
-  { value: "classic", label: "Old London" },
-  { value: "views", label: "Views" },
+export const groupOptions: { value: Group; label: string; hint: string }[] = [
+  { value: "date", label: "Date night", hint: "Somewhere you can talk" },
+  { value: "friends", label: "Friends", hint: "Lively, easy, good value" },
+  { value: "celebration", label: "Celebration", hint: "Birthdays, hen and stag dos, big news" },
+  { value: "work", label: "Work", hint: "Team drinks, clients, leaving dos" },
+  { value: "solo", label: "Just me", hint: "Bar seats and good company" },
+];
+
+export const kindOptions: { value: Kind; label: string; hint: string; stops: Stop[] }[] = [
+  { value: "dinner", label: "Just dinner", hint: "One great table", stops: ["dinner"] },
+  { value: "drinks", label: "Drinks only", hint: "A bar worth the trip", stops: ["drinks"] },
+  { value: "dinner-drinks", label: "Dinner and drinks", hint: "Dinner, then a bar nearby", stops: ["dinner", "drinks"] },
+  { value: "full", label: "Full night out", hint: "Dinner, drinks, then dancing", stops: ["dinner", "drinks", "club"] },
+];
+
+export const energyOptions: { value: Energy; label: string; hint: string }[] = [
+  { value: "chilled", label: "Chilled", hint: "Easy conversation" },
+  { value: "buzzy", label: "Buzzy", hint: "A room with some noise" },
+  { value: "pub", label: "Pub", hint: "Pints and proper pubs" },
+  { value: "dancing", label: "Dancing", hint: "A DJ and a dance floor" },
+];
+
+export const vibeOptions: { value: Vibe; label: string }[] = [
+  { value: "aesthetic", label: "Aesthetic" },
+  { value: "hidden", label: "Hidden gem" },
+  { value: "rooftop", label: "Rooftop" },
+  { value: "live-music", label: "Live music" },
 ];
 
 export const musicOptions: { value: Music; label: string }[] = [
-  { value: "house-techno", label: "House and techno" },
-  { value: "hiphop-rnb", label: "Hip-hop and R&B" },
-  { value: "live-jazz", label: "Live music and jazz" },
-  { value: "pop-throwbacks", label: "Pop and throwbacks" },
-  { value: "any", label: "Not fussed" },
+  { value: "chart-party", label: "Chart and party" },
+  { value: "rnb-hiphop", label: "R&B and hip-hop" },
+  { value: "house-electronic", label: "House and electronic" },
+  { value: "any", label: "A bit of everything" },
 ];
 
+export const cuisineOptions: { value: Cuisine; label: string; pattern: string }[] = [
+  { value: "any", label: "Anything good", pattern: "" },
+  { value: "british", label: "British", pattern: "british|english|gastropub|pie|roast|modern european" },
+  { value: "italian", label: "Italian", pattern: "italian|pizza|pasta|trattoria" },
+  { value: "french", label: "French", pattern: "french|brasserie|bistro" },
+  { value: "spanish", label: "Spanish", pattern: "spanish|tapas|basque" },
+  { value: "japanese", label: "Japanese", pattern: "japanese|sushi|ramen|izakaya|udon|yakitori" },
+  { value: "chinese", label: "Chinese", pattern: "chinese|cantonese|sichuan|szechuan|dim sum|dumpling" },
+  { value: "indian", label: "Indian", pattern: "indian|curry|pakistani|sri lankan|bangladeshi" },
+  { value: "middle-eastern", label: "Middle Eastern", pattern: "middle eastern|lebanese|turkish|persian|israeli|falafel|mediterranean" },
+  { value: "asian", label: "Thai, Korean and more", pattern: "thai|korean|vietnamese|asian|malaysian|indonesian|filipino" },
+  { value: "latin", label: "Latin American", pattern: "mexican|peruvian|latin|brazilian|argentin|taco" },
+  { value: "steak", label: "Steak and grill", pattern: "steak|grill|bbq|barbecue|churrasc" },
+  { value: "seafood", label: "Seafood", pattern: "seafood|fish|oyster" },
+];
+
+/** The budget levels, as the reports show them. What a level means depends on the kind of night. */
 export const budgetOptions: { value: Answers["budget"]; label: string; hint: string }[] = [
-  { value: 1, label: "£", hint: "Under £40 a head" },
-  { value: 2, label: "££", hint: "£40 to £80" },
-  { value: 3, label: "£££", hint: "£80 to £150" },
-  { value: 4, label: "££££", hint: "£150 and up" },
+  { value: 1, label: "£", hint: "Easy on the wallet" },
+  { value: 2, label: "££", hint: "Mid-range" },
+  { value: 3, label: "£££", hint: "Upscale" },
+  { value: 4, label: "££££", hint: "Top end" },
 ];
 
-export const nightShapes: { stops: Stop[]; label: string; hint: string }[] = [
-  { stops: ["dinner", "drinks", "club"], label: "The full night", hint: "Dinner, drinks, then dancing" },
-  { stops: ["dinner", "drinks"], label: "Dinner and drinks", hint: "Home before the clubs fill up" },
-  { stops: ["drinks", "club"], label: "Drinks and dancing", hint: "Eat beforehand, or don't" },
-  { stops: ["dinner"], label: "Just dinner", hint: "One great table" },
-];
+export type BudgetBand = { value: Answers["budget"]; label: string; hint: string };
+
+// Per person for the whole night. Descriptions say what kind of place, never which one.
+export const budgetBands: Record<Kind, BudgetBand[]> = {
+  dinner: [
+    { value: 1, label: "Under £30", hint: "Pizza, noodle bars, small plates and good casual spots" },
+    { value: 2, label: "£30 to £60", hint: "Neighbourhood favourites and buzzy brasseries" },
+    { value: 3, label: "£60 to £100", hint: "Destination restaurants and chef-led menus" },
+    { value: 4, label: "£100 and up", hint: "Fine dining, tasting menus and the grand rooms" },
+  ],
+  drinks: [
+    { value: 1, label: "Under £25", hint: "Pubs, craft beer and easy-going bars" },
+    { value: 2, label: "£25 to £50", hint: "Proper cocktail bars and wine bars" },
+    { value: 3, label: "£50 to £90", hint: "Hotel bars, speakeasies and rooftops" },
+    { value: 4, label: "£90 and up", hint: "Champagne bars and the smartest lounges in town" },
+  ],
+  "dinner-drinks": [
+    { value: 1, label: "Under £50", hint: "A casual dinner, then a pub or an easy bar" },
+    { value: 2, label: "£50 to £100", hint: "A good restaurant and a proper cocktail bar" },
+    { value: 3, label: "£100 to £175", hint: "A destination dinner, then a hotel bar or speakeasy" },
+    { value: 4, label: "£175 and up", hint: "Fine dining and the smartest bars in town" },
+  ],
+  full: [
+    { value: 1, label: "Under £70", hint: "Casual food, lively bars and clubs with cheap entry" },
+    { value: 2, label: "£70 to £140", hint: "A good dinner, cocktail bars, then a popular club" },
+    { value: 3, label: "£140 to £250", hint: "A destination dinner, smart bars and a well-known club" },
+    { value: 4, label: "£250 and up", hint: "Top tables, hotel bars and VIP-style clubs" },
+  ],
+};
+
+export function budgetBand(a: Pick<Answers, "kind" | "budget">): BudgetBand {
+  return budgetBands[a.kind].find((b) => b.value === a.budget) ?? budgetBands[a.kind][1];
+}
+
+export function stopsFor(kind: Kind): Stop[] {
+  return kindOptions.find((k) => k.value === kind)?.stops ?? ["dinner", "drinks"];
+}
+
+export const needsCuisine = (a: Partial<Answers>) => a.kind !== undefined && stopsFor(a.kind).includes("dinner");
+export const needsMusic = (a: Partial<Answers>) => a.energy === "dancing";
+
+// ---------- What the answers mean for venues ----------
+
+// Venue tags (hand-set, rule-inferred, or from Claude) that each answer looks for.
+// Venue vocabulary: romantic, buzzy, relaxed, rowdy, classic, glamorous, hidden, views,
+// aesthetic, dancing, live-music, groups. Music: house-techno, hiphop-rnb, live-jazz, pop-throwbacks.
+const energyTags: Record<Energy, string[]> = {
+  chilled: ["relaxed"],
+  buzzy: ["buzzy"],
+  pub: ["classic"],
+  dancing: ["dancing", "buzzy"],
+};
+const vibeTags: Record<Vibe, string[]> = {
+  aesthetic: ["aesthetic", "glamorous"],
+  hidden: ["hidden"],
+  rooftop: ["views"],
+  "live-music": ["live-music"],
+};
+const groupTags: Record<Group, string[]> = {
+  date: ["romantic"],
+  friends: ["buzzy", "groups"],
+  celebration: ["glamorous", "groups"],
+  work: ["relaxed", "groups"],
+  solo: ["relaxed", "classic"],
+};
+const musicTag: Record<Music, string | null> = {
+  "chart-party": "pop-throwbacks",
+  "rnb-hiphop": "hiphop-rnb",
+  "house-electronic": "house-techno",
+  any: null,
+};
+
+/** Tags the guest asked for directly (energy and vibe), which weigh most. */
+export function wantedTags(a: Answers): string[] {
+  return [...new Set([...energyTags[a.energy], ...a.vibes.flatMap((v) => vibeTags[v])])];
+}
+
+/** Tags implied by who's coming: date night means romantic, and so on. */
+export function impliedTags(a: Answers): string[] {
+  return groupTags[a.group];
+}
+
+/** The venue music tag to look for, or null for any. Live music counts on any night that asked for it. */
+export function wantedMusic(a: Answers, stop: Stop): string | null {
+  if (stop === "dinner") return null;
+  if (a.vibes.includes("live-music") && a.energy !== "dancing") return "live-jazz";
+  return musicTag[a.music];
+}
+
+export function cuisinePattern(a: Answers): string | null {
+  if (!a.stops.includes("dinner")) return null;
+  return cuisineOptions.find((c) => c.value === a.cuisine)?.pattern || null;
+}
+
+// How far one stop can be from the last, by how they're getting around.
+export const maxHopKm: Record<Transport, number> = { walk: 1.3, tube: 3, cab: 5 };
+
+// ---------- URL encoding ----------
 
 function toBase64Url(s: string): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -82,16 +234,94 @@ export function encodeAnswers(a: Answers): string {
 
 export function decodeAnswers(id: string): Answers | null {
   try {
-    const a = JSON.parse(fromBase64Url(id)) as Answers;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date) || !/^\d{2}:\d{2}$/.test(a.start)) return null;
-    if (!Array.isArray(a.stops) || a.stops.length === 0) return null;
-    if (!a.stops.every((s) => stopOrder.includes(s))) return null;
-    if (![1, 2, 3, 4].includes(a.budget)) return null;
-    a.stops = stopOrder.filter((s) => a.stops.includes(s));
-    a.vibes = Array.isArray(a.vibes) ? a.vibes : [];
-    a.partySize = Math.min(Math.max(Number(a.partySize) || 2, 1), 50);
-    return a;
+    return normalizeAnswers(JSON.parse(fromBase64Url(id)));
   } catch {
     return null;
   }
+}
+
+const oneOf = <T extends string>(values: readonly T[], v: unknown, fallback: T): T =>
+  values.includes(v as T) ? (v as T) : fallback;
+
+/**
+ * Checks and fills in answers from a URL, the chat, or a saved plan. Returns null when
+ * the essentials are missing. Answers from before the December 2026 questionnaire
+ * (no `kind`) are translated to the new questions.
+ */
+export function normalizeAnswers(raw: unknown): Answers | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) return null;
+  if (typeof r.start !== "string" || !/^\d{2}:\d{2}$/.test(r.start)) return null;
+  if (![1, 2, 3, 4].includes(Number(r.budget))) return null;
+
+  const legacy = r.kind === undefined;
+  let kind: Kind;
+  let stops: Stop[];
+  if (legacy) {
+    if (!Array.isArray(r.stops) || r.stops.length === 0 || !r.stops.every((s) => stopOrder.includes(s as Stop))) return null;
+    stops = stopOrder.filter((s) => (r.stops as Stop[]).includes(s));
+    kind = stops.includes("dinner")
+      ? stops.includes("club")
+        ? "full"
+        : stops.includes("drinks")
+          ? "dinner-drinks"
+          : "dinner"
+      : "drinks";
+  } else {
+    kind = oneOf(kindOptions.map((k) => k.value), r.kind, "dinner-drinks");
+    stops = stopsFor(kind);
+  }
+
+  const oldVibes = Array.isArray(r.vibes) ? (r.vibes as unknown[]).map(String) : [];
+  const energy: Energy = legacy
+    ? stops.includes("club")
+      ? "dancing"
+      : oldVibes.some((v) => v === "buzzy" || v === "rowdy")
+        ? "buzzy"
+        : oldVibes.includes("classic")
+          ? "pub"
+          : "chilled"
+    : oneOf(energyOptions.map((e) => e.value), r.energy, "buzzy");
+
+  const legacyVibe: Record<string, Vibe> = { hidden: "hidden", views: "rooftop", glamorous: "aesthetic" };
+  const vibes = legacy
+    ? [...new Set([...oldVibes.map((v) => legacyVibe[v]).filter(Boolean), ...(r.music === "live-jazz" ? ["live-music" as const] : [])])]
+    : oldVibes.filter((v): v is Vibe => vibeOptions.some((o) => o.value === v));
+
+  const legacyMusic: Record<string, Music> = {
+    "house-techno": "house-electronic",
+    "hiphop-rnb": "rnb-hiphop",
+    "pop-throwbacks": "chart-party",
+  };
+  const music = legacy ? (legacyMusic[String(r.music)] ?? "any") : oneOf(musicOptions.map((m) => m.value), r.music, "any");
+
+  const group = oneOf(groupOptions.map((g) => g.value), r.group, "friends");
+  const partySize = group === "solo" ? 1 : Math.min(Math.max(Math.round(Number(r.partySize)) || 2, 2), maxPartySize);
+
+  const swaps =
+    r.swaps && typeof r.swaps === "object"
+      ? Object.fromEntries(
+          Object.entries(r.swaps as Record<string, unknown>).filter(
+            ([k, v]) => stops.includes(k as Stop) && typeof v === "string" && /^[a-z0-9-]{1,120}$/.test(v),
+          ),
+        )
+      : undefined;
+
+  return {
+    date: r.date,
+    start: r.start,
+    area: typeof r.area === "string" && r.area ? r.area : "anywhere",
+    transport: oneOf(transportOptions.map((t) => t.value), r.transport, "tube"),
+    group,
+    partySize,
+    kind,
+    stops,
+    budget: Number(r.budget) as Answers["budget"],
+    energy,
+    vibes: vibes as Vibe[],
+    cuisine: oneOf(cuisineOptions.map((c) => c.value), r.cuisine, "any"),
+    music: energy === "dancing" || legacy ? music : "any",
+    ...(swaps && Object.keys(swaps).length ? { swaps } : {}),
+  };
 }
