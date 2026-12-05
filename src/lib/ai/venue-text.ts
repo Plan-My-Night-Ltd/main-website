@@ -16,6 +16,7 @@ const settingText: Record<NonNullable<Venue["aiSetting"]>, string> = {
 export function venueLine(v: Venue, extra: string[] = []): string {
   const parts = [
     `[${v.slug}] ${v.name}`,
+    v.rooftop ? "ROOFTOP" : "",
     [v.type, ...(v.categories ?? []).slice(0, 3)].join(", "),
     [getArea(v.areaSlug)?.name, v.nearestTube && `near ${v.nearestTube}`].filter(Boolean).join(", "),
     priceLine(v)?.toLowerCase() ?? "price unknown",
@@ -23,7 +24,8 @@ export function venueLine(v: Venue, extra: string[] = []): string {
     v.cuisine && v.type === "restaurant" ? `cuisine: ${v.cuisine}` : "",
     v.vibeTags.length ? `tags: ${v.vibeTags.join(", ")}` : "",
     v.musicTags.length ? `music: ${v.musicTags.join(", ")}` : "",
-    v.tastes?.length ? `tastes: ${v.tastes.slice(0, 8).join(", ")}` : "",
+    // Foursquare's "scenic views" is on plenty of places with none; only rooftops keep it.
+    v.tastes?.length ? `tastes: ${v.tastes.filter((t) => v.rooftop || !/view|roof/i.test(t)).slice(0, 8).join(", ")}` : "",
     v.address ? `address: ${v.address}` : "",
     v.aiSetting ? settingText[v.aiSetting] : "",
     v.aiSummary && !v.verified ? `note: ${v.aiSummary}` : v.description && v.verified ? `note: ${v.description}` : "",

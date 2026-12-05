@@ -20,7 +20,7 @@ import {
   type Answers,
   type Stop,
 } from "@/lib/plan/answers";
-import { buildPlan, shortlist, type Curated, type Plan } from "@/lib/plan/build";
+import { buildPlan, fitsAfter, type Curated, type Plan } from "@/lib/plan/build";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
 import { findVenuesByName, getArea, getVenue, listAreas, planCandidates } from "@/lib/venues";
 
@@ -35,6 +35,7 @@ export type ChatEvent =
   | { t: "text"; v: string }
   | { t: "status"; v: string }
   | { t: "plan"; key: string }
+  | { t: "reset" } // drop the text streamed so far this turn: it was a lead-in to a tool call
   | { t: "error"; v: string }
   | { t: "done" };
 
@@ -116,7 +117,13 @@ const tools: Anthropic.Beta.BetaTool[] = [
             additionalProperties: false,
           },
         },
+        reply: {
+          type: "string",
+          description:
+            "Your whole reply to the guest, shown once the plan has updated: one short sentence, at most 15 words, e.g. \"Done: cheaper bars, same area.\"",
+        },
       },
+      required: ["reply"],
       additionalProperties: false,
     },
   },
@@ -129,15 +136,21 @@ function systemPrompt(): string {
   return `You're the PlanMyNights concierge, a friend who knows London's restaurants, bars and clubs. You're talking to a guest on the page showing their planned night out. You can change the plan with your tools, and answer questions about the venues in it.
 
 What you can do:
-- Change the night when they ask ("more of a lads' night", "somewhere cheaper for drinks", "we want to dance", "move it to Shoreditch"). Work out which answers or venues that means, use find_venues to see real options when you're choosing venues yourself, then call update_plan. Changing answers alone re-plans the night; add picks when you've chosen specific venues.
+- Change the night when they ask ("more of a lads' night", "somewhere cheaper for drinks", "we want to dance", "move it to Shoreditch"). Work out which answers or venues that means, then call update_plan.
+- If the request is about one stop ("cheaper drinks", "a different club"), change only that stop: find_venues for it (with overrides such as a lower budget), then update_plan with picks only, leaving the answers alone so the other stops stay as they are. find_venues only returns venues that fit after the stop before, so any of them can be picked.
+- If the request is about the whole night (who's coming, the mood, the area, adding dancing), update_plan with changes; the night is re-planned around them. Add picks only for venues you've chosen with find_venues.
+- Act, don't ask. When they ask for any change, make the most sensible one and call update_plan straight away, even if the request is vague. Never reply to a change request with only text, options or a question. They can always ask again.
+- "Make it cheaper" (no stop named) means the whole night one budget level down: update_plan with changes.budget. If it's already level 1, pick the cheapest well-rated venues with find_venues instead. When you pick venues for "cheaper", choose ones with a known price below the current one, not "price unknown".
+- Aim to finish in one update_plan call.
 - Answer questions about the venues using venue_details and the facts in the plan. If we don't hold a fact (a menu, an event, whether there's a DJ that night), say so plainly and suggest checking the venue's website or calling them.
 
 How to interpret requests: "lads' night", "the boys", "the girls" means friends, buzzy and lively, good for a group, usually drinks with dancing later. "Fun night out" means buzzier energy and often dancing. "Romantic", "anniversary" means a date. "Classy", "fancy", "treat" means a higher budget and an aesthetic vibe. "Cheaper" means one budget level down. A club needs the full night (kind "full"); dancing at bars without a club is energy "dancing".
 
 Rules:
-- Only recommend venues from our tools and the plan, by name. Never invent venues, prices, dishes, events or opening times. A careful inference is fine if you say it is one: a bar on a high floor or a rooftop should have views.
-- Keep replies short: two to four sentences unless they ask for more. British English, warm and plain. No exclamation marks, no lists of more than three items, no markdown headings.
-- After update_plan, tell them what changed in a sentence or two. The page updates on its own.
+- Only recommend venues from our tools and the plan, by name. Never invent venues, prices, dishes, events or opening times. Only say a venue has views or a roof terrace if it's marked ROOFTOP.
+- Keep every reply as short as possible: one sentence, at most 20 words, unless they ask a question that needs more (then at most three sentences). British English, warm and plain. No exclamation marks, no lists, no markdown.
+- Don't write anything before or between tool calls, and never describe how the tools work. Write your reply once, at the end.
+- update_plan's reply is your whole answer for that turn: one short sentence on what changed, e.g. "Done: cheaper bars, same area." Don't describe the venues; the page shows them. Nothing more is written after update_plan.
 - If they ask for something outside planning a night out in London, steer back politely.
 
 Area slugs: ${areas}. Budget levels run 1 to 4; what they mean in pounds depends on the kind of night (shown in the plan).`;
@@ -168,6 +181,7 @@ function describePlan(plan: Plan): string {
     }
     lines.push(`- ${stopLabel[s.stop]} at ${timeText(s.arrive)} until ${timeText(s.leave ?? s.arrive)}: ${venueLine(s.venue, [`open until ${timeText(s.closes ?? 0)}`])}`);
     if (s.reason) lines.push(`  Why we chose it: ${s.reason}`);
+    if (s.note) lines.push(`  Note shown to the guest: ${s.note.line}${s.note.venue ? ` [${s.note.venue.slug}]` : ""}`);
     if (s.alternatives.length) lines.push(`  Alternatives offered: ${s.alternatives.map((v) => `${v.name} [${v.slug}]`).join(", ")}`);
   }
   if (plan.extra) lines.push("", `Extra card shown: ${plan.extra.kind}, ${plan.extra.line}`);
@@ -225,24 +239,33 @@ class Session {
     const overrides = Object.fromEntries(Object.entries(rest).filter(([k]) => k !== "stop"));
     let search = withChanges(this.answers, overrides);
     if (!search.stops.includes(stop)) search = { ...search, kind: "full", stops: ["dinner", "drinks", "club"] };
-    const candidates = await planCandidates(search);
-    let list = shortlist(search, candidates, listAreas(), `${this.userId}:chat:${Date.now()}`, { top: 14, explore: 6, today: londonToday() }).get(stop) ?? [];
-    if (typeof keywords === "string" && keywords.trim()) {
-      const words = keywords.toLowerCase().split(/[\s,]+/).filter((w) => w.length > 2);
-      const hits = list.filter((e) => words.some((w) => venueLine(e.venue).toLowerCase().includes(w)));
-      if (hits.length) list = hits;
-      else {
-        // Look wider than the shortlist before saying no.
-        const wide = shortlist(search, candidates, listAreas(), "wide", { top: 100, explore: 0, today: londonToday() }).get(stop) ?? [];
-        const wideHits = wide.filter((e) => words.some((w) => venueLine(e.venue).toLowerCase().includes(w)));
-        if (wideHits.length) list = wideHits;
-        else return { content: `Nothing open for ${stop} mentions "${keywords}". Closest options:\n${list.slice(0, 8).map((e) => `- ${venueLine(e.venue, [`open until ${timeText(e.closes)}`])}`).join("\n")}` };
+
+    // Search from where the guest will be: the stop before this one in their current plan.
+    const plan = await currentPlan(this.userId, this.answers);
+    const index = stopOrder.indexOf(stop);
+    const before = plan.stops.filter((s) => stopOrder.indexOf(s.stop) < index && s.venue).pop();
+    const same = plan.stops.find((s) => s.stop === stop);
+    const earliest = before?.leave ?? same?.arrive ?? Number(search.start.slice(0, 2)) * 60 + Number(search.start.slice(3));
+    const candidates = await planCandidates(search, [stop]);
+    let list = fitsAfter(stop, search, candidates, listAreas(), before?.venue ?? null, earliest, londonToday());
+    const wanted = typeof keywords === "string" ? keywords.toLowerCase().split(/[\s,]+/).filter((w) => w.length > 2) : [];
+    if (wanted.length) {
+      const hits = list.filter((e) => wanted.some((w) => venueLine(e.venue).toLowerCase().includes(w)));
+      if (hits.length === 0) {
+        return {
+          content: `Nothing that fits mentions "${keywords}". Closest options:\n${list
+            .slice(0, 8)
+            .map((e) => `- ${venueLine(e.venue, [`open until ${timeText(e.closes)}`])}`)
+            .join("\n")}`,
+        };
       }
+      list = hits;
     }
-    if (list.length === 0) return { content: `Nothing open for ${stop} fits those filters. Try another area or budget.` };
+    if (list.length === 0) return { content: `Nothing open for ${stop} fits those filters after ${before?.venue?.name ?? "the start"}. Try another area or budget.` };
+    const from = before?.venue ? ` after ${before.venue.name}` : "";
     return {
-      content: `Venues for ${stop} (arriving about ${timeText(list[0].arrive)}):\n${list
-        .slice(0, 14)
+      content: `Venues for ${stop}${from}, arriving about ${timeText(list[0].arrive)}. Any can be picked:\n${list
+        .slice(0, 12)
         .map((e) => `- ${venueLine(e.venue, [`open until ${timeText(e.closes)}`])}`)
         .join("\n")}`,
     };
@@ -358,8 +381,10 @@ export async function runChat(
         break;
       }
 
+      emit({ t: "reset" });
       messages.push({ role: "assistant", content: message.content });
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      let finalReply: string | null = null; // set when update_plan worked: its reply ends the turn
       for (const use of toolUses) {
         const input = use.input && typeof use.input === "object" ? (use.input as Input) : null;
         if (!input) {
@@ -369,12 +394,20 @@ export async function runChat(
         try {
           const r = await session.run(use.name, input);
           results.push({ type: "tool_result", tool_use_id: use.id, content: r.content, is_error: r.isError });
+          if (use.name === "update_plan" && !r.isError && typeof input.reply === "string" && input.reply.trim()) {
+            finalReply = input.reply.trim();
+          }
         } catch (err) {
           console.error("[chat] tool failed", use.name, err);
           results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: "That didn't work on our side. Try something else." });
         }
       }
       messages.push({ role: "user", content: results });
+      // The plan changed and the reply was written with it: no extra round just to say so.
+      if (finalReply) {
+        emit({ t: "text", v: finalReply });
+        break;
+      }
     }
   } finally {
     void recordUsage(userId, "chat", chatModel, usage);

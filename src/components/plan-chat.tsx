@@ -9,15 +9,10 @@ import { useUser } from "@/lib/supabase/use-user";
 // (or a swap) moves the page to a new plan id. Kept in sessionStorage for the tab.
 
 type Message = { role: "user" | "assistant"; content: string };
-type Event = { t: "text" | "status" | "error"; v: string } | { t: "plan"; key: string } | { t: "done" };
+type Event = { t: "text" | "status" | "error"; v: string } | { t: "plan"; key: string } | { t: "reset" } | { t: "done" };
 
 const storageKey = "pmn-chat";
-const suggestions = [
-  "Make it more of a lads' night",
-  "Somewhere cheaper for drinks",
-  "Can we end up dancing?",
-  "Is dinner good for vegetarians?",
-];
+const suggestions = ["Make it cheaper", "More of a lads' night", "End up dancing", "Somewhere with a rooftop"];
 
 function load(): Message[] {
   if (typeof window === "undefined") return [];
@@ -86,6 +81,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
     setStatus("Thinking…");
 
     let reply = "";
+    let newPlan: string | null = null;
     const update = (text: string) => {
       reply = text;
       setMessages([...history, { role: "assistant", content: text }]);
@@ -98,7 +94,9 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         body: JSON.stringify({ planKey: planKey.current, messages: history }),
       });
       if (!res.ok || !res.body) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        const body = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
         throw new Error(body?.error ?? "The chat didn't answer. Try again in a moment.");
       }
       const reader = res.body.getReader();
@@ -117,15 +115,24 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
             setStatus(null);
             update(reply + e.v);
           } else if (e.t === "status") setStatus(e.v);
+          else if (e.t === "reset") update("");
           else if (e.t === "plan") {
             planKey.current = e.key;
-            router.push(`/plan/${e.key}`, { scroll: false });
+            newPlan = e.key;
           } else if (e.t === "error") throw new Error(e.v);
         }
       }
-      const final: Message[] = [...history, { role: "assistant", content: reply.trim() || "Done. Your plan is updated." }];
+      const final: Message[] = [
+        ...history,
+        {
+          role: "assistant",
+          content: reply.trim() || "Done. Your plan is updated.",
+        },
+      ];
       setMessages(final);
       save(final);
+      // One navigation per reply, to the plan as it ended up.
+      if (newPlan) router.push(`/plan/${newPlan}`, { scroll: false });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setMessages(history);
@@ -164,14 +171,18 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
   return (
     <section
       aria-label="Chat about your night"
-      className="fixed inset-x-0 bottom-0 z-30 flex h-[min(85dvh,40rem)] flex-col border-t border-line bg-raised sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[26rem] sm:border"
+      className="fixed inset-x-0 bottom-0 z-30 flex h-[min(85dvh,40rem)] flex-col overflow-hidden rounded-t-3xl border-t border-line bg-raised shadow-[0_12px_48px_rgba(0,0,0,0.6)] sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[26rem] sm:rounded-3xl sm:border"
     >
       <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div>
           <h2 className="text-lg font-light">Your night, your way</h2>
-          <p className="text-sm text-ash">Ask for changes or about any venue.</p>
+          <p className="text-sm text-ash">Ask for a change or about a venue.</p>
         </div>
-        <button type="button" onClick={() => setOpen(false)} className="-mr-1 px-1 py-1 text-sm text-ash hover:text-white">
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="-mr-2 rounded-full px-3 py-1 text-sm text-ash hover:bg-white/10 hover:text-white"
+        >
           Close
         </button>
       </header>
@@ -179,7 +190,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
       <div ref={scroller} className="flex-1 space-y-4 overflow-y-auto px-5 py-5" aria-live="polite">
         {messages.length === 0 && (
           <div>
-            <p className="text-ash">Try something like:</p>
+            <p className="text-sm text-ash">Try:</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {suggestions.map((s) => (
                 <button
@@ -213,28 +224,30 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="flex items-end gap-2 border-t border-line px-4 py-3">
-        <label className="sr-only" htmlFor="plan-chat-input">
-          Message
-        </label>
-        <textarea
-          id="plan-chat-input"
-          ref={input}
-          rows={1}
-          maxLength={1000}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder="Make it more of a night out with the boys…"
-          className="max-h-32 min-h-11 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-white placeholder:text-ash focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={busy || !draft.trim()}
-          className="shrink-0 rounded-full bg-white px-5 py-2.5 text-sm text-black transition-colors hover:bg-stone disabled:opacity-40"
-        >
-          Send
-        </button>
+      <form onSubmit={onSubmit} className="px-3 pt-1 pb-3">
+        <div className="flex items-end gap-2 rounded-3xl border border-white/20 bg-black/30 py-1.5 pr-1.5 pl-4 transition-colors focus-within:border-white/50">
+          <label className="sr-only" htmlFor="plan-chat-input">
+            Message
+          </label>
+          <textarea
+            id="plan-chat-input"
+            ref={input}
+            rows={1}
+            maxLength={1000}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder="Make it cheaper, add dancing…"
+            className="max-h-32 min-h-10 flex-1 resize-none border-0 bg-transparent py-2 text-white placeholder:text-ash focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={busy || !draft.trim()}
+            className="shrink-0 rounded-full bg-white px-4 py-2 text-sm text-black transition-colors hover:bg-stone disabled:opacity-40"
+          >
+            Send
+          </button>
+        </div>
       </form>
     </section>
   );

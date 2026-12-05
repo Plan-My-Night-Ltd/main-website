@@ -33,6 +33,7 @@ export type Venue = {
   lng: number;
   nearestTube?: string;
   priceBand?: 1 | 2 | 3 | 4;
+  priceEstimated?: boolean; // priceBand is Claude's estimate; Foursquare has no price
   pricePerHeadGbp?: number; // checked
   vibeTags: string[]; // hand-set, rule-inferred and Claude's tags together
   musicTags: string[];
@@ -40,6 +41,7 @@ export type Venue = {
   tastes?: string[]; // Foursquare's "tastes", e.g. "cocktails", "rooftop", "cozy"
   aiSetting?: "rooftop" | "upper-floor" | "ground" | "basement"; // from Claude's tagging, when it could tell
   aiSummary?: string; // one line from Claude's tagging, used until someone writes a description
+  rooftop?: boolean; // real evidence of a rooftop or high floor (see rooftopEvidence in venues.ts)
   cuisine?: string;
   dressCode?: string; // checked
   doorPolicy?: string; // checked

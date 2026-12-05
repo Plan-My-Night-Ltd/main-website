@@ -34,13 +34,23 @@ import { listAreas, planCandidates } from "@/lib/venues";
 
 type Row = { status: "pending" | "done" | "failed"; result: Curated | null; updated_at: string };
 
+// Bump the version when what Claude is shown changes, so older stored picks
+// (e.g. from before budget and rooftop were made strict) aren't reused.
+const curationKey = (a: Answers) => `v2|${searchKey(a)}`;
+
 const pendingFreshMs = 25_000; // a "pending" row older than this is a crashed run
 const failedRetryMs = 10 * 60_000;
 
 /** Stored result for this person's search, without calling Claude. */
 export async function cachedCuration(userId: string, answers: Answers): Promise<Curated | null> {
-  const row = await readRow(userId, searchKey(answers));
+  const row = await readRow(userId, curationKey(answers));
   return row?.status === "done" ? row.result : null;
+}
+
+/** Whether a run for this person's search is under way, so the page can pick it up when it lands. */
+export async function curationPending(userId: string, answers: Answers): Promise<boolean> {
+  const row = await readRow(userId, curationKey(answers));
+  return row?.status === "pending" && Date.now() - new Date(row.updated_at).getTime() < pendingFreshMs;
 }
 
 /** Any signed-in person's stored reasons for this search, for friends opening a shared link. No AI call. */
@@ -50,7 +60,7 @@ export async function sharedCuration(answers: Answers): Promise<Curated | null> 
   const { data } = await db
     .from("plan_curations")
     .select("result")
-    .eq("search_key", searchKey(answers))
+    .eq("search_key", curationKey(answers))
     .eq("status", "done")
     .order("updated_at", { ascending: false })
     .limit(1)
@@ -63,19 +73,25 @@ export async function sharedCuration(answers: Answers): Promise<Curated | null> 
  * now. Waits at most `waitMs`; if Claude is slower, returns null (the caller shows the
  * scored plan) and the run finishes in the background so the next view has it.
  */
-export async function curateNight(userId: string, answers: Answers, waitMs: number): Promise<Curated | null> {
+export async function curateNight(
+  userId: string,
+  answers: Answers,
+  waitMs: number,
+  /** How long to wait on a run that's already under way. Defaults to waitMs. */
+  pendingWaitMs = waitMs,
+): Promise<Curated | null> {
   const db = serviceSupabase();
   const client = anthropic();
   if (!db || !client || !userId) return null;
-  const key = searchKey(answers);
+  const key = curationKey(answers);
   const deadline = Date.now() + waitMs;
 
-  const row = await readRow(userId, key);
+  const [row, allowed] = await Promise.all([readRow(userId, key), underDailyCap(userId, "curate")]);
   if (row?.status === "done") return row.result;
   const age = row ? Date.now() - new Date(row.updated_at).getTime() : Infinity;
-  if (row?.status === "pending" && age < pendingFreshMs) return pollRow(userId, key, deadline);
+  if (row?.status === "pending" && age < pendingFreshMs) return pollRow(userId, key, Date.now() + pendingWaitMs);
   if (row?.status === "failed" && age < failedRetryMs) return null;
-  if (!(await underDailyCap(userId, "curate"))) return null;
+  if (!allowed) return null;
 
   const { error } = await db
     .from("plan_curations")
@@ -102,7 +118,7 @@ export async function curateNight(userId: string, answers: Answers, waitMs: numb
 export async function saveCuration(userId: string, answers: Answers, patch: Curated): Promise<void> {
   const db = serviceSupabase();
   if (!db) return;
-  const key = searchKey(answers);
+  const key = curationKey(answers);
   const current = (await readRow(userId, key))?.result ?? {};
   const merged: Curated = {
     picks: { ...current.picks, ...patch.picks },
@@ -149,19 +165,23 @@ async function runCuration(client: Anthropic, userId: string, key: string, answe
   const db = serviceSupabase()!;
   const started = Date.now();
   try {
-    const candidates = await planCandidates(answers);
-    const lists = shortlist(answers, candidates, listAreas(), `${userId}:${key}`, { today: londonToday() });
+    const [candidates, flags] = await Promise.all([planCandidates(answers), diversityFlags(userId, key)]);
+    const lists = shortlist(answers, candidates, listAreas(), `${userId}:${key}`, { top: 8, explore: 6, today: londonToday() });
     if ([...lists.values()].every((l) => l.length === 0)) {
       await db.from("plan_curations").update({ status: "done", result: {}, updated_at: new Date().toISOString() })
         .eq("user_id", userId).eq("search_key", key);
       return {};
     }
 
-    const flags = await diversityFlags(userId, key);
+    const prepared = Date.now();
     const response = await client.messages.create(
       {
         model: curateModel,
-        max_tokens: 4000,
+        max_tokens: 2000,
+        // Thinking off: this has to land within a couple of seconds, and choosing from a
+        // checked shortlist doesn't need it. Measured: about 14s with thinking, mostly
+        // unseen thinking tokens. Accepted by Haiku 5.5 at effort low to high.
+        thinking: { type: "disabled" },
         output_config: { effort: "low", format: { type: "json_schema", schema: outputSchema(answers.stops) } },
         system: curateSystem,
         messages: [{ role: "user", content: curatePrompt(answers, lists, flags) }],
@@ -169,6 +189,9 @@ async function runCuration(client: Anthropic, userId: string, key: string, answe
       { timeout: 20_000 },
     );
     void recordUsage(userId, "curate", curateModel, response.usage);
+    console.info(
+      `[curate] ${answers.stops.join("+")}: data ${prepared - started}ms, Claude ${Date.now() - prepared}ms, tokens ${response.usage.input_tokens} in / ${response.usage.output_tokens} out`,
+    );
     if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") throw new Error(`stopped: ${response.stop_reason}`);
 
     const text = response.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text ?? "";
@@ -222,12 +245,12 @@ async function diversityFlags(userId: string, key: string): Promise<Flags> {
 
 // ---------- Prompt ----------
 
-const curateSystem = `You plan nights out in London for PlanMyNights. You're given what a guest asked for and, for each stop of their night, a shortlist of real venues our system has already checked are open when they'll arrive, in their area and near their budget. Choose the venue for each stop, two or three alternatives, and say why each suits this guest.
+const curateSystem = `You plan nights out in London for PlanMyNights. You're given what a guest asked for and, for each stop of their night, a shortlist of real venues our system has already checked are open when they'll arrive, in their area and within their budget. Choose the venue for each stop and up to three alternatives (slugs only), and say in one line why each chosen venue suits this guest.
 
 How to read the request:
 - Who's coming sets the tone. Date night: intimate, somewhere you can talk, flattering rather than harsh; avoid rowdy and sports bars. Friends: lively, good value, easy for a group. Celebration: a sense of occasion, takes bookings, room for the group. Work: easy to talk, bookable for groups, polished but not stuffy. Just me: bar or counter seating, a friendly room.
 - Energy. Chilled: conversation-level noise. Buzzy: a full, lively room. Pub: a proper pub for the drinks stop. Dancing: a DJ or dance floor; prefer bars that get going late.
-- Vibe. Aesthetic: a beautiful, design-led room. Hidden gem: tucked away and missed by tourists (a speakeasy, a basement, a side street), not the famous names. Rooftop: height and views, so a venue on a rooftop or a high floor, or one whose tags, tastes, name or address point to a roof terrace, a skyline or a floor number. Live music: live bands, jazz or a piano.
+- Vibe. Aesthetic: a beautiful, design-led room. Hidden gem: tucked away and missed by tourists (a speakeasy, a basement, a side street), not the famous names. Rooftop: a venue marked "ROOFTOP" in its line. When a stop's shortlist has rooftops, every venue on it is one. Live music: live bands, jazz or a piano.
 - Budget is per person for the whole night. Match the level of venue to it and to the energy: a top budget with Chilled points to hotel bars and grand dining rooms; a low budget with Buzzy points to lively, casual places.
 - Six or more people need places that take bookings and have room.
 
@@ -237,9 +260,10 @@ Choosing:
 - Use only slugs from that stop's shortlist.
 
 Writing:
-- Each reason is one sentence of at most 25 words, to the guest ("you"), specific to the venue and to what they asked for. British English. No exclamation marks or hype words like "stunning" or "vibrant".
-- Use only facts in the venue's line. A careful inference is fine if you phrase it as one: a venue on an upper floor or a rooftop "should have views". Never invent dishes, prices, DJs, events or opening times.
-- intro: one sentence summing up the shape of the night.
+- Each reason is one sentence of at most 22 words, to the guest ("you"), specific to the venue and to what they asked for. British English. No exclamation marks or hype words like "stunning" or "vibrant".
+- Use only facts in the venue's line. Only mention views, a roof or a terrace for a venue marked "ROOFTOP". Never invent dishes, prices, DJs, events or opening times.
+- Never say a venue suits the budget unless its price in the line is within it. Prefer venues with a known price; choose a "price unknown" one only when it's clearly the better fit.
+- intro: one sentence summing up the night, mentioning only the stops in the request.
 - extra: at most one optional card. "upgrade": a step up the guest might enjoy, either a pricier venue from the same stop's shortlist, or for dancing with four or more people, a table at the chosen club split between the group (use the club's own slug). "save": a well-rated, cheaper venue from the same stop's shortlist that keeps the night intact. line: one or two sentences, no invented prices. If nothing is worth offering, use kind "none" with an empty slug and line.`;
 
 function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Flags): string {
@@ -261,6 +285,9 @@ function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Fla
     if (!list) continue;
     lines.push(`${stopLabel[stop].toUpperCase()} (stop "${stop}", arriving about ${timeText(list[0]?.arrive ?? 0)}). Shortlist:`);
     if (list.length === 0) lines.push("(nothing open fits; leave this stop out)");
+    else if (a.vibes.includes("rooftop") && stop !== "club" && !list.some((e) => e.venue.rooftop)) {
+      lines.push("(No rooftop fits the budget here, and the guest is told so separately. Don't call these rooftops or mention views; choose on everything else.)");
+    }
     for (const e of list) {
       const extra = [
         `open until ${timeText(e.closes)}`,
@@ -288,15 +315,7 @@ function outputSchema(stops: Stop[]) {
             stop: { type: "string", enum: stops },
             pick: { type: "string" },
             reason: { type: "string" },
-            alternatives: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: { slug: { type: "string" }, reason: { type: "string" } },
-                required: ["slug", "reason"],
-                additionalProperties: false,
-              },
-            },
+            alternatives: { type: "array", items: { type: "string" } },
           },
           required: ["stop", "pick", "reason", "alternatives"],
           additionalProperties: false,
@@ -321,7 +340,7 @@ function outputSchema(stops: Stop[]) {
 
 type Output = {
   intro: string;
-  stops: { stop: Stop; pick: string; reason: string; alternatives: { slug: string; reason: string }[] }[];
+  stops: { stop: Stop; pick: string; reason: string; alternatives: string[] }[];
   extra: { kind: "upgrade" | "save" | "none"; stop: Stop; slug: string; line: string };
 };
 
@@ -335,9 +354,7 @@ function validate(out: Output, lists: Map<Stop, ShortlistEntry[]>): Curated {
     if (!allowed.has(s.pick) || result.picks[s.stop]) continue;
     result.picks[s.stop] = s.pick;
     if (tidy(s.reason, 300)) result.reasons[s.pick] = tidy(s.reason, 300);
-    const alts = (s.alternatives ?? []).filter((x) => allowed.has(x.slug) && x.slug !== s.pick).slice(0, 3);
-    result.alternatives[s.stop] = alts.map((x) => x.slug);
-    for (const x of alts) if (tidy(x.reason, 300)) result.reasons[x.slug] = tidy(x.reason, 300);
+    result.alternatives[s.stop] = (s.alternatives ?? []).filter((x) => allowed.has(x) && x !== s.pick).slice(0, 3);
   }
   result.intro = tidy(out.intro, 300) || undefined;
   const e = out.extra;

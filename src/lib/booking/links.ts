@@ -1,12 +1,9 @@
 import type { BookingPlatform } from "@/lib/booking/platforms";
-import { friendlyTime } from "@/lib/format";
 import type { Venue } from "@/lib/types";
 
-// Where "Book" goes, with the night's date, time and party size filled in when
-// the platform's booking page reads them from the URL. Each platform ignores
-// query parameters it doesn't know, so a wrong guess still lands on the right page.
-
-export type BookingRequest = { date: string; time: string; partySize: number }; // YYYY-MM-DD, HH:MM
+// Where the booking button goes: the venue's own booking page as it is. Nothing is
+// filled in and nothing is looked up for the guest (no scraping of booking platforms);
+// they pick the time and table on the platform itself.
 
 export type BookingTarget = {
   href: string;
@@ -15,58 +12,14 @@ export type BookingTarget = {
   platform?: BookingPlatform;
 };
 
-// Query parameters each platform's own booking page reads. These come from links
-// seen in the wild, not official docs: check each on a real London venue before
-// relying on it. DesignMyNight, ResDiary and TheFork links are used as they are.
-const prefill: Partial<Record<BookingPlatform, { host: RegExp; params: (r: BookingRequest, url: URL) => Record<string, string> }>> = {
-  opentable: {
-    host: /(^|\.)opentable\.(co\.uk|com|ie)$/,
-    // Restaurant pages read p and sd; the booking flow and widget read covers and dateTime.
-    params: (r, url): Record<string, string> =>
-      /^\/(r|restaurant\/profile)\//.test(url.pathname)
-        ? { p: String(r.partySize), sd: `${r.date}T${r.time}:00` }
-        : { covers: String(r.partySize), dateTime: `${r.date}T${r.time}` },
-  },
-  resy: { host: /(^|\.)resy\.com$/, params: (r) => ({ date: r.date, seats: String(r.partySize) }) },
-  sevenrooms: { host: /(^|\.)sevenrooms\.com$/, params: (r) => ({ date: r.date, party_size: String(r.partySize), start_time: r.time }) },
-  tock: { host: /(^|\.)exploretock\.com$/, params: (r) => ({ date: r.date, size: String(r.partySize), time: r.time }) },
-};
-
-function withPrefill(bookingUrl: string, platform: BookingPlatform | undefined, request: BookingRequest | undefined): string | null {
-  const rule = platform && prefill[platform];
-  if (!rule || !request) return null;
-  try {
-    const url = new URL(bookingUrl);
-    if (!rule.host.test(url.hostname)) return null; // e.g. Google's own "Reserve a table" link
-    for (const [k, v] of Object.entries(rule.params(request, url))) url.searchParams.set(k, v);
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
-
-/** True when Book opens this branch's own booking page with the night filled in. */
-export function canPrefill(venue: Venue): boolean {
-  const rule = venue.bookingPlatform && prefill[venue.bookingPlatform];
-  if (!rule || !venue.bookingUrl) return false;
-  try {
-    return rule.host.test(new URL(venue.bookingUrl).hostname);
-  } catch {
-    return false;
-  }
-}
-
 /** Booking page if known, else the venue's website, else Google Maps. */
-export function bookingTarget(venue: Venue, request?: BookingRequest): BookingTarget {
+export function bookingTarget(venue: Venue): BookingTarget {
   const tickets = venue.type === "club";
   const platform = venue.bookingPlatform;
 
   if (venue.bookingUrl) {
-    const prefilled = withPrefill(venue.bookingUrl, platform, request);
-    if (prefilled && request) {
-      return { href: prefilled, label: `Book for ${request.partySize} at ${friendlyTime(request.time)}`, kind: "book", platform };
-    }
-    return { href: venue.bookingUrl, label: tickets ? "Get tickets" : "Book a table", kind: "book", platform };
+    const label = tickets ? "Get tickets" : venue.type === "restaurant" ? "Check availability" : "Book a table";
+    return { href: venue.bookingUrl, label, kind: "book", platform };
   }
   if (venue.websiteUrl) {
     // Usually a homepage, so it isn't called a booking link.

@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
       const planKey = /^\/plan\/([A-Za-z0-9_-]+)$/.exec(next.split("?")[0])?.[1];
       const answers = planKey ? decodeAnswers(planKey) : null;
       const user = answers ? (await supabase.auth.getUser()).data.user : null;
-      if (answers && user) await curateNight(user.id, answers, 4500);
+      if (answers && user) await curateNight(user.id, answers, 3500);
       return NextResponse.redirect(`${origin}${next}`);
     }
   }

@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { curateNight } from "@/lib/ai/curate";
+import { cachedCuration, curateNight, curationPending } from "@/lib/ai/curate";
 import { decodeAnswers, type Stop } from "@/lib/plan/answers";
 import { serverSupabase } from "@/lib/supabase/server";
 
 // How long sign-in (or "Show my night") waits for Claude before moving on. If Claude
-// is slower, the plan page picks up the result when it lands.
-const prepareWaitMs = 4500;
+// is slower, the plan opens with the scored picks and swaps Claude's in when they land
+// (CurationWatcher). Claude itself takes about 3 to 4.5 seconds.
+const prepareWaitMs = 3500;
 
 /**
  * Curates the night for a plan id the moment the person is signed in, so the plan
@@ -52,4 +53,15 @@ export async function setBooked(input: BookingInput, booked: boolean): Promise<b
 
   revalidatePath("/account");
   return !error;
+}
+
+/** For the plan page while Claude is still choosing: "done" once its picks are stored. */
+export async function curationStatus(planKey: string): Promise<"done" | "pending" | "none"> {
+  const answers = decodeAnswers(planKey);
+  if (!answers) return "none";
+  const supabase = await serverSupabase();
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+  if (!user) return "none";
+  if (await cachedCuration(user.id, answers)) return "done";
+  return (await curationPending(user.id, answers)) ? "pending" : "none";
 }

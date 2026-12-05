@@ -35,14 +35,25 @@ export function priceBandLabel(band: number): string {
   return "£".repeat(band);
 }
 
-// Matches the budget answers in the questionnaire.
-const bandRange: Record<number, string> = { 1: "Under £40", 2: "£40 to £80", 3: "£80 to £150", 4: "£150 or more" };
+// Foursquare's price levels in the same words as the budget answers: restaurants
+// match "Just dinner", bars and clubs match "Drinks only". Level 2 is the guest's
+// second budget band, so a plan's prices read against what they chose.
+const bandRange: Record<"food" | "drink", Record<number, string>> = {
+  food: {
+    1: "Under £30",
+    2: "£30 to £60",
+    3: "£60 to £100",
+    4: "£100 or more",
+  },
+  drink: { 1: "Under £25", 2: "£25 to £50", 3: "£50 to £90", 4: "£90 or more" },
+};
 
-/** "About £55 a head" once checked by hand, otherwise the band's range, e.g. "£40 to £80 a head". */
-export function priceLine(venue: Pick<Venue, "pricePerHeadGbp" | "priceBand">): string | undefined {
+/** "About £55 a head" once checked by hand, otherwise the band's range, e.g. "£30 to £60 a head". */
+export function priceLine(venue: Pick<Venue, "pricePerHeadGbp" | "priceBand" | "priceEstimated" | "type">): string | undefined {
   if (venue.pricePerHeadGbp !== undefined) return `About £${venue.pricePerHeadGbp} a head`;
-  if (venue.priceBand !== undefined) return `${bandRange[venue.priceBand]} a head`;
-  return undefined;
+  if (venue.priceBand === undefined) return undefined;
+  const range = bandRange[venue.type === "restaurant" ? "food" : "drink"][venue.priceBand];
+  return venue.priceEstimated ? `Roughly ${range.replace(/^U/, "u")} a head` : `${range} a head`;
 }
 
 /** Today's date in London, YYYY-MM-DD. */

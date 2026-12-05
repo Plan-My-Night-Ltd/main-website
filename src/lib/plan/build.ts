@@ -1,5 +1,5 @@
-import { canPrefill, usualBusyness } from "@/lib/booking/links";
-import { friendlyTime, clock, toMinutes, weekdayOf } from "@/lib/format";
+import { usualBusyness } from "@/lib/booking/links";
+import { friendlyTime, clock, priceLine, toMinutes, weekdayOf } from "@/lib/format";
 import {
   cuisinePattern,
   impliedTags,
@@ -18,16 +18,28 @@ import type { Area, Venue, VenueType } from "@/lib/types";
 // from shortlist() below (src/lib/ai/curate.ts) and buildPlan() checks its picks: a
 // pick that's closed at that time or too far from the last stop is passed over.
 
-export const stopVenueType: Record<Stop, VenueType> = { dinner: "restaurant", drinks: "bar", club: "club" };
+export const stopVenueType: Record<Stop, VenueType> = {
+  dinner: "restaurant",
+  drinks: "bar",
+  club: "club",
+};
 
 // How long each stop usually lasts, and the minimum time a venue must stay open after arrival.
 const stay: Record<Stop, number> = { dinner: 120, drinks: 105, club: 180 };
-const minOpenAfterArrival: Record<Stop, number> = { dinner: 90, drinks: 60, club: 90 };
+const minOpenAfterArrival: Record<Stop, number> = {
+  dinner: 90,
+  drinks: 60,
+  club: 90,
+};
 const clubsFillFrom = toMinutes("22:30");
 export const areaRadiusKm = 1.8;
 const alternativesShown = 3;
 
-export type Travel = { mode: "walk" | "tube" | "cab"; minutes: number; km: number };
+export type Travel = {
+  mode: "walk" | "tube" | "cab";
+  minutes: number;
+  km: number;
+};
 
 export type PlannedStop = {
   stop: Stop;
@@ -38,6 +50,9 @@ export type PlannedStop = {
   reason?: string;
   travel?: Travel;
   alternatives: Venue[];
+  // Something the guest asked for that this stop couldn't give, e.g. every rooftop
+  // nearby costs more than their budget. `venue` is the nearest match, to swap to anyway.
+  note?: { line: string; venue?: Venue };
 };
 
 export type ExtraCard = {
@@ -61,7 +76,12 @@ export type Curated = {
   alternatives?: Partial<Record<Stop, string[]>>;
   reasons?: Record<string, string>; // venue slug -> why it suits this night
   intro?: string;
-  extra?: { kind: "upgrade" | "save"; stop: Stop; slug: string; line: string } | null;
+  extra?: {
+    kind: "upgrade" | "save";
+    stop: Stop;
+    slug: string;
+    line: string;
+  } | null;
 };
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -77,7 +97,12 @@ export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; ln
 export function estimateTravel(a: Venue, b: Venue, transport: Answers["transport"] = "tube"): Travel {
   const km = distanceKm(a, b);
   const walkLimit = transport === "walk" ? 2 : 1.2;
-  if (km <= walkLimit) return { mode: "walk", km, minutes: Math.max(2, Math.round(((km * 1.3) / 4.8) * 60)) };
+  if (km <= walkLimit)
+    return {
+      mode: "walk",
+      km,
+      minutes: Math.max(2, Math.round(((km * 1.3) / 4.8) * 60)),
+    };
   if (transport === "cab") return { mode: "cab", km, minutes: Math.round(6 + km * 3) };
   return { mode: "tube", km, minutes: Math.round(12 + km * 2.5) };
 }
@@ -115,8 +140,6 @@ type When = { weekday: number; arrive: number; tonight: boolean };
 function bookingScore(venue: Venue, stop: Stop, answers: Answers, when: When): number {
   if (stop === "club") return 0;
   let s = 0;
-  // Dinner picks whose Book button opens their own booking page, filled in, come first.
-  if (stop === "dinner" && canPrefill(venue)) s += 3;
   const weekendPrime = (when.weekday === 4 || when.weekday === 5) && when.arrive >= toMinutes("19:00") && when.arrive <= toMinutes("21:00");
   // Big groups, work dos, celebrations and Friday or Saturday prime time need somewhere that takes bookings.
   const mustBook = answers.partySize >= bigGroup || answers.group === "celebration" || answers.group === "work";
@@ -158,6 +181,7 @@ export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | 
     if (pattern) s += matchesCuisine(venue, pattern) ? 6 : -3;
   }
   if (venue.priceBand === answers.budget) s += 3;
+  else if (venue.priceBand === undefined) s -= 3; // could be anything; one at a known price comes first
   if (venue.areaSlug === answers.area) s += 3;
   if (venue.verified) s += 2;
   if (venue.rating !== undefined) s += 1.5 * (venue.rating - 7.5);
@@ -186,7 +210,8 @@ function reasonFor(venue: Venue, stop: Stop, answers: Answers, closes: number, t
   if (vibeLabels.length) parts.push(capitalise([...new Set(vibeLabels)].slice(0, 2).join(" and ")));
   const music = wantedMusic(answers, stop);
   if (music && venue.musicTags.includes(music)) parts.push("plays what you asked for");
-  if (stop === "dinner" && matchesCuisine(venue, cuisinePattern(answers)) && venue.cuisine) parts.push(`${venue.cuisine.toLowerCase()} as you asked`);
+  if (stop === "dinner" && matchesCuisine(venue, cuisinePattern(answers)) && venue.cuisine)
+    parts.push(`${venue.cuisine.toLowerCase()} as you asked`);
   if (venue.rating !== undefined && venue.rating >= 8.5) parts.push(`rated ${venue.rating.toFixed(1)} out of 10 on Foursquare`);
   if (travel) parts.push(travelPhrase(travel));
   parts.push(`open until ${friendlyTime(clock(closes))}`);
@@ -206,7 +231,13 @@ function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-type Ranked = { v: Venue; travel: Travel | undefined; arrive: number; closes: number; s: number };
+type Ranked = {
+  v: Venue;
+  travel: Travel | undefined;
+  arrive: number;
+  closes: number;
+  s: number;
+};
 
 function rankForStop(
   stop: Stop,
@@ -217,20 +248,100 @@ function rankForStop(
   earliest: number,
   weekday: number,
   tonight: boolean,
+  keep?: string,
+  anyPrice = false,
 ): Ranked[] {
   const hop = maxHopKm[answers.transport];
-  return venues
+  const ranked = venues
     .filter((v) => v.type === stopVenueType[stop])
-    .filter((v) => v.priceBand === undefined || Math.abs(v.priceBand - answers.budget) <= 1)
-    .filter((v) => (prev ? distanceKm(prev, v) <= hop || (inChosenArea(v, answers, areas) && answers.transport !== "walk") : inChosenArea(v, answers, areas)))
+    // The guest's own swap (`keep`) stays whatever its price or setting.
+    .filter((v) => v.slug === keep || anyPrice || withinBudget(v, answers))
+    .filter((v) =>
+      prev
+        ? distanceKm(prev, v) <= hop || (inChosenArea(v, answers, areas) && answers.transport !== "walk")
+        : inChosenArea(v, answers, areas),
+    )
     .map((v) => {
       const travel: Travel | undefined = prev ? estimateTravel(prev, v, answers.transport) : undefined;
       const arrive = roundUpToFive(earliest + (travel?.minutes ?? 0));
       const closes = closingTimeIfOpen(v, weekday, arrive, minOpenAfterArrival[stop]);
-      return { v, travel, arrive, closes, s: score(v, stop, answers, prev, { weekday, arrive, tonight }) };
+      return {
+        v,
+        travel,
+        arrive,
+        closes,
+        s: score(v, stop, answers, prev, { weekday, arrive, tonight }),
+      };
     })
     .filter((c): c is Ranked => c.closes !== null)
     .sort((a, b) => b.s - a.s || a.v.name.localeCompare(b.v.name));
+  // Rooftop means a rooftop: when any fits this stop, only rooftops are offered.
+  // Clubs are left alone (London has almost no rooftop clubs).
+  if (answers.vibes.includes("rooftop") && stop !== "club") {
+    const roofs = ranked.filter((c) => c.v.rooftop || c.v.slug === keep);
+    if (roofs.some((c) => c.v.rooftop)) return roofs;
+  }
+  return ranked;
+}
+
+/**
+ * When the guest asked for a rooftop and none fits this stop within budget: the
+ * cheapest rooftop that would fit at any price, and a line saying so. Prices come from
+ * our data, never made up.
+ */
+function rooftopNote(
+  stop: Stop,
+  answers: Answers,
+  venues: Venue[],
+  areas: Area[],
+  prev: Venue | null,
+  earliest: number,
+  weekday: number,
+  tonight: boolean,
+  ranked: Ranked[],
+): PlannedStop["note"] {
+  if (!answers.vibes.includes("rooftop") || stop === "club" || ranked.some((c) => c.v.rooftop)) return undefined;
+  const noun = stop === "dinner" ? "restaurant" : "bar";
+  const cheapest = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight, undefined, true)
+    .filter((c) => c.v.rooftop && c.v.priceBand !== undefined)
+    .sort((a, b) => a.v.priceBand! - b.v.priceBand! || b.s - a.s)[0]?.v;
+  if (!cheapest) return { line: `We don't have a rooftop ${noun} near here yet, so this is the best fit without one.` };
+  const price = priceLine(cheapest)!.replace(/^./, (c) => c.toLowerCase());
+  return {
+    line: `No rooftop ${noun} near here fits your budget: the closest in price is ${cheapest.name}, at ${price}. Here's the best fit within your budget instead.`,
+    venue: cheapest,
+  };
+}
+
+/**
+ * In the guest's budget: the band they chose or the one below, never above. A venue
+ * with no known price is allowed but ranked down (see score).
+ */
+export function withinBudget(v: Venue, answers: Answers): boolean {
+  return v.priceBand === undefined || (v.priceBand <= answers.budget && v.priceBand >= answers.budget - 1);
+}
+
+/**
+ * Venues that fit one stop when coming from `prev` (or from the start, if null) and
+ * free from `earliest`: open long enough, within reach, scored best first. What the
+ * chat searches, so anything it offers will actually fit the plan.
+ */
+export function fitsAfter(
+  stop: Stop,
+  answers: Answers,
+  venues: Venue[],
+  areas: Area[],
+  prev: Venue | null,
+  earliest: number,
+  today?: string,
+): ShortlistEntry[] {
+  const start = stop === "club" ? Math.max(earliest, clubsFillFrom) : earliest;
+  return rankForStop(stop, answers, venues, areas, prev, start, weekdayOf(answers.date), answers.date === today).map((c) => ({
+    venue: c.v,
+    arrive: c.arrive,
+    closes: c.closes,
+    score: c.s,
+  }));
 }
 
 /**
@@ -248,7 +359,7 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
 
   for (const stop of stopOrder.filter((s) => answers.stops.includes(s))) {
     const earliest = stop === "club" ? Math.max(clockNow, clubsFillFrom) : clockNow;
-    const ranked = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight);
+    const ranked = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight, answers.swaps?.[stop]);
     rankedByStop.set(stop, ranked);
 
     const bySlug = (slug?: string) => (slug ? ranked.find((c) => c.v.slug === slug) : undefined);
@@ -274,6 +385,7 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
         ? `${aiReason.replace(/\s*$/, "")} Open until ${friendlyTime(clock(pick.closes))}.`
         : reasonFor(pick.v, stop, answers, pick.closes, pick.travel),
       alternatives: alternatives.map((c) => c.v),
+      note: rooftopNote(stop, answers, venues, areas, prev, earliest, weekday, tonight, ranked),
     });
     prev = pick.v;
     clockNow = leave;
@@ -343,7 +455,12 @@ function extraCard(plan: Plan, ranked: Map<Stop, Ranked[]>): ExtraCard | undefin
 
 // ---------- The shortlist Claude chooses from ----------
 
-export type ShortlistEntry = { venue: Venue; arrive: number; closes: number; score: number };
+export type ShortlistEntry = {
+  venue: Venue;
+  arrive: number;
+  closes: number;
+  score: number;
+};
 
 /** A small, seeded random number generator, so the same guest and search get the same sample. */
 function seeded(seed: string): () => number {
@@ -391,7 +508,12 @@ export function shortlist(
     }
     out.set(
       stop,
-      [...head, ...rest.slice(0, explore)].map((c) => ({ venue: c.v, arrive: c.arrive, closes: c.closes, score: c.s })),
+      [...head, ...rest.slice(0, explore)].map((c) => ({
+        venue: c.v,
+        arrive: c.arrive,
+        closes: c.closes,
+        score: c.s,
+      })),
     );
   }
   return out;

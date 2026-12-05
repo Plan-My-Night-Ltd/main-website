@@ -175,7 +175,8 @@ function venueType(primary: string, types: VenueType[], hours: ReturnType<typeof
 // vibe_tags / music_tags and are never touched by the import.
 const vibeRules: [string, RegExp][] = [
   ["hidden", /speakeasy|hidden|secret|basement|underground/i],
-  ["views", /rooftop|roof terrace|\bviews?\b|skyline/i],
+  // Not "views" on its own: Foursquare's "scenic views" taste turns up on pubs and cafés with none.
+  ["views", /rooftop|roof terrace|roof garden|skyline/i],
   ["classic", /^pub$|irish pub|historic|traditional|old.school|classic|sunday roast|\bpies\b|real ale/i],
   ["glamorous", /hotel bar|lounge|champagne|upscale|fancy|glamorous|luxur|elegant|chic|special occasions/i],
   ["buzzy", /crowded|lively|busy|buzz|trendy|party|good for groups|dancing/i],

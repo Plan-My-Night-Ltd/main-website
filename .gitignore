@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Apple Sign in private keys
 *.p8
+
+# Last venue-tagging batch id (scripts/tag-venues.mts)
+scripts/.last-tag-batch

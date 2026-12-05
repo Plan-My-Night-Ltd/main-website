@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { BookedToggle } from "@/components/booked-toggle";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { NightLine } from "@/components/night-line";
@@ -9,11 +9,11 @@ import { OutboundLink } from "@/components/outbound-link";
 import { PhotoHero } from "@/components/photo-hero";
 import { SavePlan } from "@/components/save-plan";
 import { SignupGate } from "@/components/signup-gate";
-import { hasLiveTables, TableAvailability, TableAvailabilityLoading } from "@/components/table-availability";
 import { button } from "@/components/ui";
 import { isAdminEmail } from "@/lib/admin";
-import { curateNight, sharedCuration } from "@/lib/ai/curate";
-import { bookingFact, bookingTarget, type BookingRequest } from "@/lib/booking/links";
+import { CurationWatcher } from "@/components/curation-watcher";
+import { curateNight, curationPending, sharedCuration } from "@/lib/ai/curate";
+import { bookingFact, bookingTarget } from "@/lib/booking/links";
 import { clock, friendlyTime, londonToday, longDate, priceLine } from "@/lib/format";
 import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
 import { buildPlan, type Curated, type ExtraCard, type Plan, type PlannedStop } from "@/lib/plan/build";
@@ -55,22 +55,27 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   const adminView = query.admin === "1" && isAdminEmail(viewer.user?.email);
 
   // Claude's picks, for signed-in people only. Usually already stored by the time
-  // they get here (sign-up and "Show my night" start it); otherwise this waits a few
-  // seconds at most, then shows the scored plan. Friends on a shared link and the
-  // admin get stored reasons only, never a new AI call.
+  // they get here (sign-up and "Show my night" start it). A run already under way
+  // isn't waited for: the scored plan shows now and CurationWatcher swaps Claude's
+  // picks in when they land. A search nobody has started yet waits up to 2.5s.
+  // Friends on a shared link and the admin get stored reasons only, never a new AI call.
   const curated: Curated | null =
     viewer.user && !adminView
-      ? await curateNight(viewer.user.id, answers, 5000)
+      ? await curateNight(viewer.user.id, answers, 2500, 0)
       : sharedLink || adminView
         ? await sharedCuration(answers)
         : null;
+  const stillCurating = Boolean(viewer.user && !adminView && !curated && (await curationPending(viewer.user.id, answers)));
   const plan = buildPlan(answers, candidates, listAreas(), londonToday(), curated ?? undefined);
   const filledStops = plan.stops.filter((s) => s.venue);
   const hasAnyVenue = filledStops.length > 0;
   const firstVenueArea = filledStops[0]?.venue?.areaSlug;
   const heroPhoto = photo(getArea(answers.area) ? answers.area : (firstVenueArea ?? "hero-street"));
   const swapHref = (stop: PlannedStop, slug: string) => {
-    const swapped: Answers = { ...answers, swaps: { ...answers.swaps, [stop.stop]: slug } };
+    const swapped: Answers = {
+      ...answers,
+      swaps: { ...answers.swaps, [stop.stop]: slug },
+    };
     return `/plan/${encodeAnswers(swapped)}`;
   };
 
@@ -117,55 +122,69 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
         </div>
       </PlanHero>
 
-      <div className="mx-auto grid max-w-7xl gap-16 px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-32 lg:grid-cols-[1.4fr_1fr] lg:gap-24">
+      <div
+        className={`mx-auto px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-32 ${hasAnyVenue ? "max-w-3xl" : "grid max-w-7xl gap-16 lg:grid-cols-[1.4fr_1fr] lg:gap-24"}`}
+      >
         <section aria-label="Itinerary">
+          {stillCurating && <CurationWatcher planKey={id} />}
           {plan.intro && <p className="mb-12 max-w-xl text-xl font-light text-white/85">{plan.intro}</p>}
           <NightLine
             stops={plan.stops}
             renderDetails={(s) => (
               <div className="mt-4 max-w-xl">
+                {s.note && (
+                  <div className="mb-5 rounded-2xl border border-line bg-white/[0.03] px-5 py-4">
+                    <p className="text-sm leading-relaxed text-white/80">{s.note.line}</p>
+                    {s.note.venue && (
+                      <Link
+                        href={swapHref(s, s.note.venue.slug)}
+                        scroll={false}
+                        className="mt-2 inline-block text-sm text-white underline underline-offset-4 hover:no-underline"
+                      >
+                        Go for {s.note.venue.name} anyway
+                      </Link>
+                    )}
+                  </div>
+                )}
                 {s.reason && <p className="font-light text-white/85">{s.reason}</p>}
                 {stopFacts(s.venue!) && <p className="mt-3 text-sm text-ash">{stopFacts(s.venue!)}</p>}
                 <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <BookingLink
-                    venue={s.venue!}
-                    stop={s.stop}
-                    planKey={id}
-                    request={{ date: answers.date, time: clock(s.arrive), partySize: answers.partySize }}
-                  />
+                  <BookingLink venue={s.venue!} stop={s.stop} planKey={id} answers={answers} />
                   <BookedToggle
-                    booking={{ venueSlug: s.venue!.slug, nightDate: answers.date, stop: s.stop, partySize: answers.partySize, planKey: id }}
+                    booking={{
+                      venueSlug: s.venue!.slug,
+                      nightDate: answers.date,
+                      stop: s.stop,
+                      partySize: answers.partySize,
+                      planKey: id,
+                    }}
                     initialBooked={viewer.booked.has(s.venue!.slug)}
                     signedIn={Boolean(viewer.user)}
                     loginHref={`/login?next=${encodeURIComponent(`/plan/${id}`)}`}
                   />
                 </div>
-                {hasLiveTables(s) && (
-                  <Suspense fallback={<TableAvailabilityLoading />}>
-                    <TableAvailability
-                      stop={s}
-                      date={answers.date}
-                      partySize={answers.partySize}
-                      planKey={id}
-                      swapHref={(slug) => swapHref(s, slug)}
-                    />
-                  </Suspense>
-                )}
                 {s.alternatives.length > 0 && (
-                  <details className="group mt-4">
-                    <summary className="inline-flex cursor-pointer items-center gap-2 text-sm text-white/75 underline underline-offset-4 hover:text-white">
+                  <details className="group mt-6">
+                    <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-white/30 px-4 py-2 text-sm text-white/85 transition-colors hover:border-white hover:text-white [&::-webkit-details-marker]:hidden">
                       Swap {stopLabel[s.stop].toLowerCase()}
+                      <svg aria-hidden viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-180">
+                        <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                      </svg>
                     </summary>
-                    <ul className="mt-4 divide-y divide-line border-y border-line">
+                    <ul className="mt-4 space-y-2">
                       {s.alternatives.map((alt) => (
                         <li key={alt.slug}>
-                          <Link href={swapHref(s, alt.slug)} scroll={false} className="group/alt block py-4">
-                            <span className="text-lg font-light underline-offset-[6px] group-hover/alt:underline">
-                              {alt.name}
+                          <Link
+                            href={swapHref(s, alt.slug)}
+                            scroll={false}
+                            className="block rounded-2xl border border-line px-5 py-4 transition-colors hover:border-white/50 hover:bg-white/[0.03]"
+                          >
+                            <span className="flex items-baseline justify-between gap-4">
+                              <span className="text-lg font-light">{alt.name}</span>
+                              {priceLine(alt) && <span className="shrink-0 text-sm text-ash">{priceLine(alt)}</span>}
                             </span>
-                            <span className="mt-0.5 block text-sm text-ash">
-                              {[getArea(alt.areaSlug)?.name, priceLine(alt)?.toLowerCase()].filter(Boolean).join(", ")}.{" "}
-                              {alt.description}
+                            <span className="mt-1 line-clamp-2 block text-sm text-ash">
+                              {[alt.rooftop ? "Rooftop" : "", getArea(alt.areaSlug)?.name].filter(Boolean).join(", ")}. {alt.description}
                             </span>
                           </Link>
                         </li>
@@ -213,8 +232,7 @@ function PlanHero({ answers, heroPhoto, children }: { answers: Answers; heroPhot
     <PhotoHero photo={heroPhoto} height="short">
       <h1 className="text-display font-light">Your night</h1>
       <p className="mt-4 text-lg font-light text-white/80">
-        {longDate(answers.date)} in {whereLabel(answers.area)}. {answers.partySize}{" "}
-        {answers.partySize === 1 ? "person" : "people"},{" "}
+        {longDate(answers.date)} in {whereLabel(answers.area)}. {answers.partySize} {answers.partySize === 1 ? "person" : "people"},{" "}
         <span className="whitespace-nowrap">{budgetBand(answers).label.replace(/^U/, "u")} a head</span>.
       </p>
       {children}
@@ -247,11 +265,11 @@ function PlanTeaser({ stops }: { stops: PlannedStop[] }) {
   );
 }
 
-// Booking goes straight to the venue: its booking page with the night filled in if
-// we know it, otherwise its own website, otherwise Google Maps so people can still find it.
-// Each tap is counted for the Control Center.
-function BookingLink({ venue, request, stop, planKey }: { venue: Venue; request: BookingRequest; stop: Stop; planKey: string }) {
-  const target = bookingTarget(venue, venue.type === "club" ? undefined : request);
+// Booking goes straight to the venue: its booking page as it is (the guest picks the
+// time there), otherwise its own website, otherwise Google Maps so people can still
+// find it. Each tap is counted for the Control Center.
+function BookingLink({ venue, answers, stop, planKey }: { venue: Venue; answers: Answers; stop: Stop; planKey: string }) {
+  const target = bookingTarget(venue);
   return (
     <OutboundLink
       href={target.href}
@@ -262,8 +280,8 @@ function BookingLink({ venue, request, stop, planKey }: { venue: Venue; request:
         platform: target.platform,
         source: "plan",
         stop,
-        nightDate: request.date,
-        partySize: request.partySize,
+        nightDate: answers.date,
+        partySize: answers.partySize,
         planKey,
       }}
     >
@@ -288,17 +306,12 @@ function ExtraCardView({
   const stop = plan.stops.find((s) => s.stop === extra.stop)!;
   const sameVenue = stop.venue?.slug === extra.venue.slug;
   return (
-    <aside className="mb-12 max-w-xl border border-line p-6 sm:p-8">
+    <aside className="mb-12 max-w-xl rounded-2xl border border-line p-6 sm:p-8">
       <p className="text-xs tracking-[0.3em] text-ash">{extra.kind === "upgrade" ? "MAKE IT BIGGER" : "SAVE A LITTLE"}</p>
       <p className="mt-3 text-lg font-light">{extra.line}</p>
       <div className="mt-5 flex flex-wrap gap-3">
         {sameVenue ? (
-          <BookingLink
-            venue={extra.venue}
-            stop={extra.stop}
-            planKey={planKey}
-            request={{ date: plan.answers.date, time: clock(stop.arrive), partySize: plan.answers.partySize }}
-          />
+          <BookingLink venue={extra.venue} stop={extra.stop} planKey={planKey} answers={plan.answers} />
         ) : (
           <Link href={swapHref(stop, extra.venue.slug)} scroll={false} className={button.ghost}>
             Swap to {extra.venue.name}
@@ -311,7 +324,7 @@ function ExtraCardView({
 
 // "About £55 a head. Smart casual. Book ahead." Only what's known about the venue.
 function stopFacts(venue: Venue): string {
-  return [priceLine(venue), venue.dressCode, bookingFact(venue)]
+  return [venue.rooftop ? "Rooftop" : "", priceLine(venue), venue.dressCode, bookingFact(venue)]
     .filter(Boolean)
     .map((f) => `${f}.`)
     .join(" ");
