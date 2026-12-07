@@ -330,18 +330,18 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
         )}
       </div>
 
-      {(step === "when" || step === "who" || step === "mood" || isLast) && (
-        <div className="mt-14">
-          <button
-            type="button"
-            disabled={!canContinue[step] || submitting}
-            onClick={() => (isLast ? finish(a) : next())}
-            className={`${button.light} w-full sm:w-auto sm:min-w-48`}
-          >
-            {submitting ? "Planning your night…" : isLast ? "Show my night" : "Continue"}
-          </button>
-        </div>
-      )}
+      {/* On every step. Picking a single answer still moves on by itself; this is for
+          going forward again after Back, or keeping an answer already chosen. */}
+      <div className="mt-14">
+        <button
+          type="button"
+          disabled={!canContinue[step] || submitting}
+          onClick={() => (isLast ? finish(a) : next())}
+          className={`${button.light} w-full sm:w-auto sm:min-w-48`}
+        >
+          {submitting ? "Planning your night…" : isLast ? "Show my night" : "Continue"}
+        </button>
+      </div>
     </div>
   );
 }

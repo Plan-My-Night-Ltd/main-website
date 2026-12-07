@@ -91,14 +91,26 @@ export function ControlCenterShell({
             )}
           </p>
         </div>
-        {ranged && (
-          <ChoicePills
-            label="Date range"
-            value={shownRange}
-            onChange={pickRange}
-            options={ranges.map((r) => ({ key: r.key, label: r.label }))}
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          {ranged && (
+            <ChoicePills
+              label="Date range"
+              value={shownRange}
+              onChange={pickRange}
+              options={ranges.map((r) => ({ key: r.key, label: r.label }))}
+            />
+          )}
+          {/* The open tab as a spreadsheet, for the same date range. */}
+          <a
+            href={`/control-center/export?type=${tab}${ranged ? `&range=${shownRange}` : ""}`}
+            className="inline-flex items-center gap-2 rounded-full border border-white/35 px-4 py-1.5 text-sm text-white transition-colors hover:border-white"
+          >
+            <svg aria-hidden viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M8 2v8m0 0L4.5 6.5M8 10l3.5-3.5M2.5 13.5h11" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Download CSV
+          </a>
+        </div>
       </header>
 
       <nav aria-label="Control Center sections" className="mt-8 -mx-4 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0">
