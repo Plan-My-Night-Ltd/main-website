@@ -7,6 +7,7 @@ import { BookedToggle } from "@/components/booked-toggle";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { HeartButton } from "@/components/heart-button";
 import { OutboundLink } from "@/components/outbound-link";
+import { chatSuggestions, PlanAsk } from "@/components/plan-ask";
 import { SavePlan } from "@/components/save-plan";
 import { StopRow } from "@/components/stop-row";
 import { button } from "@/components/ui";
@@ -44,6 +45,7 @@ export type PlanInit = {
   booked: string[];
   favourites: string[]; // venue slugs the guest has hearted
   signedIn: boolean;
+  chat: boolean; // the AI chat is on for this guest (signed in, and an API key set)
 };
 
 const settleMs = 600;
@@ -218,7 +220,7 @@ export function PlanItinerary() {
   return (
     <>
       {filled.length > 0 && (
-        <p className="mb-10 text-sm text-ash">
+        <p className="text-sm text-ash">
           {filled.length} {filled.length === 1 ? "stop" : "stops"} · {friendlyTime(clock(filled[0].arrive))} until{" "}
           {last.untilLate ? "late" : friendlyTime(clock(last.leave))}
           {total && (
@@ -230,6 +232,14 @@ export function PlanItinerary() {
             </>
           )}
         </p>
+      )}
+      <RouteLink chosen={chosen} timed={timed} planKey={key} />
+      {init.chat ? (
+        <div className="mt-8">
+          <PlanAsk suggestions={chatSuggestions(init.answers, chosen.flatMap((c) => (c.venue ? [c.venue] : [])))} />
+        </div>
+      ) : (
+        <div className="mb-10" />
       )}
 
       <ol>
@@ -346,6 +356,63 @@ export function PlanItinerary() {
 }
 
 // The dotted line between two stops, with how they get there.
+// "View the whole route" (spec 8.4): every stop, in order, as one set of directions in
+// Google Maps. A plain link, so no API key and no cost. Google can't do Tube directions
+// through a stop in the middle, so a Tube night of three stops lets Google pick the mode.
+function routeUrl(venues: Venue[], legs: TimedStop["travel"][]): string {
+  const place = (v: Venue) => `${v.name}, ${v.address}`;
+  const modes = new Set(legs.flatMap((t) => (t ? [t.mode] : [])));
+  const middle = venues.slice(1, -1);
+  const travelmode = modes.has("cab")
+    ? "driving"
+    : modes.has("tube")
+      ? middle.length === 0
+        ? "transit"
+        : null
+      : "walking";
+  const q = new URLSearchParams({ api: "1", origin: place(venues[0]), destination: place(venues[venues.length - 1]) });
+  if (middle.length) q.set("waypoints", middle.map(place).join("|"));
+  if (travelmode) q.set("travelmode", travelmode);
+  return `https://www.google.com/maps/dir/?${q}`;
+}
+
+function RouteLink({
+  chosen,
+  timed,
+  planKey,
+}: {
+  chosen: { venue: Venue | null }[];
+  timed: (TimedStop | null)[];
+  planKey: string;
+}) {
+  const venues = chosen.flatMap((c) => (c.venue ? [c.venue] : []));
+  if (venues.length < 2) return null;
+  const legs = timed.slice(1).map((t) => t?.travel);
+  return (
+    <a
+      href={routeUrl(venues, legs)}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => logEvent("route_open", planKey)}
+      className="mt-4 inline-flex items-center gap-2 text-sm text-white underline underline-offset-4 hover:no-underline"
+    >
+      <RouteIcon />
+      View the whole route
+      <span aria-hidden>↗</span>
+    </a>
+  );
+}
+
+function RouteIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <circle cx="4.5" cy="15.5" r="2" />
+      <circle cx="15.5" cy="4.5" r="2" />
+      <path d="M6.5 15.5h5a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6h5" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
 function TravelLink({ travel }: { travel: NonNullable<TimedStop["travel"]> }) {
   return (
     <div className="flex items-center gap-4 py-4 pl-2" aria-label="Travel">

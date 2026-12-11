@@ -127,7 +127,7 @@ const formSteps = [
 function EngagementPanels({ engagement: e, error, period }: { engagement: Engagement | null; error: string | null; period: string }) {
   if (!e) {
     return (
-      <Panel title="Sharing and calendar" note="Needs a database update.">
+      <Panel title="Sharing, calendar and chat" note="Needs a database update.">
         <p className="text-sm text-ash">
           Apply <code className="text-white">supabase/migrations/20261211000200_plan_events.sql</code> to start counting shares,
           calendar adds and form drop-off.
@@ -139,7 +139,7 @@ function EngagementPanels({ engagement: e, error, period }: { engagement: Engage
   const n = (k: keyof Engagement["events"]) => e.events[k] ?? 0;
   return (
     <>
-      <Panel title="Sharing and calendar" note={`In ${period}.`}>
+      <Panel title="Sharing, calendar and chat" note={`In ${period}.`}>
         <BarList
           total={Math.max(n("share"), n("shared_open"), 1)}
           rows={[
@@ -148,6 +148,9 @@ function EngagementPanels({ engagement: e, error, period }: { engagement: Engage
             { key: "join", label: "\u201cJoin this night\u201d taps", n: n("join_tap") },
             { key: "signup", label: "Sign-ups from a shared plan", n: n("signup_from_share") },
             { key: "calendar", label: "Add to calendar taps", n: n("calendar_add") },
+            { key: "route", label: "\u201cView the whole route\u201d taps", n: n("route_open") },
+            { key: "chat", label: "Chat opened", n: n("chat_open") },
+            { key: "chat-send", label: "Chat messages sent", n: n("chat_send") },
           ]}
         />
         {n("calendar_add") > 0 && (

@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { logEvent } from "@/lib/events";
 import { useUser } from "@/lib/supabase/use-user";
 
 // The chat on a signed-in guest's plan: ask for changes in plain words, or ask about
@@ -9,10 +10,41 @@ import { useUser } from "@/lib/supabase/use-user";
 // (or a swap) moves the page to a new plan id. Kept in sessionStorage for the tab.
 
 type Message = { role: "user" | "assistant"; content: string };
-type Event = { t: "text" | "status" | "error"; v: string } | { t: "plan"; key: string } | { t: "reset" } | { t: "done" };
+type StreamEvent = { t: "text" | "status" | "error"; v: string } | { t: "plan"; key: string } | { t: "reset" } | { t: "done" };
 
 const storageKey = "pmn-chat";
-const suggestions = ["Make it cheaper", "More of a lads' night", "End up dancing", "Somewhere with a rooftop"];
+
+// What the chat can do, shown before the first message so nobody has to guess.
+const abilities: { title: string; example: string }[] = [
+  { title: "Swap a venue", example: "Somewhere livelier for drinks" },
+  { title: "Change the budget, area or time", example: "Start at 8 and keep it under £50 each" },
+  { title: "Change the mood", example: "Make it more of a celebration" },
+  { title: "Ask about a place", example: "Which of these is best for a birthday?" },
+];
+
+// The plan page talks to the chat (which lives in the layout) through two window
+// events: one to open it, with a message to send, and one saying whether the chat box
+// in the page is on screen, so the floating button can step aside while it is.
+const askEvent = "pmn-chat-ask";
+const inlineEvent = "pmn-chat-inline";
+
+/** Opens the chat, sending `text` straight away when given. */
+export function askChat(text?: string) {
+  window.dispatchEvent(new CustomEvent(askEvent, { detail: text ?? "" }));
+}
+
+export function chatInlineVisible(visible: boolean) {
+  window.dispatchEvent(new CustomEvent(inlineEvent, { detail: visible }));
+}
+
+export function SparkIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className={className} fill="currentColor">
+      <path d="M10 1.5c.4 3.9 2.6 6.1 6.5 6.5-3.9.4-6.1 2.6-6.5 6.5-.4-3.9-2.6-6.1-6.5-6.5 3.9-.4 6.1-2.6 6.5-6.5Z" />
+      <path d="M15.5 12.5c.2 1.8 1.2 2.8 3 3-1.8.2-2.8 1.2-3 3-.2-1.8-1.2-2.8-3-3 1.8-.2 2.8-1.2 3-3Z" opacity=".7" />
+    </svg>
+  );
+}
 
 function load(): Message[] {
   if (typeof window === "undefined") return [];
@@ -41,6 +73,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [inlineShown, setInlineShown] = useState(false);
   const planKey = useRef(id);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -68,6 +101,27 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
     if (open) input.current?.focus();
   }, [open]);
 
+  // The latest send(), for the event listener below (it only needs adding once).
+  const sendRef = useRef<(text: string) => void>(() => {});
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      setOpen(true);
+      logEvent("chat_open", planKey.current);
+      const text = (e as CustomEvent<string>).detail;
+      if (text) sendRef.current(text);
+    };
+    const onInline = (e: Event) => setInlineShown((e as CustomEvent<boolean>).detail);
+    window.addEventListener(askEvent, onAsk);
+    window.addEventListener(inlineEvent, onInline);
+    return () => {
+      window.removeEventListener(askEvent, onAsk);
+      window.removeEventListener(inlineEvent, onInline);
+    };
+  }, []);
+  useEffect(() => {
+    sendRef.current = (text) => void send(text);
+  });
+
   if (!enabled || !id || !user) return null;
 
   async function send(text: string) {
@@ -75,6 +129,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
     if (!content || busy || !planKey.current) return;
     setError(null);
     setDraft("");
+    logEvent("chat_send", planKey.current);
     const history: Message[] = [...messages, { role: "user", content }];
     setMessages([...history, { role: "assistant", content: "" }]);
     setBusy(true);
@@ -110,7 +165,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.trim()) continue;
-          const e = JSON.parse(line) as Event;
+          const e = JSON.parse(line) as StreamEvent;
           if (e.t === "text") {
             setStatus(null);
             update(reply + e.v);
@@ -156,14 +211,18 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
   }
 
   if (!open) {
+    if (inlineShown && messages.length === 0) return null; // the box in the page is the way in
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-[calc(var(--bottom-nav)+1rem)] z-20 inline-flex items-center gap-2.5 rounded-full bg-white px-6 py-3.5 text-[0.9375rem] tracking-wide text-black shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition-colors hover:bg-stone sm:right-8 sm:bottom-8"
+        onClick={() => askChat()}
+        className="fixed right-4 bottom-[calc(var(--bottom-nav)+1rem)] z-20 inline-flex animate-[pmn-fade-in_0.3s_ease-out] items-center gap-2.5 rounded-full bg-white py-3 pr-6 pl-5 text-left text-black shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition-colors hover:bg-stone sm:right-8 sm:bottom-8"
       >
-        <span aria-hidden className="size-2 rounded-full bg-black" />
-        Change anything about your night
+        <SparkIcon className="size-5 shrink-0" />
+        <span className="leading-tight">
+          <span className="block text-[0.9375rem]">{messages.length ? "Back to your chat" : "Ask AI to change your night"}</span>
+          {messages.length === 0 && <span className="hidden text-xs text-black/60 sm:block">Just type what you want different</span>}
+        </span>
       </button>
     );
   }
@@ -175,8 +234,11 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
     >
       <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <div>
-          <h2 className="text-lg font-light">Your night, your way</h2>
-          <p className="text-sm text-ash">Ask for a change or about a venue.</p>
+          <h2 className="flex items-center gap-2 text-lg font-light">
+            <SparkIcon />
+            Change your night with AI
+          </h2>
+          <p className="text-sm text-ash">Say what you want in your own words. The plan updates as we go.</p>
         </div>
         <button
           type="button"
@@ -190,19 +252,24 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
       <div ref={scroller} className="flex-1 space-y-4 overflow-y-auto px-5 py-5" aria-live="polite">
         {messages.length === 0 && (
           <div>
-            <p className="text-sm text-ash">Try:</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {suggestions.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void send(s)}
-                  className="rounded-full border border-white/30 px-4 py-2 text-left text-sm hover:border-white"
-                >
-                  {s}
-                </button>
+            <p className="text-[0.9375rem] leading-relaxed font-light text-white/90">
+              Tell me what you&apos;d change, like you would a friend, and I&apos;ll rework the plan. I can:
+            </p>
+            <ul className="mt-4 space-y-2">
+              {abilities.map((a) => (
+                <li key={a.title}>
+                  <button
+                    type="button"
+                    onClick={() => void send(a.example)}
+                    className="w-full rounded-2xl border border-white/15 px-4 py-3 text-left transition-colors hover:border-white/60"
+                  >
+                    <span className="block text-sm text-ash">{a.title}</span>
+                    <span className="mt-0.5 block text-[0.9375rem]">&ldquo;{a.example}&rdquo;</span>
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
+            <p className="mt-4 text-sm text-ash">Tap one to try it, or type your own below.</p>
           </div>
         )}
         {messages.map((m, i) =>
@@ -237,7 +304,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Make it cheaper, add dancing…"
+            placeholder="e.g. somewhere cheaper for drinks"
             className="max-h-32 min-h-10 flex-1 resize-none border-0 bg-transparent py-2 text-white placeholder:text-ash focus:outline-none"
           />
           <button

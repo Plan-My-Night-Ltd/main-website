@@ -1,4 +1,4 @@
-// Sharing, calendar and form events for the Control Center (see the plan_events
+// Sharing, calendar, route, chat and form events for the Control Center (see the plan_events
 // migration). Browser side: sent with sendBeacon, so nobody waits on it.
 
 export const eventKinds = [
@@ -10,6 +10,9 @@ export const eventKinds = [
   "form_step",
   "card_shown",
   "card_tap",
+  "route_open",
+  "chat_open",
+  "chat_send",
 ] as const;
 
 export type EventKind = (typeof eventKinds)[number];

@@ -18,6 +18,7 @@ import { SignupGate } from "@/components/signup-gate";
 import { button } from "@/components/ui";
 import { isAdminEmail } from "@/lib/admin";
 import { CurationWatcher } from "@/components/curation-watcher";
+import { aiConfigured } from "@/lib/ai/config";
 import { curateNight, curationPending, sharedCuration } from "@/lib/ai/curate";
 import { clock, friendlyTime, londonToday, longDate } from "@/lib/format";
 import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers } from "@/lib/plan/answers";
@@ -163,6 +164,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
     booked: [...viewer.booked],
     favourites: viewer.favourites,
     signedIn: Boolean(viewer.user),
+    chat: aiConfigured && Boolean(viewer.user),
   };
 
   return (
