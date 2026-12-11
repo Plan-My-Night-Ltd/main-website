@@ -6,7 +6,7 @@ import { serverSupabase } from "@/lib/supabase/server";
 // Signed-in people are logged as themselves; row level security stops anyone
 // logging a click as someone else.
 
-const kinds = ["book", "website", "maps"];
+const kinds = ["book", "website", "maps", "instagram"];
 const sources = ["plan", "plan_time", "venue"];
 const stops = ["dinner", "drinks", "club"];
 

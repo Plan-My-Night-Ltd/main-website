@@ -24,16 +24,32 @@ export const stopVenueType: Record<Stop, VenueType> = {
   club: "club",
 };
 
-// How long each stop usually lasts, and the minimum time a venue must stay open after arrival.
-const stay: Record<Stop, number> = { dinner: 120, drinks: 105, club: 180 };
+// How long each stop lasts, always in whole hours: never 1h45 or 2h15.
+//   Dinner: two hours, so a restaurant must be open for two hours after arrival.
+//   Drinks before dancing: two hours, or one if the bar shuts sooner.
+//   Drinks as the last stop: no end time ("until late").
+//   Dancing: until the club closes.
+const dinnerHours = 2;
+const drinksBeforeDancingHours = 2;
 const minOpenAfterArrival: Record<Stop, number> = {
-  dinner: 90,
+  dinner: dinnerHours * 60,
   drinks: 60,
   club: 90,
 };
+
+/** When a stop ends, and whether it has no set end ("until late"). `next` is the stop after it, if any. */
+export function stopEnd(stop: Stop, arrive: number, closes: number, next?: Stop): { leave: number; untilLate?: boolean } {
+  if (stop === "dinner") return { leave: arrive + dinnerHours * 60 };
+  if (stop === "drinks" && next) {
+    const hours = Math.max(1, Math.min(drinksBeforeDancingHours, Math.floor((closes - arrive) / 60)));
+    return { leave: arrive + hours * 60 };
+  }
+  if (stop === "drinks") return { leave: closes, untilLate: true };
+  return { leave: closes };
+}
 const clubsFillFrom = toMinutes("22:30");
 export const areaRadiusKm = 1.8;
-const alternativesShown = 3;
+const alternativesShown = 4; // swipe through the top pick and up to four more (spec 8.2)
 
 export type Travel = {
   mode: "walk" | "tube" | "cab";
@@ -46,6 +62,7 @@ export type PlannedStop = {
   arrive: number; // minutes from midnight on the night; can pass 1440
   venue: Venue | null;
   leave?: number;
+  untilLate?: boolean; // drinks as the last stop: shown as "until late", not a time
   closes?: number;
   reason?: string;
   travel?: Travel;
@@ -223,8 +240,9 @@ function travelPhrase(t: Travel): string {
   return t.mode === "cab" ? "a short cab from your last stop" : "a short hop on the Tube from your last stop";
 }
 
-function roundUpToFive(minutes: number): number {
-  return Math.ceil(minutes / 5) * 5;
+// Arrivals land on the quarter hour (9.45pm, not 9.40pm), so the plan reads cleanly.
+function roundUpToQuarter(minutes: number): number {
+  return Math.ceil(minutes / 15) * 15;
 }
 
 function capitalise(s: string): string {
@@ -263,7 +281,7 @@ function rankForStop(
     )
     .map((v) => {
       const travel: Travel | undefined = prev ? estimateTravel(prev, v, answers.transport) : undefined;
-      const arrive = roundUpToFive(earliest + (travel?.minutes ?? 0));
+      const arrive = roundUpToQuarter(earliest + (travel?.minutes ?? 0));
       const closes = closingTimeIfOpen(v, weekday, arrive, minOpenAfterArrival[stop]);
       return {
         v,
@@ -313,6 +331,39 @@ function rooftopNote(
   };
 }
 
+export type TimedStop = {
+  stop: Stop;
+  arrive: number;
+  leave: number;
+  untilLate?: boolean;
+  closes: number;
+  travel?: Travel;
+  fits: boolean; // false when this venue isn't open long enough at this time
+};
+
+/**
+ * The night's times for a chosen venue at each stop, by the same rules as buildPlan():
+ * travel from the last stop, arrival on the quarter hour, whole-hour stays. Runs in the
+ * browser too, so swiping to another venue updates the times straight away. A stop
+ * with no venue keeps its slot but doesn't move the clock, as in buildPlan().
+ */
+export function retime(answers: Answers, chosen: { stop: Stop; venue: Venue | null }[], weekday: number): (TimedStop | null)[] {
+  let prev: Venue | null = null;
+  let clockNow = toMinutes(answers.start);
+  return chosen.map(({ stop, venue }, i) => {
+    if (!venue) return null;
+    const earliest = stop === "club" ? Math.max(clockNow, clubsFillFrom) : clockNow;
+    const travel = prev ? estimateTravel(prev, venue, answers.transport) : undefined;
+    const arrive = roundUpToQuarter(earliest + (travel?.minutes ?? 0));
+    const open = closingTimeIfOpen(venue, weekday, arrive, minOpenAfterArrival[stop]);
+    const closes = open ?? arrive + minOpenAfterArrival[stop];
+    const end = stopEnd(stop, arrive, closes, chosen[i + 1]?.stop);
+    prev = venue;
+    clockNow = end.leave;
+    return { stop, arrive, ...end, closes, travel, fits: open !== null };
+  });
+}
+
 /**
  * In the guest's budget: the band they chose or the one below, never above. A venue
  * with no known price is allowed but ranked down (see score).
@@ -357,7 +408,8 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
   let clockNow = toMinutes(answers.start);
   const rankedByStop = new Map<Stop, Ranked[]>();
 
-  for (const stop of stopOrder.filter((s) => answers.stops.includes(s))) {
+  const order = stopOrder.filter((s) => answers.stops.includes(s));
+  for (const [i, stop] of order.entries()) {
     const earliest = stop === "club" ? Math.max(clockNow, clubsFillFrom) : clockNow;
     const ranked = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight, answers.swaps?.[stop]);
     rankedByStop.set(stop, ranked);
@@ -370,7 +422,7 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
       continue;
     }
 
-    const leave = Math.min(pick.arrive + stay[stop], pick.closes);
+    const { leave, untilLate } = stopEnd(stop, pick.arrive, pick.closes, order[i + 1]);
     const aiReason = curated?.reasons?.[pick.v.slug];
     const aiAlternatives = (curated?.alternatives?.[stop] ?? []).map(bySlug).filter((c): c is Ranked => Boolean(c) && c !== pick);
     const alternatives = [...new Set([...aiAlternatives, ...ranked.filter((c) => c !== pick)])].slice(0, alternativesShown);
@@ -379,6 +431,7 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
       arrive: pick.arrive,
       venue: pick.v,
       leave,
+      untilLate,
       closes: pick.closes,
       travel: pick.travel,
       reason: aiReason

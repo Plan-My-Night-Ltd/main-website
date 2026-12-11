@@ -36,7 +36,7 @@ export type Answers = {
   budget: 1 | 2 | 3 | 4; // per person for the whole night; what each level means depends on kind
   energy: Energy;
   vibes: Vibe[];
-  cuisine: Cuisine; // only asked when dinner is part of the night
+  cuisines: Cuisine[]; // up to three; empty means "Anything good". Only asked when dinner is part of the night
   music: Music; // only asked when energy is "dancing"
   swaps?: Partial<Record<Stop, string>>; // stop -> venue slug the guest (or the chat) picked instead
 };
@@ -62,7 +62,7 @@ export const transportOptions: { value: Transport; label: string; hint: string }
 export const groupOptions: { value: Group; label: string; hint: string }[] = [
   { value: "date", label: "Date night", hint: "Somewhere you can talk" },
   { value: "friends", label: "Friends", hint: "Lively, easy, good value" },
-  { value: "celebration", label: "Celebration", hint: "Birthdays, hen and stag dos, big news" },
+  { value: "celebration", label: "Celebration", hint: "Birthdays, anniversaries, big news" },
   { value: "work", label: "Work", hint: "Team drinks, clients, leaving dos" },
   { value: "solo", label: "Just me", hint: "Bar seats and good company" },
 ];
@@ -80,6 +80,28 @@ export const energyOptions: { value: Energy; label: string; hint: string }[] = [
   { value: "pub", label: "Pub", hint: "Pints and proper pubs" },
   { value: "dancing", label: "Dancing", hint: "A DJ and a dance floor" },
 ];
+
+// Which energies each kind of night offers (spec 7.1, fix 4). Dancing needs a late stop,
+// and a pub isn't a dinner.
+const energyByKind: Record<Kind, Energy[]> = {
+  dinner: ["chilled", "buzzy"],
+  drinks: ["chilled", "buzzy", "pub", "dancing"],
+  "dinner-drinks": ["chilled", "buzzy", "pub"],
+  full: ["chilled", "buzzy", "pub", "dancing"],
+};
+
+export function energyOptionsFor(kind: Kind | undefined) {
+  return kind ? energyOptions.filter((e) => energyByKind[kind].includes(e.value)) : energyOptions;
+}
+
+/** The energy to use when the kind of night no longer offers the one chosen. */
+function allowedEnergy(kind: Kind, energy: Energy): Energy {
+  if (energyByKind[kind].includes(energy)) return energy;
+  return energy === "pub" ? "chilled" : "buzzy";
+}
+
+export const maxVibes = 2;
+export const maxCuisines = 3;
 
 export const vibeOptions: { value: Vibe; label: string }[] = [
   { value: "aesthetic", label: "Aesthetic" },
@@ -210,7 +232,14 @@ export function wantedMusic(a: Answers, stop: Stop): string | null {
 
 export function cuisinePattern(a: Answers): string | null {
   if (!a.stops.includes("dinner")) return null;
-  return cuisineOptions.find((c) => c.value === a.cuisine)?.pattern || null;
+  const patterns = a.cuisines.map((c) => cuisineOptions.find((o) => o.value === c)?.pattern).filter(Boolean);
+  return patterns.length ? patterns.join("|") : null;
+}
+
+/** "Anything good", or "Italian, Japanese" for the cuisines chosen. */
+export function cuisineLabel(a: Pick<Answers, "cuisines">): string {
+  if (a.cuisines.length === 0) return "Anything good";
+  return a.cuisines.map((c) => cuisineOptions.find((o) => o.value === c)?.label ?? c).join(", ");
 }
 
 // How far one stop can be from the last, by how they're getting around.
@@ -274,20 +303,23 @@ export function normalizeAnswers(raw: unknown): Answers | null {
   }
 
   const oldVibes = Array.isArray(r.vibes) ? (r.vibes as unknown[]).map(String) : [];
-  const energy: Energy = legacy
-    ? stops.includes("club")
-      ? "dancing"
-      : oldVibes.some((v) => v === "buzzy" || v === "rowdy")
-        ? "buzzy"
-        : oldVibes.includes("classic")
-          ? "pub"
-          : "chilled"
-    : oneOf(energyOptions.map((e) => e.value), r.energy, "buzzy");
+  const energy: Energy = allowedEnergy(
+    kind,
+    legacy
+      ? stops.includes("club")
+        ? "dancing"
+        : oldVibes.some((v) => v === "buzzy" || v === "rowdy")
+          ? "buzzy"
+          : oldVibes.includes("classic")
+            ? "pub"
+            : "chilled"
+      : oneOf(energyOptions.map((e) => e.value), r.energy, "buzzy"),
+  );
 
   const legacyVibe: Record<string, Vibe> = { hidden: "hidden", views: "rooftop", glamorous: "aesthetic" };
   const vibes = legacy
     ? [...new Set([...oldVibes.map((v) => legacyVibe[v]).filter(Boolean), ...(r.music === "live-jazz" ? ["live-music" as const] : [])])]
-    : oldVibes.filter((v): v is Vibe => vibeOptions.some((o) => o.value === v));
+    : [...new Set(oldVibes.filter((v): v is Vibe => vibeOptions.some((o) => o.value === v)))];
 
   const legacyMusic: Record<string, Music> = {
     "house-techno": "house-electronic",
@@ -295,6 +327,11 @@ export function normalizeAnswers(raw: unknown): Answers | null {
     "pop-throwbacks": "chart-party",
   };
   const music = legacy ? (legacyMusic[String(r.music)] ?? "any") : oneOf(musicOptions.map((m) => m.value), r.music, "any");
+
+  // Links from before December 2026 carry one `cuisine`; newer ones a `cuisines` list.
+  const cuisineValues: Cuisine[] = cuisineOptions.map((c) => c.value).filter((c) => c !== "any");
+  const rawCuisines = Array.isArray(r.cuisines) ? (r.cuisines as unknown[]) : [r.cuisine];
+  const cuisines = [...new Set(rawCuisines.filter((c): c is Cuisine => cuisineValues.includes(c as Cuisine)))].slice(0, maxCuisines);
 
   const group = oneOf(groupOptions.map((g) => g.value), r.group, "friends");
   const partySize = group === "solo" ? 1 : Math.min(Math.max(Math.round(Number(r.partySize)) || 2, 2), maxPartySize);
@@ -319,8 +356,8 @@ export function normalizeAnswers(raw: unknown): Answers | null {
     stops,
     budget: Number(r.budget) as Answers["budget"],
     energy,
-    vibes: vibes as Vibe[],
-    cuisine: oneOf(cuisineOptions.map((c) => c.value), r.cuisine, "any"),
+    vibes: (vibes as Vibe[]).slice(0, maxVibes),
+    cuisines,
     music: energy === "dancing" || legacy ? music : "any",
     ...(swaps && Object.keys(swaps).length ? { swaps } : {}),
   };

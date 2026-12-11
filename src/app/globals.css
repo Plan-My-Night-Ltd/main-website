@@ -26,6 +26,17 @@ html {
   color-scheme: dark;
 }
 
+/* Height of the phone bottom bar (components/bottom-nav.tsx); 0 where there's none.
+   Anything fixed or sticky to the bottom of the screen sits above it. */
+:root {
+  --bottom-nav: 0px;
+}
+@media (max-width: 639px) {
+  :root {
+    --bottom-nav: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
 body {
   background: #000;
   color: #fff;
@@ -94,5 +105,49 @@ summary {
   }
   to {
     transform: translateX(300%);
+  }
+}
+
+/* The loading glass (components/plan-loader.tsx): the drink's surface moves, bubbles
+   rise, and each new line fades up. */
+@keyframes pmn-wave {
+  to {
+    transform: translateX(60px);
+  }
+}
+@keyframes pmn-bubble {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-30px);
+    opacity: 0;
+  }
+}
+@keyframes pmn-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The plan's tiles and venue pop-up (components/stop-row.tsx, venue-sheet.tsx). */
+@keyframes pmn-nudge {
+  50% {
+    transform: translateX(4px);
+  }
+}
+@keyframes pmn-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pmn-pop {
+  40% {
+    transform: scale(1.3);
   }
 }

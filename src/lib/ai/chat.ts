@@ -5,11 +5,13 @@ import { timeText, venueDetails, venueLine } from "@/lib/ai/venue-text";
 import { londonToday, longDate } from "@/lib/format";
 import {
   budgetBand,
+  cuisineLabel,
   cuisineOptions,
   encodeAnswers,
   energyOptions,
   groupOptions,
   kindOptions,
+  maxCuisines,
   maxPartySize,
   musicOptions,
   normalizeAnswers,
@@ -43,6 +45,14 @@ const maxToolRounds = 5;
 
 const stopEnum = ["dinner", "drinks", "club"] as const;
 
+// Up to three; an empty list means "Anything good".
+const cuisinesSchema = {
+  type: "array",
+  items: { type: "string", enum: cuisineOptions.map((c) => c.value).filter((c) => c !== "any") },
+  maxItems: maxCuisines,
+  description: "Up to three cuisines. An empty list means anything good.",
+};
+
 const tools: Anthropic.Beta.BetaTool[] = [
   {
     name: "find_venues",
@@ -58,7 +68,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
         energy: { type: "string", enum: energyOptions.map((e) => e.value) },
         vibes: { type: "array", items: { type: "string", enum: vibeOptions.map((v) => v.value) } },
         group: { type: "string", enum: groupOptions.map((g) => g.value) },
-        cuisine: { type: "string", enum: cuisineOptions.map((c) => c.value) },
+        cuisines: cuisinesSchema,
         music: { type: "string", enum: musicOptions.map((m) => m.value) },
         keywords: { type: "string", description: "Optional words to look for in names, categories and tastes, e.g. 'karaoke', 'oysters', 'sports'." },
       },
@@ -99,7 +109,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
             budget: { type: "integer", enum: [1, 2, 3, 4] },
             energy: { type: "string", enum: energyOptions.map((e) => e.value) },
             vibes: { type: "array", items: { type: "string", enum: vibeOptions.map((v) => v.value) } },
-            cuisine: { type: "string", enum: cuisineOptions.map((c) => c.value) },
+            cuisines: cuisinesSchema,
             music: { type: "string", enum: musicOptions.map((m) => m.value) },
           },
           additionalProperties: false,
@@ -165,7 +175,7 @@ function describeAnswers(a: Answers): string {
     `${longDate(a.date)}, from ${a.start}, in ${whereLabel(a.area)} (area: ${a.area}), getting around by ${a.transport}.`,
     `Who: ${label(groupOptions, a.group)}, ${a.partySize} ${a.partySize === 1 ? "person" : "people"}. Kind: ${label(kindOptions, a.kind)} (kind ${a.kind}).`,
     `Budget level ${a.budget}: ${budgetBand(a).label} per person for the night. Energy: ${label(energyOptions, a.energy)}. Vibe: ${a.vibes.map((v) => label(vibeOptions, v)).join(", ") || "none"}.`,
-    a.stops.includes("dinner") ? `Cuisine: ${label(cuisineOptions, a.cuisine)}.` : "",
+    a.stops.includes("dinner") ? `Cuisine: ${cuisineLabel(a)}.` : "",
     a.energy === "dancing" ? `Music: ${label(musicOptions, a.music)}.` : "",
   ]
     .filter(Boolean)
@@ -179,7 +189,7 @@ function describePlan(plan: Plan): string {
       lines.push(`- ${stopLabel[s.stop]}: nothing found that fits.`);
       continue;
     }
-    lines.push(`- ${stopLabel[s.stop]} at ${timeText(s.arrive)} until ${timeText(s.leave ?? s.arrive)}: ${venueLine(s.venue, [`open until ${timeText(s.closes ?? 0)}`])}`);
+    lines.push(`- ${stopLabel[s.stop]} at ${timeText(s.arrive)} until ${s.untilLate ? "late" : timeText(s.leave ?? s.arrive)}: ${venueLine(s.venue, [`open until ${timeText(s.closes ?? 0)}`])}`);
     if (s.reason) lines.push(`  Why we chose it: ${s.reason}`);
     if (s.note) lines.push(`  Note shown to the guest: ${s.note.line}${s.note.venue ? ` [${s.note.venue.slug}]` : ""}`);
     if (s.alternatives.length) lines.push(`  Alternatives offered: ${s.alternatives.map((v) => `${v.name} [${v.slug}]`).join(", ")}`);

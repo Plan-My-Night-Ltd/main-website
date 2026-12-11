@@ -2,17 +2,21 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { prepareNight } from "@/app/plan/actions";
+import { logEvent } from "@/lib/events";
+import { usePlanLoader } from "@/components/plan-loader";
 import { button } from "@/components/ui";
 import {
   budgetBands,
   cuisineOptions,
   encodeAnswers,
-  energyOptions,
+  energyOptionsFor,
   groupOptions,
   kindOptions,
+  maxCuisines,
   maxPartySize,
+  maxVibes,
   musicOptions,
   needsCuisine,
   needsMusic,
@@ -20,7 +24,10 @@ import {
   transportOptions,
   vibeOptions,
   type Answers,
+  type Cuisine,
+  type Kind,
 } from "@/lib/plan/answers";
+import { loaderLines } from "@/lib/plan/loader-lines";
 import { useUser } from "@/lib/supabase/use-user";
 
 export type DateOption = { value: string; label: string };
@@ -44,35 +51,76 @@ function stepsFor(a: Partial<Answers>): StepId[] {
 export function Questionnaire({ dateOptions, areas, initial }: Props) {
   const router = useRouter();
   const user = useUser();
+  const loader = usePlanLoader();
   const [a, setA] = useState<Partial<Answers>>({
     date: dateOptions[0].value,
     start: "19:30",
     transport: "tube",
     partySize: 2,
     vibes: [],
-    cuisine: "any",
+    cuisines: [],
     music: "any",
     ...initial,
   });
   const [stepIndex, setStepIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  // Which limit was just hit ("vibes" or "cuisines"), to show "Pick up to two" for a moment.
+  const [limitHit, setLimitHit] = useState<"vibes" | "cuisines" | null>(null);
+  useEffect(() => {
+    if (!limitHit) return;
+    const t = setTimeout(() => setLimitHit(null), 2500);
+    return () => clearTimeout(t);
+  }, [limitHit]);
 
   const steps = stepsFor(a);
   const step = steps[Math.min(stepIndex, steps.length - 1)];
+
+  // Each screen shown, so the Control Center can see where people drop off.
+  useEffect(() => {
+    logEvent("form_step", undefined, { step });
+  }, [step]);
   const isLast = stepIndex >= steps.length - 1;
 
   function update(patch: Partial<Answers>) {
     setA((prev) => ({ ...prev, ...patch }));
   }
 
-  function next(patch: Partial<Answers> = {}) {
-    const merged = { ...a, ...patch };
-    setA(merged);
-    if (stepIndex + 1 >= stepsFor(merged).length) finish(merged);
+  // Tapping an option only selects it; Continue moves on (spec 7.1, fix 1).
+  function next() {
+    if (stepIndex + 1 >= stepsFor(a).length) finish(a);
     else {
       setStepIndex(stepIndex + 1);
       window.scrollTo({ top: 0 });
     }
+  }
+
+  // A new kind of night clears answers it no longer offers: the budget bands mean
+  // something different, and Dancing or Pub may not be on the list any more.
+  function chooseKind(kind: Kind) {
+    if (kind === a.kind) return;
+    const energyStays = a.energy && energyOptionsFor(kind).some((e) => e.value === a.energy);
+    update({
+      kind,
+      budget: undefined,
+      energy: energyStays ? a.energy : undefined,
+      music: energyStays ? a.music : "any",
+    });
+  }
+
+  function toggleVibe(v: Answers["vibes"][number]) {
+    const vibes = a.vibes ?? [];
+    if (vibes.includes(v)) update({ vibes: vibes.filter((x) => x !== v) });
+    else if (vibes.length >= maxVibes) setLimitHit("vibes");
+    else update({ vibes: [...vibes, v] });
+  }
+
+  // "Anything good" is the empty list; picking a cuisine replaces it, and it clears the rest.
+  function toggleCuisine(c: Cuisine) {
+    const cuisines = a.cuisines ?? [];
+    if (c === "any") update({ cuisines: [] });
+    else if (cuisines.includes(c)) update({ cuisines: cuisines.filter((x) => x !== c) });
+    else if (cuisines.length >= maxCuisines) setLimitHit("cuisines");
+    else update({ cuisines: [...cuisines, c] });
   }
 
   async function finish(final: Partial<Answers>) {
@@ -90,13 +138,17 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
       budget: final.budget!,
       energy: final.energy!,
       vibes: final.vibes ?? [],
-      cuisine: needsCuisine(final) ? (final.cuisine ?? "any") : "any",
+      cuisines: needsCuisine(final) ? (final.cuisines ?? []) : [],
       music: needsMusic(final) ? (final.music ?? "any") : "any",
     };
     const key = encodeAnswers(answers);
+    const where =
+      answers.area === "region:central" ? "central London" : (areas.find((ar) => ar.slug === answers.area)?.name ?? "London");
+    loader?.start(loaderLines(answers, where));
     // Signed in: Claude curates the night now, so the plan opens ready. Signed out:
     // nothing runs until they create an account from the plan page.
     if (user) await prepareNight(key).catch(() => undefined);
+    loader?.mark(0.65);
     router.push(`/plan/${key}`);
   }
 
@@ -111,7 +163,7 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
   };
 
   return (
-    <div className={`mx-auto px-4 pt-10 pb-20 sm:px-8 sm:pt-14 ${step === "where" ? "max-w-6xl" : "max-w-2xl"}`}>
+    <div className={`mx-auto px-4 pt-10 pb-6 sm:px-8 sm:pt-14 sm:pb-20 ${step === "where" ? "max-w-6xl" : "max-w-2xl"}`}>
       <div className="flex items-center justify-between text-sm text-ash">
         <button
           type="button"
@@ -141,25 +193,19 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
       <div className="mt-12 sm:mt-16" key={step}>
         {step === "where" && (
           <Question title="Where in London?" hint="We'll keep the stops close together.">
-            <div className="grid gap-px border-y border-line bg-line sm:grid-cols-2">
+            <Options>
               <Option
                 label="Anywhere central"
                 hint="Soho, Mayfair, Covent Garden and around"
                 selected={a.area === "region:central"}
-                onClick={() => next({ area: "region:central" })}
+                onClick={() => update({ area: "region:central" })}
               />
-              <Option
-                label="Wherever's best"
-                hint="We'll choose the neighbourhood that suits you"
-                selected={a.area === "anywhere"}
-                onClick={() => next({ area: "anywhere" })}
-              />
-            </div>
+            </Options>
             <p className="mt-10 mb-4 text-sm text-ash">Or choose a neighbourhood</p>
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {areas.map((ar) => (
                 <li key={ar.slug}>
-                  <AreaChoice area={ar} selected={a.area === ar.slug} onClick={() => next({ area: ar.slug })} />
+                  <AreaChoice area={ar} selected={a.area === ar.slug} onClick={() => update({ area: ar.slug })} />
                 </li>
               ))}
             </ul>
@@ -218,7 +264,7 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
                   selected={a.group === g.value}
                   onClick={() =>
                     g.value === "solo"
-                      ? next({ group: "solo", partySize: 1 })
+                      ? update({ group: "solo", partySize: 1 })
                       : update({ group: g.value, partySize: Math.max(a.partySize ?? 2, 2) })
                   }
                 />
@@ -242,8 +288,7 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
                   label={k.label}
                   hint={k.hint}
                   selected={a.kind === k.value}
-                  // The budget bands mean different things for each kind, so a change asks again.
-                  onClick={() => next({ kind: k.value, budget: a.kind === k.value ? a.budget : undefined })}
+                  onClick={() => chooseKind(k.value)}
                 />
               ))}
             </Options>
@@ -259,7 +304,7 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
                   label={b.label}
                   hint={b.hint}
                   selected={a.budget === b.value}
-                  onClick={() => next({ budget: b.value })}
+                  onClick={() => update({ budget: b.value })}
                 />
               ))}
             </Options>
@@ -270,29 +315,27 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
           <Question title="Set the mood">
             <h3 className="text-xl font-light">Energy</h3>
             <div className="mt-5 grid grid-cols-2 gap-px border-y border-line bg-line">
-              {energyOptions.map((e) => (
-                <Option key={e.value} label={e.label} hint={e.hint} selected={a.energy === e.value} onClick={() => update({ energy: e.value })} />
+              {energyOptionsFor(a.kind).map((e, i, all) => (
+                <Option
+                  key={e.value}
+                  label={e.label}
+                  hint={e.hint}
+                  selected={a.energy === e.value}
+                  // An odd one out at the end takes the full row.
+                  className={all.length % 2 === 1 && i === all.length - 1 ? "col-span-2" : ""}
+                  onClick={() => update({ energy: e.value, music: e.value === "dancing" ? a.music : "any" })}
+                />
               ))}
             </div>
-            <SubQuestion title="Vibe" hint="Optional. Choose any that appeal.">
+            <SubQuestion title="Vibe" hint="Optional. Pick up to two.">
               <Choices>
-                {vibeOptions.map((v) => {
-                  const selected = a.vibes?.includes(v.value) ?? false;
-                  return (
-                    <Chip
-                      key={v.value}
-                      selected={selected}
-                      onClick={() =>
-                        update({
-                          vibes: selected ? a.vibes!.filter((x) => x !== v.value) : [...(a.vibes ?? []), v.value],
-                        })
-                      }
-                    >
-                      {v.label}
-                    </Chip>
-                  );
-                })}
+                {vibeOptions.map((v) => (
+                  <Chip key={v.value} selected={a.vibes?.includes(v.value) ?? false} onClick={() => toggleVibe(v.value)}>
+                    {v.label}
+                  </Chip>
+                ))}
               </Choices>
+              <LimitHint show={limitHit === "vibes"}>Pick up to two</LimitHint>
             </SubQuestion>
           </Question>
         )}
@@ -302,14 +345,20 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
             {needsCuisine(a) && (
               <>
                 <h3 className="text-xl font-light">Any food you&apos;re after?</h3>
+                <p className="mt-2 text-sm text-ash">Pick up to three.</p>
                 <div className="mt-5">
                   <Choices>
                     {cuisineOptions.map((c) => (
-                      <Chip key={c.value} selected={a.cuisine === c.value} onClick={() => update({ cuisine: c.value })}>
+                      <Chip
+                        key={c.value}
+                        selected={c.value === "any" ? !a.cuisines?.length : (a.cuisines?.includes(c.value) ?? false)}
+                        onClick={() => toggleCuisine(c.value)}
+                      >
                         {c.label}
                       </Chip>
                     ))}
                   </Choices>
+                  <LimitHint show={limitHit === "cuisines"}>Pick up to three</LimitHint>
                 </div>
               </>
             )}
@@ -330,16 +379,16 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
         )}
       </div>
 
-      {/* On every step. Picking a single answer still moves on by itself; this is for
-          going forward again after Back, or keeping an answer already chosen. */}
-      <div className="mt-14">
+      {/* On every step, and the only way forward: no screen moves on by itself. On
+          phones it stays pinned to the bottom of the screen so it's always in reach. */}
+      <div className="sticky bottom-(--bottom-nav) z-10 -mx-4 mt-14 bg-gradient-to-t from-black from-70% to-transparent px-4 pt-6 pb-4 sm:static sm:mx-0 sm:bg-none sm:p-0">
         <button
           type="button"
           disabled={!canContinue[step] || submitting}
-          onClick={() => (isLast ? finish(a) : next())}
+          onClick={next}
           className={`${button.light} w-full sm:w-auto sm:min-w-48`}
         >
-          {submitting ? "Planning your night…" : isLast ? "Show my night" : "Continue"}
+          {submitting ? "Planning your night…" : isLast ? "Plan my night" : "Continue"}
         </button>
       </div>
     </div>
@@ -355,6 +404,15 @@ function MusicChoices({ value, onChange }: { value?: Answers["music"]; onChange:
         </Chip>
       ))}
     </Choices>
+  );
+}
+
+/** A short note under a group of chips when a tap goes past the limit. Announced to screen readers. */
+function LimitHint({ show, children }: { show: boolean; children: ReactNode }) {
+  return (
+    <p aria-live="polite" className={`mt-3 h-5 text-sm transition-opacity duration-300 ${show ? "text-white opacity-100" : "opacity-0"}`}>
+      {show ? children : null}
+    </p>
   );
 }
 
@@ -387,13 +445,25 @@ function Options({ children }: { children: ReactNode }) {
   return <div className="grid gap-px border-y border-line bg-line">{children}</div>;
 }
 
-function Option({ label, hint, selected, onClick }: { label: string; hint?: string; selected: boolean; onClick: () => void }) {
+function Option({
+  label,
+  hint,
+  selected,
+  onClick,
+  className = "",
+}: {
+  label: string;
+  hint?: string;
+  selected: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`flex items-center justify-between gap-4 px-4 py-5 text-left transition-colors ${
+      className={`${className} flex items-center justify-between gap-4 px-4 py-5 text-left transition-colors ${
         selected ? "bg-white text-black" : "bg-black hover:bg-raised"
       }`}
     >
@@ -415,7 +485,7 @@ function AreaChoice({ area, selected, onClick }: { area: AreaOption; selected: b
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`group relative block aspect-[4/3] w-full overflow-hidden text-left outline-offset-2 ${
+      className={`group relative block aspect-[16/10] w-full overflow-hidden text-left outline-offset-2 sm:aspect-[4/3] ${
         selected ? "outline outline-1 outline-white" : ""
       }`}
     >

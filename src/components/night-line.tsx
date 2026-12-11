@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { clock, friendlyTime } from "@/lib/format";
 import { stopLabel } from "@/lib/plan/answers";
 import type { PlannedStop } from "@/lib/plan/build";
-import { getArea } from "@/lib/venues";
+import { areaName } from "@/lib/data/areas";
 
 // The itinerary as a single hairline: a ring for each stop, a solid line while
 // you're there, and a dotted line for the walk to the next one.
@@ -63,7 +63,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
               <div className={compact ? "pb-1" : "pb-12"}>
                 <p className={`text-sm ${c.muted}`}>
                   {stopLabel[s.stop]}
-                  {s.venue && s.leave !== undefined && !compact && <> until {friendlyTime(clock(s.leave))}</>}
+                  {s.venue && s.leave !== undefined && !compact && <> until {s.untilLate ? "late" : friendlyTime(clock(s.leave))}</>}
                 </p>
 
                 {s.venue ? (
@@ -74,7 +74,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
                       </Link>
                     </h3>
                     <p className={`mt-1 text-sm ${c.muted}`}>
-                      {getArea(s.venue.areaSlug)?.name}
+                      {areaName(s.venue.areaSlug)}
                       {s.venue.nearestTube && <>, near {s.venue.nearestTube}</>}
                     </p>
                     {renderDetails?.(s)}

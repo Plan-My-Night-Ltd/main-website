@@ -1,0 +1,28 @@
+import type { Venue } from "@/lib/types";
+
+// The venue tags as guests see them on the plan's tiles and the venue pop-up.
+// Engine vocabulary: romantic, buzzy, relaxed, rowdy, classic, glamorous, hidden,
+// views, aesthetic, dancing, live-music, groups.
+
+const labels: Record<string, string> = {
+  hidden: "Hidden gem",
+  aesthetic: "Aesthetic",
+  "live-music": "Live music",
+  romantic: "Romantic",
+  glamorous: "Glamorous",
+  buzzy: "Buzzy",
+  relaxed: "Laid-back",
+  classic: "Classic",
+  dancing: "Dance floor",
+};
+
+/**
+ * Up to `max` labels for a venue, the ones the guest asked for (`wanted`, engine tags)
+ * first. "Rooftop" only with real evidence of one (venue.rooftop), never from a tag alone.
+ */
+export function venueTagLabels(venue: Pick<Venue, "vibeTags" | "rooftop">, wanted: string[] = [], max = 3): string[] {
+  const tags = [...venue.vibeTags].sort((a, b) => Number(wanted.includes(b)) - Number(wanted.includes(a)));
+  const out = venue.rooftop ? ["Rooftop"] : [];
+  for (const t of tags) if (labels[t] && !out.includes(labels[t])) out.push(labels[t]);
+  return out.slice(0, max);
+}

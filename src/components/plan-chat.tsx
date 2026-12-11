@@ -160,7 +160,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-4 z-20 inline-flex items-center gap-2.5 rounded-full bg-white px-6 py-3.5 text-[0.9375rem] tracking-wide text-black shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition-colors hover:bg-stone sm:right-8 sm:bottom-8"
+        className="fixed right-4 bottom-[calc(var(--bottom-nav)+1rem)] z-20 inline-flex items-center gap-2.5 rounded-full bg-white px-6 py-3.5 text-[0.9375rem] tracking-wide text-black shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition-colors hover:bg-stone sm:right-8 sm:bottom-8"
       >
         <span aria-hidden className="size-2 rounded-full bg-black" />
         Change anything about your night

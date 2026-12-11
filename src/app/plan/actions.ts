@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { cachedCuration, curateNight, curationPending } from "@/lib/ai/curate";
 import { decodeAnswers, type Stop } from "@/lib/plan/answers";
+import { searchKey } from "@/lib/plan/describe";
+import { isSharedLink, sharePath } from "@/lib/plan/share";
+import { authConfigured } from "@/lib/supabase/env";
 import { serverSupabase } from "@/lib/supabase/server";
 
 // How long sign-in (or "Show my night") waits for Claude before moving on. If Claude
@@ -64,4 +67,21 @@ export async function curationStatus(planKey: string): Promise<"done" | "pending
   if (!user) return "none";
   if (await cachedCuration(user.id, answers)) return "done";
   return (await curationPending(user.id, answers)) ? "pending" : "none";
+}
+
+/**
+ * The signed share link for a plan after the guest swiped to other venues. Only for
+ * someone who can see the plan they swiped from (signed in, or on a valid shared link),
+ * and only for the same search with different venues, so it can't sign any plan.
+ */
+export async function sharePathFor(planKey: string, fromKey: string, fromToken?: string): Promise<string | null> {
+  const next = decodeAnswers(planKey);
+  const from = decodeAnswers(fromKey);
+  if (!next || !from || searchKey(next) !== searchKey(from)) return null;
+  if (authConfigured && !isSharedLink(fromKey, fromToken)) {
+    const supabase = await serverSupabase();
+    const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+    if (!user) return null;
+  }
+  return sharePath(planKey);
 }

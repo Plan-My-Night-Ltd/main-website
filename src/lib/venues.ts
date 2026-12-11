@@ -23,7 +23,7 @@ export function getArea(slug: string): Area | undefined {
 }
 
 const baseColumns =
-  "slug, name, type, area_slug, address, lat, lng, nearest_tube, price_band, price_per_head_gbp, vibe_tags, auto_vibe_tags, music_tags, auto_music_tags, cuisine, fsq_categories, fsq_tastes, ai_tags, ai_music_tags, ai_setting, ai_summary, dress_code, door_policy, booking_url, booking_platform, accepts_reservations, popular_times, website_url, description, rating, verified, source";
+  "slug, name, type, area_slug, address, lat, lng, nearest_tube, price_band, price_per_head_gbp, vibe_tags, auto_vibe_tags, music_tags, auto_music_tags, cuisine, fsq_categories, fsq_tastes, ai_tags, ai_music_tags, ai_setting, ai_summary, dress_code, door_policy, booking_url, booking_platform, accepts_reservations, popular_times, website_url, instagram_handle, description, rating, verified, source";
 
 let columns: Promise<string> | undefined;
 
@@ -67,6 +67,7 @@ type VenueRow = {
   accepts_reservations: boolean | null;
   popular_times: (number | null)[][] | null;
   website_url: string | null;
+  instagram_handle: string | null;
   description: string | null;
   rating: number | null;
   verified: boolean;
@@ -290,6 +291,7 @@ function toVenue(r: VenueRow): Venue {
     acceptsReservations: r.accepts_reservations ?? undefined,
     popularTimes: r.popular_times ?? undefined,
     websiteUrl: r.website_url ?? undefined,
+    instagramHandle: r.instagram_handle?.replace(/^@/, "").trim() || undefined,
     description: r.description ?? r.ai_summary ?? describeFromCategories(r),
     rating: r.rating ?? undefined,
     verified: r.verified,

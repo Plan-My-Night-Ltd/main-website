@@ -1,23 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import type { ReactNode } from "react";
-import { BookedToggle } from "@/components/booked-toggle";
-import { CopyLinkButton } from "@/components/copy-link-button";
-import { NightLine } from "@/components/night-line";
-import { OutboundLink } from "@/components/outbound-link";
 import { PhotoHero } from "@/components/photo-hero";
-import { SavePlan } from "@/components/save-plan";
+import {
+  JoinNight,
+  PlanItinerary,
+  PlanSaver,
+  PlanShareButton,
+  PlanStateProvider,
+  PlanYourOwn,
+  type PlanInit,
+} from "@/components/plan-itinerary";
+import { PlanReady } from "@/components/plan-loader";
 import { SignupGate } from "@/components/signup-gate";
 import { button } from "@/components/ui";
 import { isAdminEmail } from "@/lib/admin";
 import { CurationWatcher } from "@/components/curation-watcher";
 import { curateNight, curationPending, sharedCuration } from "@/lib/ai/curate";
-import { bookingFact, bookingTarget } from "@/lib/booking/links";
-import { clock, friendlyTime, londonToday, longDate, priceLine } from "@/lib/format";
-import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
-import { buildPlan, type Curated, type ExtraCard, type Plan, type PlannedStop } from "@/lib/plan/build";
-import { searchKey, whereLabel } from "@/lib/plan/describe";
+import { clock, friendlyTime, londonToday, longDate } from "@/lib/format";
+import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers } from "@/lib/plan/answers";
+import { buildPlan, type Curated, type PlannedStop } from "@/lib/plan/build";
+import { searchKey, shapeLabel, whereLabel } from "@/lib/plan/describe";
 import { isSharedLink, sharePath } from "@/lib/plan/share";
 import { photo, type Photo } from "@/lib/photos";
 import { authConfigured } from "@/lib/supabase/env";
@@ -25,24 +30,52 @@ import { serverSupabase } from "@/lib/supabase/server";
 import type { Venue } from "@/lib/types";
 import { getArea, listAreas, planCandidates, usingSampleData } from "@/lib/venues";
 
-export const metadata: Metadata = {
-  title: "Your night",
-  robots: { index: false },
-};
+// The title and description a shared link shows in WhatsApp, Messages and so on. The
+// preview image is opengraph-image.tsx. No venue names: see the note there.
+export async function generateMetadata(props: PageProps<"/plan/[id]">): Promise<Metadata> {
+  const answers = decodeAnswers((await props.params).id);
+  if (!answers) return { title: "Your night", robots: { index: false } };
+  const title = `Our night out: ${longDate(answers.date)} in ${whereLabel(answers.area)}`;
+  const description = `${shapeLabel(answers.stops)} for ${answers.partySize}, planned on Plan My Nights. See the plan.`;
+  return {
+    title: "Your night",
+    description,
+    robots: { index: false },
+    openGraph: { title, description, type: "website", siteName: "Plan My Nights" },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
 
 // Who is looking at the plan: the signed-in person (if any), and which venues
 // they've already marked as booked for this night.
 async function planViewer(nightDate: string) {
   const supabase = await serverSupabase();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!supabase || !user) return { user: null, booked: new Set<string>() };
-  const { data: bookings } = await supabase
-    .from("bookings")
-    .select("venue_slug")
-    .eq("night_date", nightDate)
-    .returns<{ venue_slug: string }[]>();
-  return { user, booked: new Set((bookings ?? []).map((b) => b.venue_slug)) };
+  if (!supabase || !user) return { user: null, booked: new Set<string>(), favourites: [] as string[] };
+  const [{ data: bookings }, { data: favourites }] = await Promise.all([
+    supabase.from("bookings").select("venue_slug").eq("night_date", nightDate).returns<{ venue_slug: string }[]>(),
+    // Empty (not an error) until the favourites migration is applied.
+    supabase.from("favourites").select("venue_slug").returns<{ venue_slug: string }[]>(),
+  ]);
+  return {
+    user,
+    booked: new Set((bookings ?? []).map((b) => b.venue_slug)),
+    favourites: (favourites ?? []).map((f) => f.venue_slug),
+  };
 }
+
+/**
+ * After the page has gone out: an account made in the last half hour, from a shared
+ * plan. The client is made during the render, since cookies can't be read in after().
+ */
+function recordShareSignup(supabase: Supabase, userId: string, createdAt: string, planKey: string) {
+  after(async () => {
+    if (!supabase || Date.now() - Date.parse(createdAt) > 30 * 60_000) return;
+    await supabase.from("plan_events").insert({ kind: "signup_from_share", plan_key: planKey, user_id: userId });
+  });
+}
+
+type Supabase = Awaited<ReturnType<typeof serverSupabase>>;
 
 export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   const [{ id }, query] = await Promise.all([props.params, props.searchParams]);
@@ -71,13 +104,6 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   const hasAnyVenue = filledStops.length > 0;
   const firstVenueArea = filledStops[0]?.venue?.areaSlug;
   const heroPhoto = photo(getArea(answers.area) ? answers.area : (firstVenueArea ?? "hero-street"));
-  const swapHref = (stop: PlannedStop, slug: string) => {
-    const swapped: Answers = {
-      ...answers,
-      swaps: { ...answers.swaps, [stop.stop]: slug },
-    };
-    return `/plan/${encodeAnswers(swapped)}`;
-  };
 
   // Signed-out guests see an outline of the night and a sign-up pop-up, unless a
   // friend shared the plan with them. The venues themselves never reach their browser.
@@ -90,11 +116,17 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   };
   const shareKey = hasAnyVenue ? encodeAnswers(pinned) : id;
 
+  // Someone who just made an account from "Join this night": counted once per person
+  // (a unique index), after the page has gone out.
+  if (query.joined === "1" && viewer.user) recordShareSignup(await serverSupabase(), viewer.user.id, viewer.user.created_at, id);
+  const friendOnShare = sharedLink && !viewer.user;
+
   if (locked) {
     const count = filledStops.length;
     const summary = `${count} ${count === 1 ? "stop" : "stops"} in ${whereLabel(answers.area)} on ${longDate(answers.date)}, from ${friendlyTime(clock(filledStops[0].arrive))}.`;
     return (
       <>
+        <PlanReady />
         <PlanHero answers={answers} heroPhoto={heroPhoto} />
         <div className="mx-auto max-w-7xl px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-32">
           <PlanTeaser stops={filledStops} />
@@ -104,11 +136,48 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
     );
   }
 
+  // Everything the swipeable itinerary needs, venues trimmed to what the page shows.
+  const toClient = (v: Venue): Venue => ({ ...v, popularTimes: undefined, tastes: undefined, categories: undefined });
+  const init: PlanInit = {
+    planKey: id,
+    shareToken: sharedLink && typeof query.s === "string" ? query.s : undefined,
+    sharePath: sharePath(shareKey),
+    answers,
+    searchKey: searchKey(answers),
+    weekday: plan.weekday,
+    stops: plan.stops.map((s) => {
+      const options = s.venue ? [s.venue, ...s.alternatives].map(toClient) : [];
+      const reasons: Record<string, string> = {};
+      for (const v of options) {
+        const reason = v.slug === s.venue?.slug ? s.reason : (curated?.reasons?.[v.slug] ?? v.description);
+        if (reason) reasons[v.slug] = reason;
+      }
+      return {
+        stop: s.stop,
+        options,
+        reasons,
+        note: s.note && { line: s.note.line, venue: s.note.venue && toClient(s.note.venue) },
+      };
+    }),
+    extra: plan.extra && { ...plan.extra, venue: toClient(plan.extra.venue) },
+    booked: [...viewer.booked],
+    favourites: viewer.favourites,
+    signedIn: Boolean(viewer.user),
+  };
+
   return (
-    <>
+    <PlanStateProvider
+      // Claude's picks landing (CurationWatcher) changes the tiles: start again from them.
+      key={filledStops.map((s) => s.venue!.slug).join("|")}
+      init={init}
+    >
+      <PlanReady />
       <PlanHero answers={answers} heroPhoto={heroPhoto}>
         <div className="mt-8 flex flex-wrap gap-3">
-          <CopyLinkButton path={sharePath(shareKey)} />
+          {friendOnShare && (
+            <JoinNight href={`/signup?next=${encodeURIComponent(`/plan/${id}?s=${String(query.s)}&joined=1`)}`} />
+          )}
+          <PlanShareButton />
           <Link href={`/plan?edit=${id}`} className={button.ghost}>
             Change answers
           </Link>
@@ -117,98 +186,23 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
           {adminView ? (
             <p className="text-sm text-white/70">Viewing as admin. This plan isn&apos;t saved to your account.</p>
           ) : (
-            <SavePlan planKey={id} searchKey={searchKey(answers)} answers={answers} />
+            <PlanSaver />
           )}
         </div>
       </PlanHero>
 
       <div
-        className={`mx-auto px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-32 ${hasAnyVenue ? "max-w-3xl" : "grid max-w-7xl gap-16 lg:grid-cols-[1.4fr_1fr] lg:gap-24"}`}
+        className={`mx-auto px-4 pt-14 pb-24 sm:px-8 sm:pt-20 sm:pb-32 ${hasAnyVenue ? "max-w-3xl" : "grid max-w-7xl gap-16 lg:grid-cols-[1.4fr_1fr] lg:gap-24"}`}
       >
         <section aria-label="Itinerary">
           {stillCurating && <CurationWatcher planKey={id} />}
-          {plan.intro && <p className="mb-12 max-w-xl text-xl font-light text-white/85">{plan.intro}</p>}
-          <NightLine
-            stops={plan.stops}
-            renderDetails={(s) => (
-              <div className="mt-4 max-w-xl">
-                {s.note && (
-                  <div className="mb-5 rounded-2xl border border-line bg-white/[0.03] px-5 py-4">
-                    <p className="text-sm leading-relaxed text-white/80">{s.note.line}</p>
-                    {s.note.venue && (
-                      <Link
-                        href={swapHref(s, s.note.venue.slug)}
-                        scroll={false}
-                        className="mt-2 inline-block text-sm text-white underline underline-offset-4 hover:no-underline"
-                      >
-                        Go for {s.note.venue.name} anyway
-                      </Link>
-                    )}
-                  </div>
-                )}
-                {s.reason && <p className="font-light text-white/85">{s.reason}</p>}
-                {stopFacts(s.venue!) && <p className="mt-3 text-sm text-ash">{stopFacts(s.venue!)}</p>}
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <BookingLink venue={s.venue!} stop={s.stop} planKey={id} answers={answers} />
-                  <BookedToggle
-                    booking={{
-                      venueSlug: s.venue!.slug,
-                      nightDate: answers.date,
-                      stop: s.stop,
-                      partySize: answers.partySize,
-                      planKey: id,
-                    }}
-                    initialBooked={viewer.booked.has(s.venue!.slug)}
-                    signedIn={Boolean(viewer.user)}
-                    loginHref={`/login?next=${encodeURIComponent(`/plan/${id}`)}`}
-                  />
-                </div>
-                {s.alternatives.length > 0 && (
-                  <details className="group mt-6">
-                    <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-white/30 px-4 py-2 text-sm text-white/85 transition-colors hover:border-white hover:text-white [&::-webkit-details-marker]:hidden">
-                      Swap {stopLabel[s.stop].toLowerCase()}
-                      <svg aria-hidden viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-180">
-                        <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-                      </svg>
-                    </summary>
-                    <ul className="mt-4 space-y-2">
-                      {s.alternatives.map((alt) => (
-                        <li key={alt.slug}>
-                          <Link
-                            href={swapHref(s, alt.slug)}
-                            scroll={false}
-                            className="block rounded-2xl border border-line px-5 py-4 transition-colors hover:border-white/50 hover:bg-white/[0.03]"
-                          >
-                            <span className="flex items-baseline justify-between gap-4">
-                              <span className="text-lg font-light">{alt.name}</span>
-                              {priceLine(alt) && <span className="shrink-0 text-sm text-ash">{priceLine(alt)}</span>}
-                            </span>
-                            <span className="mt-1 line-clamp-2 block text-sm text-ash">
-                              {[alt.rooftop ? "Rooftop" : "", getArea(alt.areaSlug)?.name].filter(Boolean).join(", ")}. {alt.description}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </div>
-            )}
-            renderEmpty={() => (
-              <p className="mt-1 max-w-md text-ash">
-                Nothing we&apos;ve checked fits this slot yet.{" "}
-                <Link href={`/plan?edit=${id}`} className="text-white underline underline-offset-4">
-                  Try another area or budget
-                </Link>
-                .
-              </p>
-            )}
-          />
-          {plan.extra && <ExtraCardView extra={plan.extra} plan={plan} planKey={id} swapHref={swapHref} />}
-          <p className="text-sm text-ash">
+          {plan.intro && <p className="mb-10 max-w-xl text-xl font-light text-white/85">{plan.intro}</p>}
+          <PlanItinerary />
+          <p className="mt-10 text-sm text-ash">
             Times include travel between stops. Walking times are estimates.
             {!usingSampleData && " Venue details come from Foursquare unless we've checked the place ourselves."}
           </p>
+          {sharedLink && <PlanYourOwn />}
         </section>
 
         {!hasAnyVenue && (
@@ -223,7 +217,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
           </aside>
         )}
       </div>
-    </>
+    </PlanStateProvider>
   );
 }
 
@@ -263,69 +257,4 @@ function PlanTeaser({ stops }: { stops: PlannedStop[] }) {
       ))}
     </ol>
   );
-}
-
-// Booking goes straight to the venue: its booking page as it is (the guest picks the
-// time there), otherwise its own website, otherwise Google Maps so people can still
-// find it. Each tap is counted for the Control Center.
-function BookingLink({ venue, answers, stop, planKey }: { venue: Venue; answers: Answers; stop: Stop; planKey: string }) {
-  const target = bookingTarget(venue);
-  return (
-    <OutboundLink
-      href={target.href}
-      className={target.kind === "maps" ? button.ghost : button.light}
-      click={{
-        venueSlug: venue.slug,
-        kind: target.kind,
-        platform: target.platform,
-        source: "plan",
-        stop,
-        nightDate: answers.date,
-        partySize: answers.partySize,
-        planKey,
-      }}
-    >
-      {target.label}
-      <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
-    </OutboundLink>
-  );
-}
-
-// The one optional card at the end of the night: a step up, or a way to save.
-function ExtraCardView({
-  extra,
-  plan,
-  planKey,
-  swapHref,
-}: {
-  extra: ExtraCard;
-  plan: Plan;
-  planKey: string;
-  swapHref: (stop: PlannedStop, slug: string) => string;
-}) {
-  const stop = plan.stops.find((s) => s.stop === extra.stop)!;
-  const sameVenue = stop.venue?.slug === extra.venue.slug;
-  return (
-    <aside className="mb-12 max-w-xl rounded-2xl border border-line p-6 sm:p-8">
-      <p className="text-xs tracking-[0.3em] text-ash">{extra.kind === "upgrade" ? "MAKE IT BIGGER" : "SAVE A LITTLE"}</p>
-      <p className="mt-3 text-lg font-light">{extra.line}</p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        {sameVenue ? (
-          <BookingLink venue={extra.venue} stop={extra.stop} planKey={planKey} answers={plan.answers} />
-        ) : (
-          <Link href={swapHref(stop, extra.venue.slug)} scroll={false} className={button.ghost}>
-            Swap to {extra.venue.name}
-          </Link>
-        )}
-      </div>
-    </aside>
-  );
-}
-
-// "About £55 a head. Smart casual. Book ahead." Only what's known about the venue.
-function stopFacts(venue: Venue): string {
-  return [venue.rooftop ? "Rooftop" : "", priceLine(venue), venue.dressCode, bookingFact(venue)]
-    .filter(Boolean)
-    .map((f) => `${f}.`)
-    .join(" ");
 }

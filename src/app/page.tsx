@@ -27,7 +27,7 @@ const exampleAnswers: Answers = {
   budget: 2,
   energy: "dancing",
   vibes: [],
-  cuisine: "any",
+  cuisines: [],
   music: "house-electronic",
 };
 

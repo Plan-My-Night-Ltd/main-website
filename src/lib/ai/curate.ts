@@ -5,7 +5,7 @@ import { timeText, venueLine } from "@/lib/ai/venue-text";
 import { londonToday, longDate } from "@/lib/format";
 import {
   budgetBand,
-  cuisineOptions,
+  cuisineLabel,
   energyOptions,
   groupOptions,
   kindOptions,
@@ -276,7 +276,7 @@ function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Fla
     `Kind of night: ${label(kindOptions, a.kind)}.`,
     `Budget: ${band.label} per person for the night (${band.hint.toLowerCase()}).`,
     `Energy: ${label(energyOptions, a.energy)}. Vibe: ${a.vibes.length ? a.vibes.map((v) => label(vibeOptions, v)).join(", ") : "no preference"}.`,
-    needsCuisine(a) ? `Cuisine: ${label(cuisineOptions, a.cuisine)}.` : "",
+    needsCuisine(a) ? `Cuisine: ${cuisineLabel(a)}.` : "",
     needsMusic(a) ? `Music: ${label(musicOptions, a.music)}.` : "",
     "",
   ];

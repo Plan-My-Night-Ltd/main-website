@@ -11,11 +11,14 @@ export function OutboundLink({
   click,
   className,
   children,
+  intercept,
 }: {
   href: string;
   click: OutboundClick;
   className?: string;
   children: ReactNode;
+  /** Return true to handle the tap here instead (nothing opens, nothing is counted). */
+  intercept?: () => boolean;
 }) {
   const lastSent = useRef(0);
 
@@ -37,7 +40,13 @@ export function OutboundLink({
       target="_blank"
       rel="noopener noreferrer"
       className={className}
-      onClick={send}
+      onClick={(e) => {
+        if (intercept?.()) {
+          e.preventDefault();
+          return;
+        }
+        send();
+      }}
       onAuxClick={(e) => e.button === 1 && send()}
     >
       {children}

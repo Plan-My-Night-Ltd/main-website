@@ -252,6 +252,18 @@ export const areas: Area[] = [
 /** The busiest tourist areas, shown first wherever neighbourhoods are listed. */
 export const launchAreaSlugs = ["soho", "mayfair", "covent-garden", "shoreditch", "south-bank"];
 
+/** The neighbourhoods offered on the form's first screen: popular Zone 1 nights out, most asked for first. */
+export const formAreaSlugs = [
+  "soho",
+  "mayfair",
+  "covent-garden",
+  "shoreditch",
+  "marylebone",
+  "fitzrovia",
+  "south-bank",
+  "kings-cross",
+];
+
 export const regionLabel = {
   central: "Central",
   east: "East",
@@ -259,3 +271,8 @@ export const regionLabel = {
   west: "West",
   north: "North",
 } as const;
+
+/** "Soho" for "soho". Safe in the browser (unlike venues.ts, which talks to the database). */
+export function areaName(slug: string): string | undefined {
+  return areas.find((a) => a.slug === slug)?.name;
+}

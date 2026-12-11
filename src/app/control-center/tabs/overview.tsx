@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { call, type Overview, type RangeKey } from "@/app/control-center/data";
+import { call, type Engagement, type Overview, type RangeKey } from "@/app/control-center/data";
 import { label, num, pct } from "@/components/control-center/labels";
 import { BarList, DailyChart, Panel, SetupNotice, Stat, StatGrid } from "@/components/control-center/ui";
 
@@ -9,7 +9,10 @@ export async function OverviewTab({ supabase, since, rangeLabel, range }: {
   rangeLabel: string;
   range: RangeKey;
 }) {
-  const res = await call<Overview>(supabase, "admin_overview", { p_since: since });
+  const [res, eng] = await Promise.all([
+    call<Overview>(supabase, "admin_overview", { p_since: since }),
+    call<Engagement>(supabase, "admin_engagement", { p_since: since }),
+  ]);
   if (res.error !== null) return <SetupNotice error={res.error} />;
   const o = res.data;
 
@@ -89,6 +92,8 @@ export async function OverviewTab({ supabase, since, rangeLabel, range }: {
           />
         </Panel>
 
+        <EngagementPanels engagement={eng.data} error={eng.error} period={period} />
+
         <Panel title="Mailing list" note="Everyone who said yes to emails, at any time.">
           <p className="text-4xl font-light tabular-nums text-white">{num(o.opted_in)}</p>
           <p className="mt-1 text-sm text-ash">{pct(o.opted_in, o.users_total)} of all accounts</p>
@@ -105,5 +110,69 @@ export async function OverviewTab({ supabase, since, rangeLabel, range }: {
         </Panel>
       </div>
     </div>
+  );
+}
+
+const formSteps = [
+  { key: "where", label: "Where" },
+  { key: "when", label: "When and getting around" },
+  { key: "who", label: "Who's coming" },
+  { key: "kind", label: "Kind of night" },
+  { key: "budget", label: "Budget" },
+  { key: "mood", label: "Set the mood" },
+  { key: "details", label: "A few details (when asked)" },
+];
+
+// Sharing and calendar (spec 9), and how far people get through the form (spec 6).
+function EngagementPanels({ engagement: e, error, period }: { engagement: Engagement | null; error: string | null; period: string }) {
+  if (!e) {
+    return (
+      <Panel title="Sharing and calendar" note="Needs a database update.">
+        <p className="text-sm text-ash">
+          Apply <code className="text-white">supabase/migrations/20261211000200_plan_events.sql</code> to start counting shares,
+          calendar adds and form drop-off.
+        </p>
+        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+      </Panel>
+    );
+  }
+  const n = (k: keyof Engagement["events"]) => e.events[k] ?? 0;
+  return (
+    <>
+      <Panel title="Sharing and calendar" note={`In ${period}.`}>
+        <BarList
+          total={Math.max(n("share"), n("shared_open"), 1)}
+          rows={[
+            { key: "share", label: "Plans shared", n: n("share") },
+            { key: "open", label: "Shared plans opened", n: n("shared_open") },
+            { key: "join", label: "\u201cJoin this night\u201d taps", n: n("join_tap") },
+            { key: "signup", label: "Sign-ups from a shared plan", n: n("signup_from_share") },
+            { key: "calendar", label: "Add to calendar taps", n: n("calendar_add") },
+          ]}
+        />
+        {n("calendar_add") > 0 && (
+          <p className="mt-5 text-sm text-ash">
+            Calendars:{" "}
+            {Object.entries(e.calendar)
+              .sort((a, b) => b[1] - a[1])
+              .map(([k, v]) => `${k === "apple" ? "Apple" : k === "google" ? "Google" : k === "outlook" ? "Outlook" : k} ${num(v)}`)
+              .join(", ")}
+            .
+          </p>
+        )}
+        <p className="mt-3 text-sm text-ash">
+          Upgrade card: {num(e.cards["card_shown:upgrade"] ?? 0)} shown, {num(e.cards["card_tap:upgrade"] ?? 0)} tapped. Save
+          card: {num(e.cards["card_shown:save"] ?? 0)} shown, {num(e.cards["card_tap:save"] ?? 0)} tapped.
+        </p>
+      </Panel>
+
+      <Panel title="Form, screen by screen" note={`Times each screen was shown in ${period}.`}>
+        <BarList
+          empty="No form visits yet."
+          total={e.form_steps.where ?? 0}
+          rows={formSteps.filter((s) => e.form_steps[s.key] !== undefined).map((s) => ({ key: s.key, label: s.label, n: e.form_steps[s.key] ?? 0 }))}
+        />
+      </Panel>
+    </>
   );
 }

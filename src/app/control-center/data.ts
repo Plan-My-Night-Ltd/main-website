@@ -152,7 +152,7 @@ export type Preferences = {
   lead: Count[];
 };
 
-export type ClickKind = "book" | "website" | "maps";
+export type ClickKind = "book" | "website" | "maps" | "instagram";
 export type ClickSource = "plan" | "plan_time" | "venue";
 
 export type Traffic = {
@@ -217,4 +217,12 @@ export type Catalogue = {
   by_type: Partial<Record<VenueType, number>>;
   by_platform: Count[];
   by_area: { key: string; n: number; verified: number }[];
+};
+
+/** admin_engagement(): sharing, calendar, card and form events (20261211000200_plan_events.sql). */
+export type Engagement = {
+  events: Partial<Record<"share" | "shared_open" | "join_tap" | "signup_from_share" | "calendar_add" | "form_step" | "card_shown" | "card_tap", number>>;
+  calendar: Record<string, number>; // apple, google, outlook
+  form_steps: Record<string, number>; // where, when, who, kind, budget, mood, details
+  cards: Record<string, number>; // "card_shown:upgrade", "card_tap:save", ...
 };

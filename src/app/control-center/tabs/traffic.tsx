@@ -11,7 +11,7 @@ export async function TrafficTab({ supabase, since, rangeLabel }: { supabase: Su
   if (res.error !== null) return <SetupNotice error={res.error} />;
   const t = res.data;
 
-  const bookingSiteClicks = t.destinations.filter((d) => d.key !== "website" && d.key !== "maps").reduce((s, d) => s + d.clicks, 0);
+  const bookingSiteClicks = t.destinations.filter((d) => d.key !== "website" && d.key !== "maps" && d.key !== "instagram").reduce((s, d) => s + d.clicks, 0);
 
   return (
     <div className="space-y-6">

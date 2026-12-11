@@ -50,6 +50,7 @@ export type Venue = {
   acceptsReservations?: boolean; // from Google Maps; undefined when unknown
   popularTimes?: (number | null)[][]; // Google's usual busyness: [weekday 0 = Monday][hour] = 0 to 100
   websiteUrl?: string; // from Foursquare
+  instagramHandle?: string; // without the @; added by hand (no feed has it reliably)
   description: string;
   rating?: number; // Foursquare, 0 to 10
   verified: boolean;

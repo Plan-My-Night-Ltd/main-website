@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Jost } from "next/font/google";
+import { BottomNav } from "@/components/bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
@@ -19,6 +20,9 @@ export const metadata: Metadata = {
     "Dinner, drinks and dancing in London, arranged in order with the walk between each stop. Every venue shows the nearest Tube, dress code, door policy and how late it's open.",
 };
 
+// Lets the page run under the iPhone home indicator; the bottom bar pads itself clear of it.
+export const viewport: Viewport = { viewportFit: "cover" };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -26,10 +30,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en-GB" className={jost.variable}>
-      <body className="flex min-h-dvh flex-col">
+      <body className="flex min-h-dvh flex-col pb-(--bottom-nav)">
         <SiteHeader />
         <main className="flex-1">{children}</main>
         <SiteFooter />
+        <BottomNav />
       </body>
     </html>
   );

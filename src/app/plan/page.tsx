@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Questionnaire, type DateOption } from "@/components/questionnaire";
-import { launchAreaSlugs } from "@/lib/data/areas";
+import { formAreaSlugs } from "@/lib/data/areas";
 import { decodeAnswers, type Answers } from "@/lib/plan/answers";
-import { getArea, listAreas } from "@/lib/venues";
+import { getArea } from "@/lib/venues";
 
 export const metadata: Metadata = {
   title: "Plan my night",
@@ -47,11 +47,11 @@ export default async function PlanPage(props: PageProps<"/plan">) {
   const repeat: Partial<Answers> | null = edit && edit.date < options[0].value ? { ...edit, date: undefined } : edit;
   if (repeat && repeat.date === undefined) delete repeat.date;
 
-  const all = listAreas();
-  const ordered = [
-    ...launchAreaSlugs.map((slug) => getArea(slug)!),
-    ...all.filter((a) => !launchAreaSlugs.includes(a.slug)),
-  ];
+  // Eight popular Zone 1 areas, plus the one they came from (an area page, or a plan
+  // being changed) when it isn't one of them.
+  const chosen = (repeat?.area ?? areaParam) || undefined;
+  const slugs = chosen && getArea(chosen) && !formAreaSlugs.includes(chosen) ? [...formAreaSlugs, chosen] : formAreaSlugs;
+  const ordered = slugs.map((slug) => getArea(slug)).filter((a) => a !== undefined);
 
   return (
     <Questionnaire

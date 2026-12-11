@@ -50,9 +50,9 @@ export const label = {
     return platformLabel[k as BookingPlatform] ?? k;
   },
   /** Where a click went: a booking platform, or the venue's website, or Google Maps. */
-  destination: (k: string) => (k === "website" ? "Venue website" : k === "maps" ? "Google Maps" : label.platform(k)),
+  destination: (k: string) => (k === "website" ? "Venue website" : k === "maps" ? "Maps" : k === "instagram" ? "Instagram" : label.platform(k)),
   source: (k: string) => ({ plan: "Plan: Book button", plan_time: "Plan: table time", venue: "Venue page" })[k] ?? k,
-  kind: (k: string) => ({ book: "Booking page", website: "Website", maps: "Google Maps" })[k] ?? k,
+  kind: (k: string) => ({ book: "Booking page", website: "Website", maps: "Maps", instagram: "Instagram" })[k] ?? k,
   provider: (k: string) => ({ google: "Google", apple: "Apple", email: "Email" })[k] ?? k,
 };
 

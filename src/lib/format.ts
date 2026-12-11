@@ -56,6 +56,29 @@ export function priceLine(venue: Pick<Venue, "pricePerHeadGbp" | "priceBand" | "
   return venue.priceEstimated ? `Roughly ${range.replace(/^U/, "u")} a head` : `${range} a head`;
 }
 
+// A typical spend per head for each price level, for the night's running total when a
+// venue has no checked price: roughly the middle of the ranges above.
+const typicalSpend: Record<"food" | "drink", Record<number, number>> = {
+  food: { 1: 22, 2: 45, 3: 80, 4: 120 },
+  drink: { 1: 18, 2: 38, 3: 70, 4: 100 },
+};
+
+/** Pounds per head at this venue: the checked price, else typical for its level, else undefined. */
+export function estimatePerHead(venue: Pick<Venue, "pricePerHeadGbp" | "priceBand" | "type">): number | undefined {
+  if (venue.pricePerHeadGbp !== undefined) return venue.pricePerHeadGbp;
+  if (venue.priceBand === undefined) return undefined;
+  return typicalSpend[venue.type === "restaurant" ? "food" : "drink"][venue.priceBand];
+}
+
+/** "About £120 each" for the whole night, to the nearest £5. "From about" when a venue's price isn't known. */
+export function nightTotalLine(venues: Pick<Venue, "pricePerHeadGbp" | "priceBand" | "type">[]): string | undefined {
+  const spends = venues.map(estimatePerHead);
+  const known = spends.filter((n): n is number => n !== undefined);
+  if (known.length === 0) return undefined;
+  const total = Math.round(known.reduce((a, b) => a + b, 0) / 5) * 5;
+  return `${known.length < spends.length ? "From about" : "About"} £${total} each`;
+}
+
 /** Today's date in London, YYYY-MM-DD. */
 export function londonToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
