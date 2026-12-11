@@ -26,7 +26,7 @@ export function BottomNav() {
           <Link
             href="/plan"
             aria-current={on("/plan") ? "page" : undefined}
-            className="-mt-5 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[0.9375rem] tracking-wide text-black shadow-[0_6px_24px_rgba(0,0,0,0.6)] transition-transform active:scale-95"
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-[0.9375rem] tracking-wide text-black transition-transform active:scale-95"
           >
             <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M12 5v14M5 12h14" />

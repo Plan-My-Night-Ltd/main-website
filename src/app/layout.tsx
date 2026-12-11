@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Jost } from "next/font/google";
 import { BottomNav } from "@/components/bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
+import { SignedOutOnly } from "@/components/signed-out-only";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
@@ -33,7 +34,9 @@ export default function RootLayout({
       <body className="flex min-h-dvh flex-col pb-(--bottom-nav)">
         <SiteHeader />
         <main className="flex-1">{children}</main>
-        <SiteFooter />
+        <SignedOutOnly>
+          <SiteFooter />
+        </SignedOutOnly>
         <BottomNav />
       </body>
     </html>

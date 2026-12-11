@@ -234,13 +234,7 @@ export function PlanItinerary() {
         </p>
       )}
       <RouteLink chosen={chosen} timed={timed} planKey={key} />
-      {init.chat ? (
-        <div className="mt-8">
-          <PlanAsk suggestions={chatSuggestions(init.answers, chosen.flatMap((c) => (c.venue ? [c.venue] : [])))} />
-        </div>
-      ) : (
-        <div className="mb-10" />
-      )}
+      <div className="mb-10" />
 
       <ol>
         {init.stops.map((s, i) => {
@@ -337,6 +331,12 @@ export function PlanItinerary() {
       {init.extra && <ExtraCardView extra={init.extra} indexOf={indexOf} swapHref={swapHref} />}
 
       {filled.length > 0 && <AddToCalendar />}
+
+      {init.chat && (
+        <div className="mt-12">
+          <PlanAsk suggestions={chatSuggestions(init.answers, chosen.flatMap((c) => (c.venue ? [c.venue] : [])))} />
+        </div>
+      )}
 
       <VenueSheet
         open={sheet}

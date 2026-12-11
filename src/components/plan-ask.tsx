@@ -5,7 +5,7 @@ import { askChat, chatInlineVisible, SparkIcon } from "@/components/plan-chat";
 import type { Answers, Stop } from "@/lib/plan/answers";
 import type { Venue } from "@/lib/types";
 
-// The way into the chat that sits in the plan itself: it looks like what it is, a box
+// The way into the chat that sits at the end of the plan, under Add to calendar: it looks like what it is, a box
 // to type a change into, with examples built from this night. Sending opens the chat
 // with the message already on its way. While it's on screen the floating chat button
 // steps aside, so there's one way in at a time.
@@ -59,10 +59,10 @@ export function PlanAsk({ suggestions }: { suggestions: string[] }) {
     setDraft("");
   }
 
-  const placeholder = suggestions.length ? `Try “${suggestions[example % suggestions.length]}”` : "Tell us what to change";
+  const placeholder = suggestions.length ? `“${suggestions[example % suggestions.length]}”` : "Tell us what to change";
 
   return (
-    <div className="mb-12 rounded-3xl border border-line bg-white/[0.03] p-5 sm:p-6">
+    <div className="rounded-3xl border border-line bg-white/[0.03] p-5 sm:p-6">
       <p className="flex items-center gap-2 text-[0.9375rem]">
         <SparkIcon className="size-4" />
         Not quite right? Just say what to change.
