@@ -71,7 +71,8 @@ export default async function AccountPage(props: PageProps<"/account">) {
     supabase
       .from("saved_plans")
       .select("id, plan_key, answers, night_date, area, updated_at")
-      .order("night_date", { ascending: false })
+      // Newest plan first (spec 12.7): the night just planned is at the top.
+      .order("created_at", { ascending: false })
       .limit(50)
       .returns<SavedPlan[]>(),
     supabase.from("visits").select("venue_slug, visited_on").returns<Visit[]>(),
@@ -79,10 +80,12 @@ export default async function AccountPage(props: PageProps<"/account">) {
   ]);
 
   const today = londonToday();
-  const allPlans = plans ?? [];
-  const upcoming = allPlans.filter((p) => p.night_date >= today).reverse();
-  const past = allPlans.filter((p) => p.night_date < today);
+  const allPlans = plans ?? []; // newest first
+  const upcoming = allPlans.filter((p) => p.night_date >= today);
+  const past = allPlans.filter((p) => p.night_date < today).sort((a, b) => b.night_date.localeCompare(a.night_date));
+  // The big card is the newest night still to come; the line above it counts down to the soonest.
   const next = upcoming[0];
+  const soonest = upcoming.reduce<SavedPlan | undefined>((s, p) => (!s || p.night_date < s.night_date ? p : s), undefined);
 
   // Places they've been: venues marked as visited, plus venues booked once the night has passed.
   const places = new Map<string, Place>();
@@ -125,12 +128,13 @@ export default async function AccountPage(props: PageProps<"/account">) {
   const firstName = (profile?.display_name || (user.user_metadata?.full_name as string | undefined) || "").trim().split(/\s+/)[0];
   const daysAway = next ? daysBetween(today, next.night_date) : 0;
   const whenLabel = daysAway === 0 ? "Tonight" : daysAway === 1 ? "Tomorrow" : `In ${daysAway} days`;
-  const intro = next
-    ? daysAway === 0
+  const soonestDays = soonest ? daysBetween(today, soonest.night_date) : 0;
+  const intro = soonest
+    ? soonestDays === 0
       ? "Your night out is tonight."
-      : daysAway === 1
+      : soonestDays === 1
         ? "Your night out is tomorrow."
-        : `${daysAway} days until your next night out.`
+        : `${soonestDays} days until your next night out.`
     : past.length > 0
       ? "Nothing planned yet. Where to next?"
       : "Your first night out is a few questions away.";
@@ -146,7 +150,7 @@ export default async function AccountPage(props: PageProps<"/account">) {
         />
       )}
       {nextPlan && upcoming.length === 1 && past.length === 0 && (
-        <Empty>Your next night is above. Nights you plan after it are listed here.</Empty>
+        <Empty>Your night is above. Every night you plan is kept here, the newest at the top.</Empty>
       )}
       {past.length > 0 && <NightList heading="Past nights" plans={past} bookedByNight={bookedByNight} past />}
     </>

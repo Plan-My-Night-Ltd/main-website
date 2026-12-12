@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { areaName } from "@/lib/data/areas";
 import { priceLine, venueTypeLabel } from "@/lib/format";
-import { venueTagLabels } from "@/lib/plan/venue-tags";
 import type { Venue } from "@/lib/types";
 
 // One stop of the night as a row of tiles (spec 8.2): the top pick first, then up to
 // four alternatives. Swipe on phones (the next tile peeks in), arrows on computers.
-// Whichever tile is showing is that stop in the plan.
+// Whichever tile is showing is that stop in the plan. A booked stop is locked: just
+// its venue, no swiping (spec 12.6, LockedStop below).
+//
+// Each tile says why we picked it rather than listing tags (spec 12.4). The top of the
+// tile is kept for a photo once venues have Google photos (venue.photoUrl).
 
 const gapPx = 12; // gap-3
 
@@ -18,7 +21,7 @@ export function StopRow({
   index,
   onIndex,
   onOpen,
-  wantedTags,
+  reasons,
   tileExtra,
 }: {
   label: string; // "Swap dinner"
@@ -26,7 +29,7 @@ export function StopRow({
   index: number;
   onIndex: (i: number) => void;
   onOpen: (venue: Venue) => void;
-  wantedTags: string[];
+  reasons: Record<string, string>; // venue slug -> why we picked it
   tileExtra?: (venue: Venue) => ReactNode; // e.g. the heart, top right of each tile
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -60,6 +63,13 @@ export function StopRow({
     },
     [step],
   );
+
+  // Shown again after being locked (a booking undone) on a tile other than the first:
+  // start there, without the slide.
+  useEffect(() => {
+    if (index > 0) scroller.current?.scrollTo({ left: index * step() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Chosen from outside the row (e.g. "Swap it in" on the Save card): scroll to it.
   useEffect(() => {
@@ -101,9 +111,9 @@ export function StopRow({
               key={v.slug}
               venue={v}
               active={i === index}
-              topPick={i === 0}
+              eyebrow={i === 0 ? "OUR PICK" : "OR TRY"}
+              reason={reasons[v.slug] ?? v.aiSummary}
               onOpen={() => onOpen(v)}
-              wantedTags={wantedTags}
               extra={tileExtra?.(v)}
               wide={!many}
             />
@@ -121,24 +131,63 @@ export function StopRow({
   );
 }
 
+/** A booked stop, or any stop on a confirmed night: its venue on its own, no swiping (spec 12.6). */
+export function LockedStop({
+  venue,
+  booked,
+  reason,
+  onOpen,
+  extra,
+}: {
+  venue: Venue;
+  booked: boolean;
+  reason?: string;
+  onOpen: () => void;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className="flex">
+      <Tile
+        venue={venue}
+        active
+        eyebrow={booked ? <BookedEyebrow /> : "YOUR PICK"}
+        reason={reason ?? venue.aiSummary}
+        onOpen={onOpen}
+        extra={extra}
+        wide
+      />
+    </div>
+  );
+}
+
+function BookedEyebrow() {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-white">
+      <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
+        <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      BOOKED
+    </span>
+  );
+}
+
 function Tile({
   venue,
   active,
-  topPick,
+  eyebrow,
+  reason,
   onOpen,
-  wantedTags,
   extra,
   wide,
 }: {
   venue: Venue;
   active: boolean;
-  topPick: boolean;
+  eyebrow: ReactNode;
+  reason?: string;
   onOpen: () => void;
-  wantedTags: string[];
   extra?: ReactNode;
   wide: boolean;
 }) {
-  const tags = venueTagLabels(venue, wantedTags);
   const facts = [venueTypeLabel[venue.type], areaName(venue.areaSlug), venue.nearestTube && `near ${venue.nearestTube}`]
     .filter(Boolean)
     .join(" · ");
@@ -146,36 +195,36 @@ function Tile({
   return (
     <div
       data-tile
-      className={`group relative flex min-h-56 shrink-0 snap-start flex-col justify-between rounded-2xl border bg-raised p-5 transition-[opacity,border-color,transform] duration-300 sm:p-6 ${
+      className={`group relative flex min-h-56 shrink-0 snap-start flex-col overflow-hidden rounded-2xl border bg-raised transition-[opacity,border-color,transform] duration-300 ${
         wide ? "w-full" : "w-[84%] sm:w-[68%]"
       } ${active ? "border-white/40 opacity-100" : "border-line opacity-55"} hover:border-white/60 active:scale-[0.99]`}
     >
-      <div>
-        <p className="text-xs tracking-[0.25em] text-ash">{topPick ? "OUR PICK" : "OR TRY"}</p>
-        <h3 className="mt-2 pr-10 text-2xl leading-snug font-light sm:text-[1.75rem]">
-          {/* The whole tile opens the venue: this button stretches over it. */}
-          <button type="button" onClick={onOpen} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">
-            {venue.name}
-          </button>
-        </h3>
-        <p className="mt-1.5 text-sm text-ash">{facts}</p>
-      </div>
+      {/* The photo, once venues have them: full colour, across the top of the tile. */}
+      {venue.photoUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={venue.photoUrl} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
+      )}
 
-      <div className="mt-6">
-        {tags.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5">
-            {tags.map((t) => (
-              <li key={t} className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/80">
-                {t}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="mt-4 flex items-end justify-between gap-4">
-          <span className="text-[0.9375rem] text-white/90">{price ?? "Price not listed"}</span>
-          <span aria-hidden className="shrink-0 text-sm text-ash transition-colors group-hover:text-white">
-            Details ↗
-          </span>
+      <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
+        <div>
+          <p className="text-xs tracking-[0.25em] text-ash">{eyebrow}</p>
+          <h3 className="mt-2 pr-10 text-2xl leading-snug font-light sm:text-[1.75rem]">
+            {/* The whole tile opens the venue: this button stretches over it. */}
+            <button type="button" onClick={onOpen} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">
+              {venue.name}
+            </button>
+          </h3>
+          <p className="mt-1.5 text-sm text-ash">{facts}</p>
+        </div>
+
+        <div className="mt-5">
+          {reason && <p className="line-clamp-2 text-[0.9375rem] leading-snug font-light text-white/85">{reason}</p>}
+          <div className="mt-4 flex items-end justify-between gap-4">
+            <span className="text-[0.9375rem] text-white/90">{price ?? "Price not listed"}</span>
+            <span aria-hidden className="shrink-0 text-sm text-ash transition-colors group-hover:text-white">
+              Details ↗
+            </span>
+          </div>
         </div>
       </div>
 

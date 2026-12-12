@@ -1,16 +1,37 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { setBooked } from "@/app/plan/actions";
+import type { BookedChange } from "@/lib/ai/chat";
 import { logEvent } from "@/lib/events";
+import { decodeAnswers, stopLabel } from "@/lib/plan/answers";
+import { beginUpdate, shownPlan } from "@/lib/plan/handoff";
 import { useUser } from "@/lib/supabase/use-user";
 
 // The chat on a signed-in guest's plan: ask for changes in plain words, or ask about
 // the venues. Lives in the /plan layout so the conversation carries on when the chat
 // (or a swap) moves the page to a new plan id. Kept in sessionStorage for the tab.
+//
+// On a phone (spec 12.8): opening it doesn't bring up the keyboard, a swipe down on its
+// top closes it, and after each change it closes by itself so the plan shows, with the
+// changed stop highlighted. A change that would replace a stop the guest has booked
+// asks first (spec 12.6).
+//
+// No microphone button: the iPhone keyboard's own dictation key already does voice
+// typing, and the browser's speech API isn't reliable enough on iPhone to add another.
 
 type Message = { role: "user" | "assistant"; content: string };
-type StreamEvent = { t: "text" | "status" | "error"; v: string } | { t: "plan"; key: string } | { t: "reset" } | { t: "done" };
+type StreamEvent =
+  | { t: "text" | "status" | "error"; v: string }
+  | { t: "plan"; key: string; replacesBooked?: BookedChange[] }
+  | { t: "reset" }
+  | { t: "done" };
+
+/** A change waiting for the guest's OK because it replaces a booked stop. */
+type Pending = { key: string; reply: string; booked: BookedChange[] };
+
+const closeDragPx = 100;
 
 const storageKey = "pmn-chat";
 
@@ -74,15 +95,22 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inlineShown, setInlineShown] = useState(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [drag, setDrag] = useState(0);
+  const dragFrom = useRef<number | null>(null);
   const planKey = useRef(id);
   const scroller = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
   // A new search (back on the questionnaire) starts a new conversation.
   const [prevId, setPrevId] = useState(id);
   if (id !== prevId) {
     setPrevId(id);
-    if (!id) setMessages([]);
+    if (!id) {
+      setMessages([]);
+      setPending(null);
+    }
   }
   useEffect(() => {
     planKey.current = id;
@@ -95,10 +123,25 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
-  }, [messages, status, open]);
+  }, [messages, status, open, pending]);
 
+  // Opening it never brings up a phone's keyboard: the box is focused only where
+  // there's a mouse or trackpad. Elsewhere the panel takes focus, for screen readers.
+  // On a phone the page underneath can't scroll, so a swipe inside the chat never
+  // pulls the page down to refresh.
   useEffect(() => {
-    if (open) input.current?.focus();
+    if (!open) return;
+    if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
+    else panel.current?.focus({ preventScroll: true });
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    const phone = window.matchMedia("(max-width: 639px)").matches;
+    const { overflow } = document.body.style;
+    if (phone) document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (phone) document.body.style.overflow = overflow;
+    };
   }, [open]);
 
   // The latest send(), for the event listener below (it only needs adding once).
@@ -124,9 +167,49 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
 
   if (!enabled || !id || !user) return null;
 
+  // The plan as the guest has it now, swipes included, falling back to the address.
+  function currentKey() {
+    return shownPlan()?.planKey ?? planKey.current;
+  }
+
+  /** Shows the changed plan: the chat closes and the page highlights what changed. */
+  function applyChange(key: string, reply: string) {
+    planKey.current = key;
+    beginUpdate(reply);
+    setOpen(false);
+    router.push(`/plan/${key}`, { scroll: false });
+  }
+
+  async function changeAnyway() {
+    if (!pending) return;
+    const { key, reply, booked } = pending;
+    const answers = decodeAnswers(key);
+    setPending(null);
+    // They're not going to those places now: take the bookings off the night.
+    if (answers) {
+      await Promise.all(
+        booked.map((b) =>
+          setBooked({ venueSlug: b.slug, nightDate: answers.date, stop: b.stop, partySize: answers.partySize, planKey: key }, false).catch(
+            () => false,
+          ),
+        ),
+      );
+    }
+    applyChange(key, reply);
+  }
+
+  function keepBooking() {
+    setPending(null);
+    const next: Message[] = [...messages, { role: "assistant", content: "No problem. I've kept your night as it was." }];
+    setMessages(next);
+    save(next);
+  }
+
   async function send(text: string) {
     const content = text.trim();
-    if (!content || busy || !planKey.current) return;
+    const sentFrom = currentKey();
+    if (!content || busy || pending || !sentFrom) return;
+    planKey.current = sentFrom;
     setError(null);
     setDraft("");
     logEvent("chat_send", planKey.current);
@@ -137,6 +220,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
 
     let reply = "";
     let newPlan: string | null = null;
+    let replacesBooked: BookedChange[] = [];
     const update = (text: string) => {
       reply = text;
       setMessages([...history, { role: "assistant", content: text }]);
@@ -174,20 +258,21 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
           else if (e.t === "plan") {
             planKey.current = e.key;
             newPlan = e.key;
+            // A later update in the same reply may put a booked stop back.
+            replacesBooked = e.replacesBooked ?? [];
           } else if (e.t === "error") throw new Error(e.v);
         }
       }
-      const final: Message[] = [
-        ...history,
-        {
-          role: "assistant",
-          content: reply.trim() || "Done. Your plan is updated.",
-        },
-      ];
+      const replyText = reply.trim() || "Done. Your plan is updated.";
+      const final: Message[] = [...history, { role: "assistant", content: replyText }];
       setMessages(final);
       save(final);
-      // One navigation per reply, to the plan as it ended up.
-      if (newPlan) router.push(`/plan/${newPlan}`, { scroll: false });
+      // One navigation per reply, to the plan as it ended up. Replacing a booked stop
+      // waits for the guest's OK, and until then the plan stays as it was.
+      if (newPlan && replacesBooked.length) {
+        planKey.current = sentFrom;
+        setPending({ key: newPlan, reply: replyText, booked: replacesBooked });
+      } else if (newPlan) applyChange(newPlan, replyText);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setMessages(history);
@@ -201,6 +286,22 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     void send(draft);
+  }
+
+  // Swipe down on the top of the panel to close it.
+  function onPointerDown(e: PointerEvent<HTMLElement>) {
+    if ((e.target as Element).closest("button")) return;
+    dragFrom.current = e.clientY;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e: PointerEvent<HTMLElement>) {
+    if (dragFrom.current !== null) setDrag(Math.max(0, e.clientY - dragFrom.current));
+  }
+  function onPointerUp() {
+    if (dragFrom.current === null) return;
+    dragFrom.current = null;
+    if (drag > closeDragPx) setOpen(false);
+    setDrag(0);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -229,10 +330,23 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
 
   return (
     <section
+      ref={panel}
+      tabIndex={-1}
       aria-label="Chat about your night"
-      className="fixed inset-x-0 bottom-0 z-30 flex h-[min(85dvh,40rem)] flex-col overflow-hidden rounded-t-3xl border-t border-line bg-raised shadow-[0_12px_48px_rgba(0,0,0,0.6)] sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[26rem] sm:rounded-3xl sm:border"
+      style={{ transform: drag ? `translateY(${drag}px)` : undefined }}
+      className={`fixed inset-x-0 bottom-0 z-30 flex h-[min(85dvh,40rem)] flex-col overflow-hidden rounded-t-3xl border-t border-line bg-raised shadow-[0_12px_48px_rgba(0,0,0,0.6)] focus:outline-none motion-safe:animate-[sheet-up_260ms_cubic-bezier(.2,.8,.2,1)] sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[26rem] sm:rounded-3xl sm:border sm:motion-safe:animate-[drop-in_200ms_ease-out] ${
+        drag ? "" : "transition-transform duration-200"
+      }`}
     >
-      <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+      {/* The top of the panel is its handle: swipe it down to close. */}
+      <header
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        className="relative flex touch-none items-start justify-between gap-4 border-b border-line px-5 pt-6 pb-4 sm:pt-4"
+      >
+        <span aria-hidden className="absolute top-2.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/25 sm:hidden" />
         <div>
           <h2 className="flex items-center gap-2 text-lg font-light">
             <SparkIcon />
@@ -249,7 +363,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         </button>
       </header>
 
-      <div ref={scroller} className="flex-1 space-y-4 overflow-y-auto px-5 py-5" aria-live="polite">
+      <div ref={scroller} className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5" aria-live="polite">
         {messages.length === 0 && (
           <div>
             <p className="text-[0.9375rem] leading-relaxed font-light text-white/90">
@@ -284,6 +398,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
           ) : null,
         )}
         {status && <p className="animate-pulse text-sm text-ash">{status}</p>}
+        {pending && <BookedWarning pending={pending} onChange={() => void changeAnyway()} onKeep={keepBooking} />}
         {error && (
           <p className="text-sm text-danger" role="alert">
             {error}
@@ -304,12 +419,14 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
+            enterKeyHint="send"
+            disabled={Boolean(pending)}
             placeholder="e.g. somewhere cheaper for drinks"
             className="max-h-32 min-h-10 flex-1 resize-none border-0 bg-transparent py-2 text-white placeholder:text-ash focus:outline-none"
           />
           <button
             type="submit"
-            disabled={busy || !draft.trim()}
+            disabled={busy || Boolean(pending) || !draft.trim()}
             className="shrink-0 rounded-full bg-white px-4 py-2 text-sm text-black transition-colors hover:bg-stone disabled:opacity-40"
           >
             Send
@@ -317,5 +434,32 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         </div>
       </form>
     </section>
+  );
+}
+
+// Before a change replaces a stop the guest has booked (spec 12.6).
+function BookedWarning({ pending, onChange, onKeep }: { pending: Pending; onChange: () => void; onKeep: () => void }) {
+  const names = pending.booked.map((b) => `${b.name} (${stopLabel[b.stop].toLowerCase()})`);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  const one = pending.booked.length === 1;
+  return (
+    <div role="alert" className="rounded-2xl border border-white/40 p-4">
+      <p className="text-[0.9375rem] leading-relaxed">
+        You&apos;ve marked {list} as booked. This change replaces {one ? "it" : "them"}, so you&apos;d need to cancel with the{" "}
+        {one ? "venue" : "venues"} yourself.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={onChange} className="rounded-full bg-white px-4 py-2 text-sm text-black hover:bg-stone">
+          Change it anyway
+        </button>
+        <button
+          type="button"
+          onClick={onKeep}
+          className="rounded-full border border-white/35 px-4 py-2 text-sm text-white hover:border-white"
+        >
+          Keep my booking
+        </button>
+      </div>
+    </div>
   );
 }

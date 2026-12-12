@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { endUpdate } from "@/lib/plan/handoff";
 import { slowLine } from "@/lib/plan/loader-lines";
 
 // The branded loading screen after "Plan my night" (spec 8.1): a cocktail glass that
@@ -14,8 +15,11 @@ import { slowLine } from "@/lib/plan/loader-lines";
 //   ...      while waiting it creeps towards 92% and never sits full
 //   ready()  the plan page has mounted (<PlanReady />): fills up, then fades away,
 //            but never before minimumMs, so people see their night being made.
+//
+// Only "Plan my night" starts it (spec 12.2). Sign-in, a refresh, Mark as booked and
+// the chat never do: a plan loading in place shows plan/[id]/loading.tsx instead.
 
-const minimumMs = 3000;
+const minimumMs = 3500; // spec 12.2: a new plan always shows the glass for at least 3.5 seconds
 const lineEveryMs = 2000;
 const slowAfterMs = 8000;
 const giveUpAfterMs = 25_000; // e.g. the plan page failed: never trap anyone behind the glass
@@ -37,7 +41,10 @@ export function usePlanLoader(): Loader | null {
 /** Rendered by the plan page: tells the loading screen the plan is on screen. */
 export function PlanReady() {
   const loader = usePlanLoader();
-  useEffect(() => loader?.ready(), [loader]);
+  useEffect(() => {
+    loader?.ready();
+    endUpdate();
+  }, [loader]);
   return null;
 }
 

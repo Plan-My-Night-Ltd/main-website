@@ -15,7 +15,7 @@ const maxHistory = 16;
 export async function POST(request: Request) {
   const supabase = await serverSupabase();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!user) return Response.json({ error: "Sign in to chat about your night." }, { status: 401 });
+  if (!supabase || !user) return Response.json({ error: "Sign in to chat about your night." }, { status: 401 });
   const client = anthropic();
   if (!client || !aiConfigured) return Response.json({ error: "The chat isn't switched on yet." }, { status: 503 });
 
@@ -41,12 +41,20 @@ export async function POST(request: Request) {
     );
   }
 
+  // Stops they've booked: Claude keeps them, and the page asks before one is replaced.
+  const { data: bookings } = await supabase
+    .from("bookings")
+    .select("venue_slug")
+    .eq("night_date", answers.date)
+    .returns<{ venue_slug: string }[]>();
+  const booked = new Set((bookings ?? []).map((b) => b.venue_slug));
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (e: ChatEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
       try {
-        await runChat(client, user.id, planKey, answers, history, send);
+        await runChat(client, user.id, planKey, answers, history, send, booked);
         send({ t: "done" });
       } catch (err) {
         console.error("[chat] failed", err);

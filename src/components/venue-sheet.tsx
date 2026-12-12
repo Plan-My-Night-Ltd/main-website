@@ -13,7 +13,8 @@ import type { Venue } from "@/lib/types";
 // The venue pop-up (spec 8.3): a card that slides up over the plan and closes back to
 // it, never a separate page. Swipe down, tap outside, Escape or the phone's back
 // gesture close it. In order: (photos, once we have them), name and price, vibe, why
-// we picked it, dress code, opening hours, then the buttons.
+// we picked it, dress code, that night's opening hours, the address (opens maps),
+// then the buttons: booking, and Instagram when we have the handle (spec 12.5).
 
 const closeDragPx = 120;
 
@@ -125,7 +126,11 @@ export function VenueSheet({
         </button>
 
         <div className="overflow-y-auto overscroll-contain px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-8">
-          {/* 1. Photo gallery: added once venues have photos. */}
+          {/* 1. Photo, once venues have them. */}
+          {venue.photoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={venue.photoUrl} alt="" className="mb-6 aspect-[16/10] w-full rounded-2xl object-cover" />
+          )}
 
           {/* 2. Name, type, area and price */}
           <h2 className="pr-10 text-3xl leading-tight font-light">{venue.name}</h2>
@@ -155,28 +160,19 @@ export function VenueSheet({
             {venue.doorPolicy && <p className="mt-1 text-sm text-ash">{venue.doorPolicy}</p>}
           </Section>
 
-          {/* 6. Opening hours */}
-          <Section title="Opening hours">
-            <p className="font-light text-white/90">
-              {weekdayNames[weekday]}: {hoursLine(venue.hours, weekday)}
-            </p>
-            {venue.hours.length > 0 && (
-              <details className="group mt-2 text-sm">
-                <summary className="cursor-pointer text-ash hover:text-white">The rest of the week</summary>
-                <dl className="mt-2 grid grid-cols-[6.5rem_1fr] gap-y-1 text-ash">
-                  {weekdayNames.map((d, i) => (
-                    <div key={d} className="contents">
-                      <dt className={i === weekday ? "text-white" : ""}>{d}</dt>
-                      <dd className={i === weekday ? "text-white" : ""}>{hoursLine(venue.hours, i)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
-            )}
+          {/* 6. Opening hours: the night of the plan only. */}
+          <Section title={`Open on ${weekdayNames[weekday]}`}>
+            <p className="font-light text-white/90">{venue.hours.length ? hoursLine(venue.hours, weekday) : "Hours not confirmed"}</p>
           </Section>
-          {venue.address && <p className="mt-6 text-sm text-ash">{venue.address}</p>}
 
-          {/* 7. Buttons */}
+          {/* 7. Address: opens maps. */}
+          {venue.address && (
+            <Section title="Address">
+              <AddressLink venue={venue} track={track("maps")} />
+            </Section>
+          )}
+
+          {/* 8. Buttons */}
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <OutboundLink href={target.href} className={button.light} click={track(target.kind, target.platform)}>
               {target.label}
@@ -190,7 +186,6 @@ export function VenueSheet({
                 Instagram
               </OutboundLink>
             )}
-            <MapsButton venue={venue} track={track("maps")} />
             {heart?.(venue)}
           </div>
         </div>
@@ -208,38 +203,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// Directions from wherever the guest is. On iPhone they choose Apple Maps or Google
-// Maps; everywhere else it's Google Maps.
-function MapsButton({ venue, track }: { venue: Venue; track: OutboundClick }) {
-  const [choosing, setChoosing] = useState(false);
-  const dest = `${venue.lat},${venue.lng}`;
-  const google = `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
-  const apple = `https://maps.apple.com/?daddr=${dest}&q=${encodeURIComponent(venue.name)}`;
-
-  if (choosing) {
-    return (
-      <span className="inline-flex items-center gap-2">
-        <OutboundLink href={apple} className={button.ghost} click={track}>
-          Apple Maps
-        </OutboundLink>
-        <OutboundLink href={google} className={button.ghost} click={track}>
-          Google Maps
-        </OutboundLink>
-      </span>
-    );
-  }
+// The address as a link to the map: Apple Maps on an iPhone, Google Maps everywhere
+// else. The pop-up only opens after a tap, so it's always drawn in the browser.
+function AddressLink({ venue, track }: { venue: Venue; track: OutboundClick }) {
+  const iPhone = typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const href = iPhone
+    ? `https://maps.apple.com/?q=${encodeURIComponent(venue.name)}&address=${encodeURIComponent(venue.address)}&ll=${venue.lat},${venue.lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}`)}`;
   return (
     <OutboundLink
-      href={google}
-      className={button.ghost}
+      href={href}
       click={track}
-      intercept={() => {
-        const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
-        if (iPhone) setChoosing(true);
-        return iPhone;
-      }}
+      className="font-light text-white/90 underline decoration-white/30 underline-offset-4 hover:decoration-white"
     >
-      Maps
+      {venue.address}
+      <span className="sr-only"> (opens in {iPhone ? "Apple Maps" : "Google Maps"})</span>
     </OutboundLink>
   );
 }

@@ -17,6 +17,7 @@ import { PlanReady } from "@/components/plan-loader";
 import { SignupGate } from "@/components/signup-gate";
 import { button } from "@/components/ui";
 import { isAdminEmail } from "@/lib/admin";
+import { authErrorFrom } from "@/lib/auth-errors";
 import { CurationWatcher } from "@/components/curation-watcher";
 import { aiConfigured } from "@/lib/ai/config";
 import { curateNight, curationPending, sharedCuration } from "@/lib/ai/curate";
@@ -47,21 +48,28 @@ export async function generateMetadata(props: PageProps<"/plan/[id]">): Promise<
   };
 }
 
-// Who is looking at the plan: the signed-in person (if any), and which venues
-// they've already marked as booked for this night.
-async function planViewer(nightDate: string) {
+// Who is looking at the plan: the signed-in person (if any), which venues they've
+// already marked as booked for this night, and which version of it they confirmed.
+async function planViewer(answers: Answers) {
   const supabase = await serverSupabase();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!supabase || !user) return { user: null, booked: new Set<string>(), favourites: [] as string[] };
-  const [{ data: bookings }, { data: favourites }] = await Promise.all([
-    supabase.from("bookings").select("venue_slug").eq("night_date", nightDate).returns<{ venue_slug: string }[]>(),
+  if (!supabase || !user) return { user: null, booked: new Set<string>(), favourites: [] as string[], confirmedKey: null };
+  const [{ data: bookings }, { data: favourites }, { data: saved }] = await Promise.all([
+    supabase.from("bookings").select("venue_slug").eq("night_date", answers.date).returns<{ venue_slug: string }[]>(),
     // Empty (not an error) until the favourites migration is applied.
     supabase.from("favourites").select("venue_slug").returns<{ venue_slug: string }[]>(),
+    // Null (an error, ignored) until the confirmed_nights migration is applied.
+    supabase
+      .from("saved_plans")
+      .select("confirmed_key")
+      .eq("search_key", searchKey(answers))
+      .maybeSingle<{ confirmed_key: string | null }>(),
   ]);
   return {
     user,
     booked: new Set((bookings ?? []).map((b) => b.venue_slug)),
     favourites: (favourites ?? []).map((f) => f.venue_slug),
+    confirmedKey: saved?.confirmed_key ?? null,
   };
 }
 
@@ -83,7 +91,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   const answers = decodeAnswers(id);
   if (!answers) notFound();
 
-  const [candidates, viewer] = await Promise.all([planCandidates(answers), planViewer(answers.date)]);
+  const [candidates, viewer] = await Promise.all([planCandidates(answers), planViewer(answers)]);
   const sharedLink = isSharedLink(id, query.s);
   // Opened from the Control Center to see someone else's plan: don't save it to the admin's own account.
   const adminView = query.admin === "1" && isAdminEmail(viewer.user?.email);
@@ -132,7 +140,13 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
         <div className="mx-auto max-w-7xl px-4 pt-16 pb-24 sm:px-8 sm:pt-20 sm:pb-32">
           <PlanTeaser stops={filledStops} />
         </div>
-        <SignupGate next={`/plan/${id}`} summary={summary} editHref={`/plan?edit=${id}`} planKey={id} />
+        <SignupGate
+          next={`/plan/${id}`}
+          summary={summary}
+          editHref={`/plan?edit=${id}`}
+          planKey={id}
+          error={authErrorFrom(query.auth_error)}
+        />
       </>
     );
   }
@@ -165,6 +179,8 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
     favourites: viewer.favourites,
     signedIn: Boolean(viewer.user),
     chat: aiConfigured && Boolean(viewer.user),
+    canConfirm: Boolean(viewer.user) && !adminView,
+    confirmed: !adminView && viewer.confirmedKey === id,
   };
 
   return (

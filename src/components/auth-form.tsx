@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { button } from "@/components/ui";
+import type { AuthError } from "@/lib/auth-errors";
 import { browserSupabase } from "@/lib/supabase/client";
 
 type Mode = "login" | "signup";
@@ -20,24 +21,43 @@ const field =
 type Props = {
   mode: Mode;
   next: string;
-  linkError?: boolean;
+  error?: AuthError;
   /** When given, the "sign in instead" link switches mode in place (used by the sign-up pop-up). */
   onSwitchMode?: (mode: Mode) => void;
   /** Runs once signed in, before going on to `next` (the plan pop-up uses it to have Claude curate the night). */
   onSignedIn?: () => Promise<unknown>;
 };
 
-export function AuthForm({ mode, next, linkError, onSwitchMode, onSignedIn }: Props) {
+const errorText: Record<AuthError, string> = {
+  link: "That link has expired or was already used. Sign in again, or request a new link.",
+  apple: "Sign in with Apple didn't finish. Try again, or continue with Google or email.",
+  google: "Sign in with Google didn't finish. Try again, or continue with email.",
+};
+
+export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSignedIn }: Props) {
   const router = useRouter();
   const supabase = browserSupabase();
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [error, setError] = useState<string | null>(
-    linkError ? "That link has expired or was already used. Sign in again, or request a new link." : null,
-  );
+  const [error, setError] = useState<string | null>(initialError ? errorText[initialError] : null);
   const [checkEmail, setCheckEmail] = useState<string | null>(null);
 
-  const callback = (path: string) => `${window.location.origin}/auth/callback?next=${encodeURIComponent(path)}`;
+  // The provider rides along so a failed sign-in can say which one didn't work.
+  const callback = (path: string, provider?: Provider) =>
+    `${window.location.origin}/auth/callback?next=${encodeURIComponent(path)}${provider ? `&provider=${provider}` : ""}`;
+
+  // Coming back to this page with the browser's Back button (say, from Apple's page
+  // after an error) restores it exactly as it was left, buttons greyed out mid-sign-in.
+  // Make them usable again (spec 12.3).
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setBusy(false);
+      setPreparing(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   // Signed in: give onSignedIn a moment (it has its own time limit), then go on whatever happens.
   async function goOn() {
@@ -54,13 +74,19 @@ export function AuthForm({ mode, next, linkError, onSwitchMode, onSignedIn }: Pr
   async function withProvider(provider: Provider) {
     if (!supabase) return setError(notConnected);
     setBusy(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: callback(next) },
-    });
-    if (error) {
+    setError(null);
+    const failed = () => {
       setError(`${providerName[provider]} sign-in didn't start. Try again in a moment.`);
       setBusy(false);
+    };
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: callback(next, provider) },
+      });
+      if (error) failed();
+    } catch {
+      failed();
     }
   }
 
@@ -72,7 +98,18 @@ export function AuthForm({ mode, next, linkError, onSwitchMode, onSignedIn }: Pr
     const password = String(form.get("password"));
     setBusy(true);
     setError(null);
+    try {
+      await emailSignIn(email, password, String(form.get("name") || "").trim());
+    } catch {
+      // A dropped connection, say: never leave the buttons greyed out.
+      setError("Something went wrong. Check your connection and try again.");
+      setBusy(false);
+      setPreparing(false);
+    }
+  }
 
+  async function emailSignIn(email: string, password: string, name: string) {
+    if (!supabase) return;
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
@@ -91,7 +128,7 @@ export function AuthForm({ mode, next, linkError, onSwitchMode, onSignedIn }: Pr
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: callback(next), data: { full_name: String(form.get("name") || "").trim() || undefined } },
+      options: { emailRedirectTo: callback(next), data: { full_name: name || undefined } },
     });
     if (error) {
       setError(

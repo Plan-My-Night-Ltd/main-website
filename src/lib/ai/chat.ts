@@ -33,10 +33,13 @@ import { findVenuesByName, getArea, getVenue, listAreas, planCandidates } from "
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 
+/** A stop the guest marked as booked that a change would replace. */
+export type BookedChange = { stop: Stop; slug: string; name: string };
+
 export type ChatEvent =
   | { t: "text"; v: string }
   | { t: "status"; v: string }
-  | { t: "plan"; key: string }
+  | { t: "plan"; key: string; replacesBooked?: BookedChange[] } // the page asks before applying those (spec 12.6)
   | { t: "reset" } // drop the text streamed so far this turn: it was a lead-in to a tool call
   | { t: "error"; v: string }
   | { t: "done" };
@@ -162,6 +165,7 @@ Rules:
 - Don't write anything before or between tool calls, and never describe how the tools work. Write your reply once, at the end.
 - update_plan's reply is your whole answer for that turn: one short sentence on what changed, e.g. "Done: cheaper bars, same area." Don't describe the venues; the page shows them. Nothing more is written after update_plan.
 - If they ask for something outside planning a night out in London, steer back politely.
+- Stops marked BOOKED are booked by the guest. Keep them when changing the rest of the night: pin each with a pick (its slug and a short reason). Only replace a booked stop if they ask to change that stop; the page then asks them to confirm before it changes.
 
 Area slugs: ${areas}. Budget levels run 1 to 4; what they mean in pounds depends on the kind of night (shown in the plan).`;
 }
@@ -182,14 +186,15 @@ function describeAnswers(a: Answers): string {
     .join(" ");
 }
 
-function describePlan(plan: Plan): string {
+function describePlan(plan: Plan, booked: Set<string> = new Set()): string {
   const lines = [`The guest's answers: ${describeAnswers(plan.answers)}`, "", "The plan as they see it now:"];
   for (const s of plan.stops) {
     if (!s.venue) {
       lines.push(`- ${stopLabel[s.stop]}: nothing found that fits.`);
       continue;
     }
-    lines.push(`- ${stopLabel[s.stop]} at ${timeText(s.arrive)} until ${s.untilLate ? "late" : timeText(s.leave ?? s.arrive)}: ${venueLine(s.venue, [`open until ${timeText(s.closes ?? 0)}`])}`);
+    const mark = booked.has(s.venue.slug) ? "BOOKED " : "";
+    lines.push(`- ${mark}${stopLabel[s.stop]} at ${timeText(s.arrive)} until ${s.untilLate ? "late" : timeText(s.leave ?? s.arrive)}: ${venueLine(s.venue, [`open until ${timeText(s.closes ?? 0)}`])}`);
     if (s.reason) lines.push(`  Why we chose it: ${s.reason}`);
     if (s.note) lines.push(`  Note shown to the guest: ${s.note.line}${s.note.venue ? ` [${s.note.venue.slug}]` : ""}`);
     if (s.alternatives.length) lines.push(`  Alternatives offered: ${s.alternatives.map((v) => `${v.name} [${v.slug}]`).join(", ")}`);
@@ -232,6 +237,8 @@ class Session {
     public answers: Answers,
     public planKey: string,
     private emit: (e: ChatEvent) => void,
+    private shown: Plan, // the plan on the guest's screen when they sent the message
+    private booked: Set<string>,
   ) {}
 
   async run(name: string, input: Input): Promise<{ content: string; isError?: boolean }> {
@@ -330,9 +337,15 @@ class Session {
     const kept = Object.fromEntries(Object.entries(swaps).filter(([stop, slug]) => plan.stops.find((s) => s.stop === stop)?.venue?.slug === slug));
     this.answers = { ...pinned, swaps: Object.keys(kept).length ? kept : undefined };
     this.planKey = encodeAnswers(this.answers);
-    this.emit({ t: "plan", key: this.planKey });
+    // Booked venues on screen that this plan no longer has at the same stop.
+    const replacesBooked = this.shown.stops.flatMap((s) =>
+      s.venue && this.booked.has(s.venue.slug) && plan.stops.find((n) => n.stop === s.stop)?.venue?.slug !== s.venue.slug
+        ? [{ stop: s.stop, slug: s.venue.slug, name: s.venue.name }]
+        : [],
+    );
+    this.emit({ t: "plan", key: this.planKey, replacesBooked: replacesBooked.length ? replacesBooked : undefined });
 
-    return { content: [...problems, describePlan(plan)].join("\n") };
+    return { content: [...problems, describePlan(plan, this.booked)].join("\n") };
   }
 }
 
@@ -347,14 +360,15 @@ export async function runChat(
   answers: Answers,
   history: ChatTurn[],
   emit: (e: ChatEvent) => void,
+  booked: Set<string> = new Set(), // venue slugs the guest marked as booked for this night
 ): Promise<string> {
-  const session = new Session(userId, answers, planKey, emit);
   const plan = await currentPlan(userId, answers);
+  const session = new Session(userId, answers, planKey, emit, plan, booked);
 
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
   const system: Anthropic.Beta.BetaTextBlockParam[] = [
     { type: "text", text: systemPrompt() },
-    { type: "text", text: describePlan(plan) },
+    { type: "text", text: describePlan(plan, booked) },
   ];
   const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
 

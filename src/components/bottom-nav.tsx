@@ -2,14 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { clearNewNight, useNewNight } from "@/lib/new-night";
 
 // The bar along the bottom on phones (spec 8.7): My nights, Plan (centre, the main
 // action and easiest for a thumb), Favourites. No Profile tab (the initials top right
 // handle the account) and no Home tab (the logo goes home). Computers keep the top menu.
 // It sits clear of the iPhone home indicator; --bottom-nav in globals.css is its height.
+// A dot on My nights after a plan is saved for the first time, until it's opened (12.7).
 export function BottomNav() {
   const pathname = usePathname();
+  const newNight = useNewNight();
+  const onAccount = pathname === "/account" || pathname.startsWith("/account/");
+  useEffect(() => {
+    if (onAccount) clearNewNight(); // on computers too, where this bar is hidden
+  }, [onAccount]);
   if (pathname.startsWith("/control-center")) return null;
   const on = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
@@ -19,7 +26,7 @@ export function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-[25] border-t border-line bg-black/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
     >
       <ul className="grid h-16 grid-cols-3 items-center">
-        <Tab href="/account" label="My nights" active={on("/account")}>
+        <Tab href="/account" label="My nights" active={on("/account")} dot={newNight && !onAccount}>
           <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
         </Tab>
         <li className="flex justify-center">
@@ -42,7 +49,19 @@ export function BottomNav() {
   );
 }
 
-function Tab({ href, label, active, children }: { href: string; label: string; active: boolean; children: ReactNode }) {
+function Tab({
+  href,
+  label,
+  active,
+  dot = false,
+  children,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+  dot?: boolean;
+  children: ReactNode;
+}) {
   return (
     <li>
       <Link
@@ -50,10 +69,16 @@ function Tab({ href, label, active, children }: { href: string; label: string; a
         aria-current={active ? "page" : undefined}
         className={`flex flex-col items-center gap-1 py-1 text-xs tracking-wide transition-colors ${active ? "text-white" : "text-ash hover:text-white"}`}
       >
-        <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-          {children}
-        </svg>
+        <span className="relative">
+          <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+            {children}
+          </svg>
+          {dot && (
+            <span aria-hidden className="absolute -top-0.5 -right-1 size-2 rounded-full bg-white ring-2 ring-black motion-safe:animate-[pmn-pop_300ms_ease-out]" />
+          )}
+        </span>
         {label}
+        {dot && <span className="sr-only"> (new night saved)</span>}
       </Link>
     </li>
   );

@@ -5,8 +5,8 @@ import { decodeAnswers } from "@/lib/plan/answers";
 import { safeNext } from "@/lib/safe-next";
 import { serverSupabase } from "@/lib/supabase/server";
 
-// Where Google sign-in and emailed links (confirm account, reset password) land.
-// Exchanges the code or token for a session cookie, then sends the person on.
+// Where Google and Apple sign-in and emailed links (confirm account, reset password)
+// land. Exchanges the code or token for a session cookie, then sends the person on.
 // When they're on their way to a plan (signed up from the plan pop-up), Claude
 // curates it here, while the browser is still on its way back from Google or the
 // email, so the plan opens with its picks ready. AI never runs before this point.
@@ -16,8 +16,11 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
+  const provider = searchParams.get("provider"); // set by AuthForm for Google and Apple
 
-  const supabase = await serverSupabase();
+  // Supabase sends Google or Apple's refusal here as ?error=…&error_description=….
+  const refused = searchParams.get("error_description") ?? searchParams.get("error");
+  const supabase = refused ? null : await serverSupabase();
   if (supabase) {
     const { error } = code
       ? await supabase.auth.exchangeCodeForSession(code)
@@ -31,7 +34,18 @@ export async function GET(request: NextRequest) {
       if (answers && user) await curateNight(user.id, answers, 3500);
       return NextResponse.redirect(`${origin}${next}`);
     }
+    console.error("[auth] callback failed", provider ?? "link", error.message);
+  } else if (refused) {
+    console.error("[auth] provider refused", provider, refused);
   }
 
-  return NextResponse.redirect(`${origin}/login?error=link`);
+  // Back to where they started, saying what didn't work (spec 12.3). From the plan
+  // pop-up that's the plan itself, so the night isn't lost on the way.
+  const kind = provider === "apple" || provider === "google" ? provider : "link";
+  if (kind !== "link" && next.startsWith("/plan/")) {
+    const url = new URL(next, origin);
+    url.searchParams.set("auth_error", kind);
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.redirect(`${origin}/login?error=${kind}&next=${encodeURIComponent(next)}`);
 }
