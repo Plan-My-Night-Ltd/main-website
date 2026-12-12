@@ -5,6 +5,7 @@ import { OutboundLink } from "@/components/outbound-link";
 import { PhotoHero } from "@/components/photo-hero";
 import { button } from "@/components/ui";
 import { VenueFacts } from "@/components/venue-facts";
+import { VenuePhoto } from "@/components/venue-photo";
 import { VisitedToggle } from "@/components/visited-toggle";
 import { bookingTarget } from "@/lib/booking/links";
 import { hoursLine, venueTypeLabel, weekdayNames } from "@/lib/format";
@@ -51,7 +52,7 @@ export default async function VenuePage(props: PageProps<"/venues/[slug]">) {
 
   return (
     <article>
-      {/* Until venues have their own photography, the header shows the neighbourhood. */}
+      {/* The header shows the neighbourhood; the venue's own photo sits beside its description. */}
       <PhotoHero photo={photo(area.slug)} height="short">
         <nav aria-label="Breadcrumb" className="text-sm text-white/70">
           <Link href={`/areas/${area.slug}`} className="hover:text-white">
@@ -66,9 +67,13 @@ export default async function VenuePage(props: PageProps<"/venues/[slug]">) {
       </PhotoHero>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-8">
-        <p className="max-w-3xl py-16 text-xl font-light leading-relaxed text-white/85 sm:py-20 sm:text-2xl">
-          {venue.description}
-        </p>
+        <div className="grid items-center gap-x-24 py-16 sm:py-20 lg:grid-cols-[1.2fr_1fr]">
+          <p className="max-w-3xl text-xl font-light leading-relaxed text-white/85 sm:text-2xl">{venue.description}</p>
+          {/* The venue's own Google photo, loaded by the browser so the page stays cached. */}
+          <div className="mt-10 lg:mt-0">
+            <VenuePhoto slug={venue.slug} variant="page" />
+          </div>
+        </div>
 
         <div className="grid gap-16 lg:grid-cols-[1.2fr_1fr] lg:gap-24">
           <section aria-labelledby="before-you-go">

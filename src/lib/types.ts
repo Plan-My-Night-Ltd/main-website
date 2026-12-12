@@ -51,7 +51,6 @@ export type Venue = {
   popularTimes?: (number | null)[][]; // Google's usual busyness: [weekday 0 = Monday][hour] = 0 to 100
   websiteUrl?: string; // from Foursquare
   instagramHandle?: string; // without the @; added by hand (no feed has it reliably)
-  photoUrl?: string; // Google Places photo, once we fetch them (not yet); the tile and pop-up have room for it
   description: string;
   rating?: number; // Foursquare, 0 to 10
   verified: boolean;

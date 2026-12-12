@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { OutboundLink } from "@/components/outbound-link";
 import { button } from "@/components/ui";
+import { VenuePhoto } from "@/components/venue-photo";
 import { bookingTarget } from "@/lib/booking/links";
 import { areaName } from "@/lib/data/areas";
 import { hoursLine, priceLine, venueTypeLabel, weekdayNames } from "@/lib/format";
@@ -12,7 +13,7 @@ import type { Venue } from "@/lib/types";
 
 // The venue pop-up (spec 8.3): a card that slides up over the plan and closes back to
 // it, never a separate page. Swipe down, tap outside, Escape or the phone's back
-// gesture close it. In order: (photos, once we have them), name and price, vibe, why
+// gesture close it. In order: the venue's photo, name and price, vibe, why
 // we picked it, dress code, that night's opening hours, the address (opens maps),
 // then the buttons: booking, and Instagram when we have the handle (spec 12.5).
 
@@ -126,11 +127,8 @@ export function VenueSheet({
         </button>
 
         <div className="overflow-y-auto overscroll-contain px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-8">
-          {/* 1. Photo, once venues have them. */}
-          {venue.photoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={venue.photoUrl} alt="" className="mb-6 aspect-[16/10] w-full rounded-2xl object-cover" />
-          )}
+          {/* 1. The venue's Google photo, with its credit. */}
+          <VenuePhoto key={venue.slug} slug={venue.slug} variant="sheet" />
 
           {/* 2. Name, type, area and price */}
           <h2 className="pr-10 text-3xl leading-tight font-light">{venue.name}</h2>

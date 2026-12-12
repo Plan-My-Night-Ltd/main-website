@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { VenuePhoto } from "@/components/venue-photo";
 import { areaName } from "@/lib/data/areas";
 import { priceLine, venueTypeLabel } from "@/lib/format";
 import type { Venue } from "@/lib/types";
@@ -11,7 +12,7 @@ import type { Venue } from "@/lib/types";
 // its venue, no swiping (spec 12.6, LockedStop below).
 //
 // Each tile says why we picked it rather than listing tags (spec 12.4). The top of the
-// tile is kept for a photo once venues have Google photos (venue.photoUrl).
+// tile shows the venue's Google photo when it has one (components/venue-photo.tsx).
 
 const gapPx = 12; // gap-3
 
@@ -199,11 +200,8 @@ function Tile({
         wide ? "w-full" : "w-[84%] sm:w-[68%]"
       } ${active ? "border-white/40 opacity-100" : "border-line opacity-55"} hover:border-white/60 active:scale-[0.99]`}
     >
-      {/* The photo, once venues have them: full colour, across the top of the tile. */}
-      {venue.photoUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={venue.photoUrl} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
-      )}
+      {/* The venue's Google photo, full colour, across the top of the tile. */}
+      <VenuePhoto key={venue.slug} slug={venue.slug} variant="tile" />
 
       <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
         <div>
