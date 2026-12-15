@@ -18,6 +18,7 @@ export type PlanSnapshot = {
 
 let snapshot: PlanSnapshot | null = null;
 let updating = false;
+let quiet = false;
 let pending: { from: StopVenues; reply?: string } | null = null;
 
 export function publishPlan(s: PlanSnapshot): void {
@@ -42,9 +43,20 @@ export function isUpdating(): boolean {
   return updating;
 }
 
+/** The next plan to load shows no loading glass: arriving from sign-in (spec 12.2). */
+export function loadQuietly(): void {
+  quiet = true;
+}
+
+/** For plan/[id]/loading.tsx. */
+export function isQuiet(): boolean {
+  return quiet;
+}
+
 /** The new plan is on screen. */
 export function endUpdate(): void {
   updating = false;
+  quiet = false;
 }
 
 /** The venues before the chat's change, and its reply. Once only. */

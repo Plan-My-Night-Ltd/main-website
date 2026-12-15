@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Jost } from "next/font/google";
+import { Booted } from "@/components/booted";
 import { BottomNav } from "@/components/bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { SignedOutOnly } from "@/components/signed-out-only";
@@ -39,6 +40,7 @@ export default function RootLayout({
           <SiteFooter />
         </SignedOutOnly>
         <BottomNav />
+        <Booted />
       </body>
     </html>
   );

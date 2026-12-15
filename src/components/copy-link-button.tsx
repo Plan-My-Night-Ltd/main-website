@@ -10,7 +10,7 @@ import { useUser } from "@/lib/supabase/use-user";
  * Messages, Instagram and so on) with the plan as an invite; elsewhere it copies the
  * link. `path` is the signed share link, so the friend opening it doesn't need an account.
  */
-export function CopyLinkButton({ path }: { path: string }) {
+export function CopyLinkButton({ path, className = button.light, label = "Share this plan" }: { path: string; className?: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   const user = useUser();
   const first = ((user?.user_metadata?.full_name || user?.user_metadata?.name || "") as string).trim().split(/\s+/)[0];
@@ -29,8 +29,8 @@ export function CopyLinkButton({ path }: { path: string }) {
   }
 
   return (
-    <button type="button" onClick={share} className={button.light}>
-      <span aria-live="polite">{copied ? "Link copied" : "Share this plan"}</span>
+    <button type="button" onClick={share} className={className}>
+      <span aria-live="polite">{copied ? "Link copied" : label}</span>
     </button>
   );
 }

@@ -56,12 +56,20 @@ export function SavePlan({ planKey, searchKey, answers }: { planKey: string; sea
       </p>
     );
   }
+  // A white tick in a circle, never gold: saving isn't booking (spec 13.7).
   return saved ? (
-    <p className="text-sm text-white/70">
-      <Link href="/account" className="text-white underline underline-offset-4">
-        Saved to My nights
-      </Link>{" "}
-      <span aria-hidden>✓</span>
+    <p className="inline-flex items-center gap-2 text-sm text-white/85">
+      <span aria-hidden className="inline-flex size-5 items-center justify-center rounded-full border border-white">
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
+          <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+      <span>
+        Saved to{" "}
+        <Link href="/account" className="text-white underline underline-offset-4">
+          My nights
+        </Link>
+      </span>
     </p>
   ) : null;
 }

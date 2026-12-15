@@ -19,7 +19,7 @@ import {
   type Answers,
   type Stop,
 } from "@/lib/plan/answers";
-import { shortlist, type Curated, type ShortlistEntry } from "@/lib/plan/build";
+import { shortlist, stopCell, type Curated, type ShortlistEntry } from "@/lib/plan/build";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
 import { serviceSupabase } from "@/lib/supabase/service";
 import { listAreas, planCandidates } from "@/lib/venues";
@@ -36,7 +36,7 @@ type Row = { status: "pending" | "done" | "failed"; result: Curated | null; upda
 
 // Bump the version when what Claude is shown or told changes, so older stored picks
 // aren't reused. v3: the musts from docs/recommendations/LEARNINGS.md (QA round 1).
-const curationKey = (a: Answers) => `v3|${searchKey(a)}`;
+const curationKey = (a: Answers) => `v4|${searchKey(a)}`;
 
 const pendingFreshMs = 25_000; // a "pending" row older than this is a crashed run
 const failedRetryMs = 10 * 60_000;
@@ -250,6 +250,7 @@ Musts. Never trade one away for variety, fame or a higher rating:
 - Cuisine: the dinner must serve a cuisine the guest chose, judged by its main cuisine (the "cuisine:" in its line, or its first category). A restaurant that only lists it as a side category doesn't count. If no venue on the dinner shortlist serves it, choose the best fit and never say it serves that cuisine.
 - Area: keep every stop in the neighbourhood asked for. Prefer the venue nearest the previous stop when they fit equally well.
 - Music and live music: only say a venue plays a sound or has live music if its line says so, and never promise it on a particular night.
+- Kind of venue: where a stop says what it should be (say "a late DJ bar" or "a hotel or rooftop cocktail bar"), choose a venue of that kind when the shortlist has one.
 - Occasion: Just me needs bar or counter seating and a friendly room, never a table-booking bar for groups. Date night needs somewhere you can talk, never loud or rowdy. Celebration needs a sense of occasion. A chain is never a hidden gem.
 
 How to read the request:
@@ -287,7 +288,10 @@ function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Fla
   for (const stop of stopOrder) {
     const list = lists.get(stop);
     if (!list) continue;
-    lines.push(`${stopLabel[stop].toUpperCase()} (stop "${stop}", arriving about ${timeText(list[0]?.arrive ?? 0)}). Shortlist:`);
+    const cell = stopCell(stop, a);
+    lines.push(
+      `${stopLabel[stop].toUpperCase()} (stop "${stop}", arriving about ${timeText(list[0]?.arrive ?? 0)}${cell ? `; for this budget and energy it should be ${cell.label}` : ""}). Shortlist:`,
+    );
     if (list.length === 0) lines.push("(nothing open fits; leave this stop out)");
     else if (a.vibes.includes("rooftop") && stop !== "club" && !list.some((e) => e.venue.rooftop)) {
       lines.push("(No rooftop fits the budget here, and the guest is told so separately. Don't call these rooftops or mention views; choose on everything else.)");

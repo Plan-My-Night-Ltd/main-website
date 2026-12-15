@@ -39,6 +39,7 @@ export type Answers = {
   cuisines: Cuisine[]; // up to three; empty means "Anything good". Only asked when dinner is part of the night
   music: Music; // only asked when energy is "dancing"
   swaps?: Partial<Record<Stop, string>>; // stop -> venue slug the guest (or the chat) picked instead
+  times?: Partial<Record<Stop, string>>; // stop -> HH:MM, a booking moved to another time (spec 13.6)
 };
 
 export const stopOrder: Stop[] = ["dinner", "drinks", "club"];
@@ -346,6 +347,15 @@ export function normalizeAnswers(raw: unknown): Answers | null {
         )
       : undefined;
 
+  const times =
+    r.times && typeof r.times === "object"
+      ? Object.fromEntries(
+          Object.entries(r.times as Record<string, unknown>).filter(
+            ([k, v]) => stops.includes(k as Stop) && typeof v === "string" && /^\d{2}:\d{2}$/.test(v),
+          ),
+        )
+      : undefined;
+
   return {
     date: r.date,
     start: r.start,
@@ -361,5 +371,6 @@ export function normalizeAnswers(raw: unknown): Answers | null {
     cuisines,
     music: energy === "dancing" || legacy ? music : "any",
     ...(swaps && Object.keys(swaps).length ? { swaps } : {}),
+    ...(times && Object.keys(times).length ? { times } : {}),
   };
 }

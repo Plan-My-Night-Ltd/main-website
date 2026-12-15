@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { button } from "@/components/ui";
 import type { AuthError } from "@/lib/auth-errors";
+import { loadQuietly } from "@/lib/plan/handoff";
 import { browserSupabase } from "@/lib/supabase/client";
 
 type Mode = "login" | "signup";
@@ -32,8 +33,8 @@ const consentText = "Tick the box to confirm you're 18 or over and accept the pr
 
 const errorText: Record<AuthError, string> = {
   link: "That link has expired or was already used. Sign in again, or request a new link.",
-  apple: "Sign in with Apple didn't finish. Try again, or continue with Google or email.",
-  google: "Sign in with Google didn't finish. Try again, or continue with email.",
+  apple: "Apple sign-in didn't work. Try again, or use Google or email.",
+  google: "Google sign-in didn't work. Try again, or use Apple or email.",
 };
 
 export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSignedIn }: Props) {
@@ -80,6 +81,8 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
       setPreparing(true);
       await onSignedIn().catch(() => undefined);
     }
+    // Straight to the plan, without the loading glass (spec 12.2).
+    if (next.startsWith("/plan/")) loadQuietly();
     router.push(next);
     router.refresh();
   }
@@ -92,7 +95,7 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
     setBusy(true);
     setError(null);
     const failed = () => {
-      setError(`${providerName[provider]} sign-in didn't start. Try again in a moment.`);
+      setError(`${providerName[provider]} sign-in didn't work. Try again, or use ${provider === "apple" ? "Google" : "Apple"} or email.`);
       setBusy(false);
     };
     try {

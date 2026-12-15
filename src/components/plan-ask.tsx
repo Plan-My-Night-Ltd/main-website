@@ -1,14 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { askChat, chatInlineVisible, SparkIcon } from "@/components/plan-chat";
+import { askChat, SparkIcon, useChatStarted } from "@/components/plan-chat";
 import type { Answers, Stop } from "@/lib/plan/answers";
 import type { Venue } from "@/lib/types";
 
-// The way into the chat that sits at the end of the plan, under Add to calendar: it looks like what it is, a box
-// to type a change into, with examples built from this night. Sending opens the chat
-// with the message already on its way. While it's on screen the floating chat button
-// steps aside, so there's one way in at a time.
+// The way into the chat, at the end of the plan, with example asks built from this night.
 
 /** Example asks for this night: the kinds of thing the chat can do, in a guest's words. */
 export function chatSuggestions(answers: Answers, venues: Venue[]): string[] {
@@ -26,86 +22,21 @@ export function chatSuggestions(answers: Answers, venues: Venue[]): string[] {
   return out.slice(0, 4);
 }
 
-export function PlanAsk({ suggestions }: { suggestions: string[] }) {
-  const [draft, setDraft] = useState("");
-  const [example, setExample] = useState(0);
-  const [focused, setFocused] = useState(false);
-  const box = useRef<HTMLFormElement>(null);
-
-  // Rotate the examples in the box until the guest starts typing.
-  const rotating = !focused && !draft && suggestions.length > 1;
-  useEffect(() => {
-    if (!rotating) return;
-    const t = setInterval(() => setExample((i) => (i + 1) % suggestions.length), 3000);
-    return () => clearInterval(t);
-  }, [rotating, suggestions.length]);
-
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => chatInlineVisible(e.isIntersecting), { threshold: 0.2 });
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      chatInlineVisible(false);
-    };
-  }, []);
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const text = draft.trim();
-    if (!text) return askChat();
-    askChat(text);
-    setDraft("");
-  }
-
-  const placeholder = suggestions.length ? `“${suggestions[example % suggestions.length]}”` : "Tell us what to change";
-
+/**
+ * "Ask AI to change your night" (spec 13.3): full width at the bottom of the plan, in
+ * both states. It opens the chat as a sheet with chips for this night; once a
+ * conversation has started it reads "Back to your chat".
+ */
+export function AskAiButton({ suggestions }: { suggestions: string[] }) {
+  const started = useChatStarted();
   return (
-    <div className="rounded-3xl border border-line bg-white/[0.03] p-5 sm:p-6">
-      <p className="flex items-center gap-2 text-[0.9375rem]">
-        <SparkIcon className="size-4" />
-        Not quite right? Just say what to change.
-      </p>
-      <p className="mt-1 text-sm text-ash">Type it like you&apos;d tell a friend. We&apos;ll rework the plan and you&apos;ll see it update.</p>
-      <form ref={box} onSubmit={onSubmit} className="mt-4">
-        <div className="flex items-center gap-2 rounded-full border border-white/25 bg-black/40 py-1.5 pr-1.5 pl-5 transition-colors focus-within:border-white/60">
-          <label htmlFor="plan-ask" className="sr-only">
-            What would you change about this night?
-          </label>
-          <input
-            id="plan-ask"
-            value={draft}
-            maxLength={1000}
-            autoComplete="off"
-            onChange={(e) => setDraft(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            placeholder={placeholder}
-            className="min-w-0 flex-1 border-0 bg-transparent py-2 text-white placeholder:text-ash focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="shrink-0 rounded-full bg-white px-4 py-2 text-sm text-black transition-colors hover:bg-stone"
-          >
-            Ask
-          </button>
-        </div>
-      </form>
-      {suggestions.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {suggestions.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => askChat(s)}
-              className="rounded-full border border-white/20 px-3.5 py-1.5 text-left text-sm text-white/80 transition-colors hover:border-white hover:text-white"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={() => askChat({ suggestions })}
+      className="inline-flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full bg-white px-6 text-[0.9375rem] tracking-wide text-black transition-colors hover:bg-stone"
+    >
+      <SparkIcon className="size-5" />
+      {started ? "Back to your chat" : "Ask AI to change your night"}
+    </button>
   );
 }

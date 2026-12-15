@@ -60,37 +60,6 @@ export async function setBooked(input: BookingInput, booked: boolean): Promise<b
   return !error;
 }
 
-/**
- * "Confirm my night" (spec 12.6), or undo it with confirmed = false. The plan page
- * opens on the confirmed view while the plan in the address is the one confirmed.
- * Needs supabase/migrations/20261212000000_confirmed_nights.sql.
- */
-export async function confirmNight(planKey: string, confirmed: boolean): Promise<boolean> {
-  const answers = decodeAnswers(planKey);
-  if (!answers) return false;
-  const supabase = await serverSupabase();
-  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!supabase || !user) return false;
-  const now = new Date().toISOString();
-  // The same row SavePlan keeps (one per search), made here if it isn't there yet.
-  const { error } = await supabase.from("saved_plans").upsert(
-    {
-      user_id: user.id,
-      search_key: searchKey(answers),
-      plan_key: planKey,
-      answers,
-      night_date: answers.date,
-      area: answers.area,
-      updated_at: now,
-      confirmed_key: confirmed ? planKey : null,
-      confirmed_at: confirmed ? now : null,
-    },
-    { onConflict: "user_id,search_key" },
-  );
-  if (error) console.error("[plan] confirm failed", error.message);
-  return !error;
-}
-
 /** For the plan page while Claude is still choosing: "done" once its picks are stored. */
 export async function curationStatus(planKey: string): Promise<"done" | "pending" | "none"> {
   const answers = decodeAnswers(planKey);

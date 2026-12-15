@@ -21,7 +21,7 @@ export function venueLine(v: Venue, extra: string[] = []): string {
     [getArea(v.areaSlug)?.name, v.nearestTube && `near ${v.nearestTube}`].filter(Boolean).join(", "),
     priceLine(v)?.toLowerCase() ?? "price unknown",
     v.rating !== undefined ? `rated ${v.rating.toFixed(1)}/10` : "unrated",
-    v.cuisine && v.type === "restaurant" ? `cuisine: ${v.cuisine}` : "",
+    v.type === "restaurant" && (v.ai?.cuisine ?? v.cuisine) ? `cuisine: ${(v.ai?.cuisine ?? v.cuisine)!.replace(/-/g, " ")}` : "",
     v.vibeTags.length ? `tags: ${v.vibeTags.join(", ")}` : "",
     v.musicTags.length ? `music: ${v.musicTags.join(", ")}` : "",
     // Foursquare's "scenic views" is on plenty of places with none; only rooftops keep it.
@@ -31,11 +31,29 @@ export function venueLine(v: Venue, extra: string[] = []): string {
     v.aiSummary && !v.verified ? `note: ${v.aiSummary}` : v.description && v.verified ? `note: ${v.description}` : "",
     v.dressCode ? `dress: ${v.dressCode}` : "",
     v.doorPolicy ? `door: ${v.doorPolicy}` : "",
-    v.acceptsReservations === true || v.bookingUrl ? "takes bookings" : v.acceptsReservations === false ? "walk-in only" : "",
+    v.acceptsReservations === true || v.bookingUrl || v.ai?.bookings === "bookable"
+      ? "takes bookings"
+      : v.acceptsReservations === false || v.ai?.bookings === "walk-in"
+        ? "walk-in only"
+        : "",
+    ...judgementFacts(v),
     v.verified ? "checked by our team" : "",
     ...extra,
   ];
   return parts.filter(Boolean).join(" | ");
+}
+
+// Claude's read of the venue from the import (scripts/tag-venues.mts, spec 7.5).
+function judgementFacts(v: Venue): string[] {
+  const j = v.ai;
+  if (!j) return [];
+  return [
+    j.chain ? "chain" : "",
+    j.energy ? `energy: ${j.energy}` : "",
+    j.solo === true ? "good on your own" : j.solo === false ? "not one for going alone" : "",
+    j.celebration ? "suits a celebration" : "",
+    j.maxGroup ? `groups up to ${j.maxGroup}` : "",
+  ].filter(Boolean);
 }
 
 /** Everything we know about one venue, for questions in the chat. */

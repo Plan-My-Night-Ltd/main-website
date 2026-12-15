@@ -5,7 +5,7 @@ import type { Stop } from "@/lib/plan/answers";
 // Logged in outbound_clicks so the Control Center can show where we send traffic.
 export type OutboundClick = {
   venueSlug: string;
-  kind: "book" | "website" | "maps" | "instagram";
+  kind: "book" | "website" | "maps" | "instagram" | "menu";
   platform?: BookingPlatform;
   source: "plan" | "plan_time" | "venue";
   stop?: Stop;

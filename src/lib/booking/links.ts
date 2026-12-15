@@ -33,6 +33,28 @@ export function bookingTarget(venue: Venue): BookingTarget {
   };
 }
 
+/**
+ * How a stop on the plan is booked (spec 13.4), or null for a walk-in: a venue with no
+ * booking link, which counts as sorted straight away. A club with only a website still
+ * sells tickets there; a restaurant that says it takes bookings is booked on its website.
+ *   card    the button on the stop card: "Book a table" or "Get tickets"
+ *   sheet   the main button in the venue pop-up: "Check availability" or "Tickets on their website"
+ */
+export function stopBooking(venue: Venue): (BookingTarget & { card: string; sheet: string }) | null {
+  const club = venue.type === "club";
+  const href =
+    venue.bookingUrl ?? (club || (venue.type === "restaurant" && venue.acceptsReservations === true) ? venue.websiteUrl : undefined);
+  if (!href) return null;
+  return {
+    href,
+    label: club ? "Get tickets" : "Book a table",
+    card: club ? "Get tickets" : "Book a table",
+    sheet: club ? "Tickets on their website" : "Check availability",
+    kind: venue.bookingUrl ? "book" : "website",
+    platform: venue.bookingUrl ? venue.bookingPlatform : undefined,
+  };
+}
+
 /** "Book ahead", "Walk-ins only", or nothing when we don't know. */
 export function bookingFact(venue: Venue): string | undefined {
   if (venue.type === "club") return venue.bookingUrl ? "Book ahead" : venue.verified ? "Walk-ins only" : undefined;

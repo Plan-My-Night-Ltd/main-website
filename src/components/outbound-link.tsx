@@ -12,6 +12,7 @@ export function OutboundLink({
   className,
   children,
   intercept,
+  onOpen,
 }: {
   href: string;
   click: OutboundClick;
@@ -19,6 +20,8 @@ export function OutboundLink({
   children: ReactNode;
   /** Return true to handle the tap here instead (nothing opens, nothing is counted). */
   intercept?: () => boolean;
+  /** Called as the link opens, e.g. to ask "Did you book it?" when they come back. */
+  onOpen?: () => void;
 }) {
   const lastSent = useRef(0);
 
@@ -46,8 +49,13 @@ export function OutboundLink({
           return;
         }
         send();
+        onOpen?.();
       }}
-      onAuxClick={(e) => e.button === 1 && send()}
+      onAuxClick={(e) => {
+        if (e.button !== 1) return;
+        send();
+        onOpen?.();
+      }}
     >
       {children}
     </a>

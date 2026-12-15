@@ -23,6 +23,17 @@ export type OpeningPeriod = {
 
 // Imported venues only have what Foursquare knows; the optional fields marked
 // "checked" are filled in when a venue is checked by hand (`verified`).
+/** What Claude's tagging judged about a venue (scripts/tag-venues.mts, spec 7.5). */
+export type VenueJudgement = {
+  cuisine?: string; // one of the form's cuisine values, or "other"
+  chain?: boolean;
+  solo?: boolean; // comfortable on your own: bar or counter seating
+  celebration?: boolean;
+  energy?: "chilled" | "buzzy" | "dancing";
+  maxGroup?: number; // the largest group that can sit together
+  bookings?: "bookable" | "walk-in" | "unknown";
+};
+
 export type Venue = {
   slug: string;
   name: string;
@@ -51,6 +62,8 @@ export type Venue = {
   popularTimes?: (number | null)[][]; // Google's usual busyness: [weekday 0 = Monday][hour] = 0 to 100
   websiteUrl?: string; // from Foursquare
   instagramHandle?: string; // without the @; from Foursquare's social media, or set by hand
+  menuUrl?: string; // from Foursquare's menu field
+  ai?: VenueJudgement; // Claude's tagging (spec 7.5), once it has run on this venue
   description: string;
   rating?: number; // Foursquare, 0 to 10
   verified: boolean;

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { prepareNight } from "@/app/plan/actions";
 import { logEvent } from "@/lib/events";
 import { usePlanLoader } from "@/components/plan-loader";
@@ -43,8 +43,10 @@ type StepId = "where" | "when" | "who" | "kind" | "budget" | "mood" | "details";
 
 const startTimes = ["18:00", "19:00", "19:30", "20:00", "21:00", "22:00"];
 
+// The details step (cuisine, music) counts until we know it isn't needed, so the
+// counter never grows mid-form ("4 of 6" becoming "4 of 7", D-47).
 function stepsFor(a: Partial<Answers>): StepId[] {
-  const details = needsCuisine(a) || needsMusic(a);
+  const details = !a.kind || needsCuisine(a) || !a.energy || needsMusic(a);
   return ["where", "when", "who", "kind", "budget", "mood", ...(details ? (["details"] as const) : [])];
 }
 
@@ -55,7 +57,6 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
   const [a, setA] = useState<Partial<Answers>>({
     date: dateOptions[0].value,
     start: "19:30",
-    transport: "tube",
     partySize: 2,
     vibes: [],
     cuisines: [],
@@ -71,22 +72,6 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
     const t = setTimeout(() => setLimitHit(null), 2500);
     return () => clearTimeout(t);
   }, [limitHit]);
-
-  // "How many of you?" appears under the group options, below the fold on a phone
-  // (spec 12.1). Picking who's coming brings it into view, clear of the pinned Continue.
-  const partyRow = useRef<HTMLDivElement>(null);
-  const groupPicked = useRef(false);
-  useEffect(() => {
-    if (!groupPicked.current || !a.group || a.group === "solo") return;
-    groupPicked.current = false;
-    const el = partyRow.current;
-    if (!el) return;
-    const pinned = 150; // the Continue button and the bottom bar
-    if (el.getBoundingClientRect().bottom > window.innerHeight - pinned) {
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-    }
-  }, [a.group]);
 
   const steps = stepsFor(a);
   const step = steps[Math.min(stepIndex, steps.length - 1)];
@@ -273,25 +258,26 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
           <Question title="Who's coming?">
             <Options>
               {groupOptions.map((g) => (
-                <Option
-                  key={g.value}
-                  label={g.label}
-                  hint={g.hint}
-                  selected={a.group === g.value}
-                  onClick={() => {
-                    if (g.value === "solo") return update({ group: "solo", partySize: 1 });
-                    groupPicked.current = true;
-                    update({ group: g.value, partySize: Math.max(a.partySize ?? 2, 2) });
-                  }}
-                />
+                <Fragment key={g.value}>
+                  <Option
+                    label={g.label}
+                    hint={g.hint}
+                    selected={a.group === g.value}
+                    onClick={() => {
+                      if (g.value === "solo") return update({ group: "solo", partySize: 1 });
+                      update({ group: g.value, partySize: Math.max(a.partySize ?? 2, 2) });
+                    }}
+                  />
+                  {/* Directly under the chosen option, so it's on screen before Continue (spec 12.1). */}
+                  {a.group === g.value && g.value !== "solo" && (
+                    <div className="flex flex-wrap items-center justify-between gap-4 bg-black px-4 py-4">
+                      <span className="text-lg font-light">How many of you?</span>
+                      <Stepper value={a.partySize ?? 2} min={2} max={maxPartySize} onChange={(n) => update({ partySize: n })} />
+                    </div>
+                  )}
+                </Fragment>
               ))}
             </Options>
-            {a.group && a.group !== "solo" && (
-              <div ref={partyRow} className="mt-10 flex flex-wrap items-center gap-6">
-                <span className="text-xl font-light">How many of you?</span>
-                <Stepper value={a.partySize ?? 2} min={2} max={maxPartySize} onChange={(n) => update({ partySize: n })} />
-              </div>
-            )}
           </Question>
         )}
 

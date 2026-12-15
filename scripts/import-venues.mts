@@ -34,6 +34,7 @@ type Place = {
   tastes?: string[];
   website?: string;
   social_media?: { instagram?: string };
+  menu?: string;
   date_closed?: string;
 };
 
@@ -42,7 +43,7 @@ type Found = { place: Place; types: VenueType[] };
 const FSQ_SEARCH = "https://places-api.foursquare.com/places/search";
 const FSQ_VERSION = "2025-06-17";
 const USD_PER_CALL = 18.75 / 1000; // Premium tier, first 100,000 calls a month
-const FIELDS = "fsq_place_id,name,categories,location,latitude,longitude,hours,price,rating,tastes,website,social_media,date_closed";
+const FIELDS = "fsq_place_id,name,categories,location,latitude,longitude,hours,price,rating,tastes,website,social_media,menu,date_closed";
 const CATEGORY: Record<VenueType, string> = {
   restaurant: "4d4b7105d754a06374d81259",
   bar: "4bf58dd8d48988d116941735",
@@ -247,7 +248,10 @@ type Row = {
 const runStart = new Date();
 const skipped: Record<string, number> = {};
 
-function toRow({ place: p, types }: Found): { row: Row; hours: ReturnType<typeof periods>; closed: boolean; instagram?: string } | null {
+function toRow({
+  place: p,
+  types,
+}: Found): { row: Row; hours: ReturnType<typeof periods>; closed: boolean; instagram?: string; menu?: string } | null {
   if (p.latitude === undefined || p.longitude === undefined) return null;
   const categories = (p.categories ?? []).map((c) => c.name);
   const primary = categories[0] ?? "";
@@ -295,6 +299,7 @@ function toRow({ place: p, types }: Found): { row: Row; hours: ReturnType<typeof
     hours,
     closed: Boolean(p.date_closed),
     instagram: instagramHandle(p.social_media?.instagram),
+    menu: p.menu && /^https?:\/\//.test(p.menu) ? p.menu : undefined,
   };
 }
 
@@ -441,7 +446,9 @@ for (const batch of chunks(refreshHours, 200)) {
 }
 
 // Instagram handles fill gaps only, on checked venues too: a handle already set
-// (by hand, or by scripts/fetch-instagram.mts) is kept.
+// (by hand, or by scripts/fetch-instagram.mts) is kept. A venue Foursquare has no
+// handle for is marked "" (looked up, none found), so fetch:instagram doesn't pay to
+// ask again; the pop-up hides the button either way.
 let handles = 0;
 for (const m of mapped.filter((m) => m.instagram && !byFsq.get(m.row.fsq_id)?.instagram_handle)) {
   const { error } = await db
@@ -451,6 +458,25 @@ for (const m of mapped.filter((m) => m.instagram && !byFsq.get(m.row.fsq_id)?.in
     .or("instagram_handle.is.null,instagram_handle.eq.");
   if (error) throw new Error(`Saving ${m.row.name}'s Instagram: ${error.message}`);
   handles++;
+}
+const noHandle = mapped.filter((m) => !m.instagram).map((m) => m.row.fsq_id);
+for (const batch of chunks(noHandle, 200)) {
+  const { error } = await db.from("venues").update({ instagram_handle: "" }).in("fsq_id", batch).is("instagram_handle", null);
+  if (error) throw new Error(`Marking venues with no Instagram: ${error.message}`);
+}
+
+// Menu links (spec 13.4), once 20261216000000_menu_url.sql is applied: Foursquare's
+// link replaces ours unless someone has checked the venue.
+let menus = 0;
+const menuColumn = await db.from("venues").select("menu_url").limit(1);
+if (menuColumn.error?.code === "42703") {
+  console.warn("Menu links skipped: apply supabase/migrations/20261216000000_menu_url.sql first.");
+} else {
+  for (const m of mapped.filter((m) => m.menu && !byFsq.get(m.row.fsq_id)?.verified)) {
+    const { error } = await db.from("venues").update({ menu_url: m.menu }).eq("fsq_id", m.row.fsq_id);
+    if (error) throw new Error(`Saving ${m.row.name}'s menu: ${error.message}`);
+    menus++;
+  }
 }
 
 // Venues missing from three runs in a row have closed or dropped well down the
@@ -477,5 +503,5 @@ if (complete && !args.from) {
 
 console.log(
   `\nDatabase: ${inserted} added, ${updated} refreshed, ${verifiedTouched} checked venues refreshed, ` +
-    `${unpublished} closed and ${stale} stale venues unpublished, ${handles} Instagram accounts added.`,
+    `${unpublished} closed and ${stale} stale venues unpublished, ${handles} Instagram accounts added, ${menus} menu links saved.`,
 );

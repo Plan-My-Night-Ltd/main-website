@@ -5,10 +5,10 @@ import { sampleVenues } from "@/lib/data/sample-venues";
 import { weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
 import { cuisinePattern, impliedTags, maxHopKm, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
-import { rooftopStop, stopVenueType, wideAreaKm } from "@/lib/plan/build";
+import { rooftopStop, stopTypes, wideAreaKm } from "@/lib/plan/build";
 import { authConfigured } from "@/lib/supabase/env";
 import { publicSupabase } from "@/lib/supabase/public";
-import type { Area, Venue, VenueType } from "@/lib/types";
+import type { Area, Venue, VenueJudgement, VenueType } from "@/lib/types";
 
 // Data access for pages. Areas are fixed and live in code; venues come from
 // Supabase, or from the local sample data when Supabase isn't configured.
@@ -28,12 +28,24 @@ const baseColumns =
 
 let columns: Promise<string> | undefined;
 
-/** The list columns, plus ai_price_band once 20261205000000_ai_price.sql is applied. */
+// Columns added by later migrations, used once they're applied.
+const optionalColumns = [
+  "ai_price_band", // 20261205000000_ai_price.sql
+  "ai_cuisine, ai_chain, ai_solo_friendly, ai_celebration, ai_energy, ai_max_group, ai_bookings", // 20261215000100_ai_venue_details.sql
+  "menu_url", // 20261216000000_menu_url.sql
+];
+
+/** The list columns, plus each optional group whose migration is applied. */
 function listColumns(): Promise<string> {
   columns ??= (async () => {
-    const { error } = await db().from("venues").select("ai_price_band").limit(1);
-    if (error && error.code !== "42703") columns = undefined; // a blip, not a missing column: ask again next time
-    return error ? baseColumns : `${baseColumns}, ai_price_band`;
+    const found = await Promise.all(
+      optionalColumns.map(async (group) => {
+        const { error } = await db().from("venues").select(group).limit(1);
+        if (error && error.code !== "42703") columns = undefined; // a blip, not a missing column: ask again next time
+        return error ? null : group;
+      }),
+    );
+    return [baseColumns, ...found.filter(Boolean)].join(", ");
   })();
   return columns;
 }
@@ -62,6 +74,14 @@ type VenueRow = {
   ai_setting: string | null;
   ai_summary: string | null;
   ai_tagged_at: string | null;
+  ai_cuisine?: string | null;
+  ai_chain?: boolean | null;
+  ai_solo_friendly?: boolean | null;
+  ai_celebration?: boolean | null;
+  ai_energy?: string | null;
+  ai_max_group?: number | null;
+  ai_bookings?: string | null;
+  menu_url?: string | null;
   dress_code: string | null;
   door_policy: string | null;
   booking_url: string | null;
@@ -181,13 +201,15 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
       : {};
 
   const tags = [...new Set([...wantedTags(answers), ...impliedTags(answers)])];
+  // One list per stop and venue type: a late stop may be a DJ bar or a club (spec 7.2).
   const lists = await Promise.all(
     answers.stops
       .filter((s) => !only || only.includes(s))
-      .map(async (stop) => {
+      .flatMap((stop) => stopTypes(stop, answers).map((type) => [stop, type] as const))
+      .map(async ([stop, type]) => {
         const { data, error } = await db()
           .rpc("plan_candidates", {
-            p_type: stopVenueType[stop],
+            p_type: type,
             p_weekday: weekday,
             p_budget: answers.budget,
             p_vibes: tags,
@@ -207,7 +229,7 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
   const extra = await Promise.all([
     // Rooftops are few, so a "Rooftop" night fetches every one for the stop it applies
     // to, rather than hoping they make the scored top 100; build.ts then offers only rooftops.
-    rooftopStop(answers) ? rooftopVenues([rooftopStop(answers)!].filter((s) => !only || only.includes(s))) : [],
+    rooftopStop(answers) ? rooftopVenues(answers, [rooftopStop(answers)!].filter((s) => !only || only.includes(s))) : [],
     // The guest's swaps (from the page or the chat) may be outside the scored list.
     swapVenues(answers, lists.flat()),
   ]);
@@ -216,8 +238,8 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
 }
 
 /** Every published venue for these stops with real evidence of a rooftop or high floor. */
-async function rooftopVenues(stops: Stop[]): Promise<Venue[]> {
-  const types = [...new Set(stops.map((s) => stopVenueType[s]))];
+async function rooftopVenues(answers: Answers, stops: Stop[]): Promise<Venue[]> {
+  const types = [...new Set(stops.flatMap((s) => stopTypes(s, answers)))];
   if (types.length === 0) return [];
   const { data, error } = await db()
     .from("venues")
@@ -270,9 +292,27 @@ function tagsOf(hand: string[], keyword: string[], ai: string[] | null, aiTagged
   return [...new Set(all.filter((t) => !blocked.has(t)))];
 }
 
+/** Claude's spec 7.5 judgements, once 20261215000100_ai_venue_details.sql is applied and the venue is tagged. */
+function judgement(r: VenueRow): VenueJudgement | undefined {
+  if (r.ai_cuisine === undefined) return undefined; // the migration isn't applied yet
+  const energies = ["chilled", "buzzy", "dancing"] as const;
+  const bookings = ["bookable", "walk-in", "unknown"] as const;
+  return {
+    cuisine: r.cuisine ? undefined : (r.ai_cuisine ?? undefined), // a hand-set cuisine wins
+    chain: r.ai_chain ?? undefined,
+    solo: r.ai_solo_friendly ?? undefined,
+    celebration: r.ai_celebration ?? undefined,
+    energy: energies.find((e) => e === r.ai_energy),
+    maxGroup: r.ai_max_group ?? undefined,
+    bookings: bookings.find((b) => b === r.ai_bookings),
+  };
+}
+
 function toVenue(r: VenueRow): Venue {
   const aiTagged = r.ai_tagged_at != null;
-  const vibes = tagsOf(r.vibe_tags, r.auto_vibe_tags, r.ai_tags, aiTagged);
+  const ai = aiTagged ? judgement(r) : undefined;
+  // A chain is never a hidden gem (L-004), whatever a keyword rule said.
+  const vibes = tagsOf(r.vibe_tags, r.auto_vibe_tags, r.ai_tags, aiTagged).filter((t) => !(t === "hidden" && ai?.chain));
   return {
     slug: r.slug,
     name: r.name,
@@ -303,6 +343,8 @@ function toVenue(r: VenueRow): Venue {
     popularTimes: r.popular_times ?? undefined,
     websiteUrl: r.website_url ?? undefined,
     instagramHandle: instagramHandle(r.instagram_handle),
+    menuUrl: r.menu_url?.startsWith("http") ? r.menu_url : undefined,
+    ai,
     description: r.description ?? r.ai_summary ?? describeFromCategories(r),
     rating: r.rating ?? undefined,
     verified: r.verified,

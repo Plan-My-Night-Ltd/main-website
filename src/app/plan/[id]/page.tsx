@@ -4,15 +4,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import type { ReactNode } from "react";
 import { PhotoHero } from "@/components/photo-hero";
-import {
-  JoinNight,
-  PlanItinerary,
-  PlanSaver,
-  PlanShareButton,
-  PlanStateProvider,
-  PlanYourOwn,
-  type PlanInit,
-} from "@/components/plan-itinerary";
+import { JoinNight, PlanItinerary, PlanStateProvider, PlanYourOwn, type PlanInit } from "@/components/plan-itinerary";
 import { PlanReady } from "@/components/plan-loader";
 import { SignupGate } from "@/components/signup-gate";
 import { button } from "@/components/ui";
@@ -24,7 +16,7 @@ import { curateNight, curationPending, sharedCuration } from "@/lib/ai/curate";
 import { clock, friendlyTime, londonToday, longDate } from "@/lib/format";
 import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers } from "@/lib/plan/answers";
 import { buildPlan, type Curated, type PlannedStop } from "@/lib/plan/build";
-import { searchKey, shapeLabel, whereLabel } from "@/lib/plan/describe";
+import { nightBlurb, searchKey, shapeLabel, whereLabel } from "@/lib/plan/describe";
 import { isSharedLink, sharePath } from "@/lib/plan/share";
 import { photo, type Photo } from "@/lib/photos";
 import { authConfigured } from "@/lib/supabase/env";
@@ -48,28 +40,21 @@ export async function generateMetadata(props: PageProps<"/plan/[id]">): Promise<
   };
 }
 
-// Who is looking at the plan: the signed-in person (if any), which venues they've
-// already marked as booked for this night, and which version of it they confirmed.
+// Who is looking at the plan: the signed-in person (if any), and which venues they've
+// already marked as booked for this night.
 async function planViewer(answers: Answers) {
   const supabase = await serverSupabase();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!supabase || !user) return { user: null, booked: new Set<string>(), favourites: [] as string[], confirmedKey: null };
-  const [{ data: bookings }, { data: favourites }, { data: saved }] = await Promise.all([
+  if (!supabase || !user) return { user: null, booked: new Set<string>(), favourites: [] as string[] };
+  const [{ data: bookings }, { data: favourites }] = await Promise.all([
     supabase.from("bookings").select("venue_slug").eq("night_date", answers.date).returns<{ venue_slug: string }[]>(),
     // Empty (not an error) until the favourites migration is applied.
     supabase.from("favourites").select("venue_slug").returns<{ venue_slug: string }[]>(),
-    // Null (an error, ignored) until the confirmed_nights migration is applied.
-    supabase
-      .from("saved_plans")
-      .select("confirmed_key")
-      .eq("search_key", searchKey(answers))
-      .maybeSingle<{ confirmed_key: string | null }>(),
   ]);
   return {
     user,
     booked: new Set((bookings ?? []).map((b) => b.venue_slug)),
     favourites: (favourites ?? []).map((f) => f.venue_slug),
-    confirmedKey: saved?.confirmed_key ?? null,
   };
 }
 
@@ -177,9 +162,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
     booked: [...viewer.booked],
     favourites: viewer.favourites,
     signedIn: Boolean(viewer.user),
-    chat: aiConfigured && Boolean(viewer.user),
-    canConfirm: Boolean(viewer.user) && !adminView,
-    confirmed: !adminView && viewer.confirmedKey === id,
+    chat: aiConfigured && Boolean(viewer.user) && !adminView,
   };
 
   return (
@@ -189,37 +172,31 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
       init={init}
     >
       <PlanReady />
-      <PlanHero answers={answers} heroPhoto={heroPhoto}>
-        <div className="mt-8 flex flex-wrap gap-3">
-          {friendOnShare && (
-            <JoinNight href={`/signup?next=${encodeURIComponent(`/plan/${id}?s=${String(query.s)}&joined=1`)}`} />
-          )}
-          <PlanShareButton />
-          <Link href={`/plan?edit=${id}`} className={button.ghost}>
-            Change answers
-          </Link>
-        </div>
-        <div className="mt-5 min-h-5">
-          {adminView ? (
-            <p className="text-sm text-white/70">Viewing as admin. This plan isn&apos;t saved to your account.</p>
-          ) : (
-            <PlanSaver />
-          )}
-        </div>
-      </PlanHero>
-
       <div
-        className={`mx-auto px-4 pt-14 pb-24 sm:px-8 sm:pt-20 sm:pb-32 ${hasAnyVenue ? "max-w-3xl" : "grid max-w-7xl gap-16 lg:grid-cols-[1.4fr_1fr] lg:gap-24"}`}
+        className={`mx-auto px-4 pb-24 sm:px-8 sm:pb-32 ${hasAnyVenue ? "max-w-3xl" : "grid max-w-7xl gap-16 lg:grid-cols-[1.4fr_1fr] lg:gap-24"}`}
       >
-        <section aria-label="Itinerary">
+        <section aria-label="Your night">
           {stillCurating && <CurationWatcher planKey={id} />}
-          {plan.intro && <p className="mb-10 max-w-xl text-xl font-light text-white/85">{plan.intro}</p>}
-          <PlanItinerary />
-          <p className="mt-10 text-sm text-ash">
-            Times include travel between stops. Walking times are estimates.
-            {!usingSampleData && " Venue details come from Foursquare unless we've checked the place ourselves."}
-          </p>
-          {sharedLink && <PlanYourOwn />}
+          <PlanItinerary
+            blurb={plan.intro ?? nightBlurb(answers)}
+            admin={adminView}
+            top={
+              friendOnShare && (
+                <div className="mt-5">
+                  <JoinNight href={`/signup?next=${encodeURIComponent(`/plan/${id}?s=${String(query.s)}&joined=1`)}`} />
+                </div>
+              )
+            }
+            bottom={
+              <>
+                <p className="mt-10 text-sm text-ash">
+                  Times include travel between stops. Walking times are estimates.
+                  {!usingSampleData && " Venue details come from Foursquare unless we've checked the place ourselves."}
+                </p>
+                {sharedLink && <PlanYourOwn />}
+              </>
+            }
+          />
         </section>
 
         {!hasAnyVenue && (

@@ -10,6 +10,7 @@ import {
   wantedMusic,
   wantedTags,
   type Answers,
+  type Energy,
   type Stop,
 } from "@/lib/plan/answers";
 import type { Area, Venue, VenueType } from "@/lib/types";
@@ -24,6 +25,69 @@ export const stopVenueType: Record<Stop, VenueType> = {
   drinks: "bar",
   club: "club",
 };
+
+// ---------- What kind of venue each drinks or late stop is (spec 3 and 7.2) ----------
+// Energy sets the type of venue and budget its level. We never ask for a late bar or a club:
+//              Band 1                     Band 2                        Bands 3 and 4
+//   Chilled    relaxed cocktail/wine bar  nicer cocktail bar            hotel or rooftop cocktail bar
+//   Pub        pub                        better pub or gastropub       premium pub, or one open late
+//   Buzzy      lively bar                 busy independent bar          lively rooftop, or a bar with a DJ
+//   Dancing    late DJ bar, not a club    late DJ bars and clubs        club (groups of four or more)
+// The late stop of a full night always follows the Dancing row. The drinks before it
+// follow the guest's energy, or the Buzzy row when their energy is Dancing (pre-drinks).
+// Dinner's level follows the budget band alone.
+
+export type StopCell = {
+  energy: Energy;
+  tier: 1 | 2 | 3;
+  types: VenueType[]; // the venue types this stop may be
+  label: string; // e.g. "a late DJ bar", for the eval and notes
+  fits: (venue: Venue, closes: number) => boolean;
+};
+
+const pubCategory = /\bpub\b|gastropub|beer|ale house|tavern/i;
+const cats = (v: Venue) => (v.categories ?? []).join(" | ");
+const isPub = (v: Venue) => pubCategory.test(cats(v));
+const isCocktailBar = (v: Venue) => /cocktail|wine|lounge|speakeasy|champagne|whisk|gin bar|hotel bar/i.test(cats(v));
+const isHotelBar = (v: Venue) => /hotel bar/i.test(cats(v));
+const isLively = (v: Venue) =>
+  v.ai?.energy ? v.ai.energy !== "chilled" : v.vibeTags.some((t) => t === "buzzy" || t === "dancing" || t === "rowdy");
+const hasDj = (v: Venue) =>
+  v.ai?.energy === "dancing" ||
+  v.vibeTags.includes("dancing") ||
+  v.musicTags.some((m) => m !== "live-jazz") ||
+  /night ?club|dance|disco/i.test(cats(v));
+const lateNight = (closes: number) => closes >= 1440 + 60; // open past 1am
+
+/** The spec 7.2 cell for a drinks or late stop, or null for dinner. */
+export function stopCell(stop: Stop, answers: Answers): StopCell | null {
+  if (stop === "dinner") return null;
+  const energy: Energy =
+    stop === "club" ? "dancing" : answers.energy === "dancing" && answers.stops.includes("club") ? "buzzy" : answers.energy;
+  const tier = answers.budget <= 1 ? 1 : answers.budget === 2 ? 2 : 3;
+  const bar: VenueType[] = ["bar"];
+  if (energy === "chilled") {
+    return tier < 3
+      ? { energy, tier, types: bar, label: "a relaxed cocktail or wine bar", fits: (v) => isCocktailBar(v) && !isPub(v) && !v.vibeTags.includes("rowdy") && v.ai?.energy !== "dancing" }
+      : { energy, tier, types: bar, label: "a hotel or rooftop cocktail bar", fits: (v) => (isHotelBar(v) || Boolean(v.rooftop)) && !isPub(v) };
+  }
+  if (energy === "pub") return { energy, tier, types: bar, label: tier === 1 ? "a proper pub" : "a good pub", fits: (v) => isPub(v) };
+  if (energy === "buzzy") {
+    if (tier === 1) return { energy, tier, types: bar, label: "a lively bar", fits: (v) => isLively(v) && !isPub(v) };
+    if (tier === 2) return { energy, tier, types: bar, label: "a busy independent bar", fits: (v) => isLively(v) && !isPub(v) && !v.ai?.chain };
+    return { energy, tier, types: bar, label: "a lively rooftop or a bar with a DJ", fits: (v) => isLively(v) && !isPub(v) && (Boolean(v.rooftop) || hasDj(v)) };
+  }
+  const lateDj = (v: Venue, closes: number) => v.type === "bar" && hasDj(v) && lateNight(closes);
+  if (tier === 1) return { energy, tier, types: bar, label: "a late DJ bar", fits: lateDj };
+  if (tier === 2 || answers.partySize < 4)
+    return { energy, tier, types: ["bar", "club"], label: "a late DJ bar or a club", fits: (v, closes) => v.type === "club" || lateDj(v, closes) };
+  return { energy, tier, types: ["club"], label: "a club", fits: (v) => v.type === "club" };
+}
+
+/** The venue types to fetch for a stop: its cell's, plus the usual type as a fallback. */
+export function stopTypes(stop: Stop, answers: Answers): VenueType[] {
+  return [...new Set([...(stopCell(stop, answers)?.types ?? []), stopVenueType[stop]])];
+}
 
 // How long each stop lasts (spec 7.3; docs/recommendations/LEARNINGS.md L-006):
 //   Dinner: 1.5 hours for two, 2 hours for three to five, 2.5 hours for six or more.
@@ -157,8 +221,14 @@ export function rooftopStop(answers: Answers): Stop | null {
   return answers.stops.includes("drinks") ? "drinks" : answers.stops.includes("dinner") ? "dinner" : null;
 }
 
-/** A restaurant's main cuisine: hand-set, or its first Foursquare category. Never a side category (L-001). */
+/**
+ * A restaurant's main cuisine (L-001): hand-set, else Claude's judgement of the menu
+ * (venues.ts only passes that on when nothing is hand-set), else its first Foursquare
+ * category. Never a side category.
+ */
 export function mainCuisine(venue: Venue): string {
+  const ai = venue.ai?.cuisine;
+  if (ai && ai !== "other") return ai.replace(/-/g, " ");
   return venue.cuisine ?? venue.categories?.[0] ?? "";
 }
 
@@ -193,7 +263,27 @@ function matchesCuisine(venue: Venue, pattern: string | null): boolean {
 }
 
 const fastFood = /fast food/i;
-const pubCategory = /\bpub\b|gastropub|beer|ale house|tavern/i;
+
+/**
+ * What Claude's tagging judged (spec 7.5; L-004): who it suits, its energy, how many it
+ * seats and whether it takes bookings. Only for venues it has tagged.
+ */
+function judgementScore(venue: Venue, stop: Stop, answers: Answers): number {
+  const j = venue.ai;
+  if (!j) return 0;
+  let s = 0;
+  if (answers.group === "solo") s += j.solo ? 3 : j.solo === false ? -4 : 0;
+  if (answers.group === "celebration" && j.celebration) s += 3;
+  if (stop !== "club") {
+    // Chilled means conversation level; Buzzy means a room with some noise.
+    if (answers.energy === "chilled" || answers.group === "date") s += j.energy === "chilled" ? 2 : j.energy ? -3 : 0;
+    else if (answers.energy === "buzzy") s += j.energy === "buzzy" ? 2 : j.energy === "chilled" ? -2 : 0;
+  }
+  if (j.maxGroup && answers.partySize > j.maxGroup) s -= 4;
+  if (j.bookings === "walk-in" && answers.partySize >= bigGroup && stop !== "club") s -= 3;
+  if (answers.vibes.includes("hidden") && j.chain) s -= 6;
+  return s;
+}
 
 export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | null, when: When): number {
   const wanted = wantedTags(answers);
@@ -201,7 +291,7 @@ export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | 
   let s = 0;
   s += 3 * venue.vibeTags.filter((t) => wanted.includes(t)).length;
   s += 2 * venue.vibeTags.filter((t) => implied.includes(t)).length;
-  if (answers.energy === "pub" && stop === "drinks" && (venue.categories ?? []).some((c) => pubCategory.test(c))) s += 4;
+  s += judgementScore(venue, stop, answers);
   const music = wantedMusic(answers, stop);
   if (music) {
     if (venue.musicTags.includes(music)) s += 8;
@@ -289,10 +379,12 @@ function rankForStop(
   const minStay = minOpenAfterArrival(stop, answers.partySize, order[order.indexOf(stop) + 1]);
   const pattern = stop === "dinner" ? cuisinePattern(answers) : null;
   const centre = areas.find((a) => a.slug === answers.area);
+  const cell = stopCell(stop, answers);
+  const types = stopTypes(stop, answers);
 
   const rank = (wide: boolean): Ranked[] => {
     let ranked = venues
-      .filter((v) => v.type === stopVenueType[stop])
+      .filter((v) => v.slug === keep || types.includes(v.type))
       // Fast food isn't dinner out, even when its main category is a cuisine (a Taco Bell).
       .filter((v) => stop !== "dinner" || v.slug === keep || !(v.categories ?? []).some((c) => fastFood.test(c)))
       // The guest's own swap (`keep`) stays whatever its price, place or setting.
@@ -307,7 +399,8 @@ function rankForStop(
         const travel: Travel | undefined = prev ? estimateTravel(prev, v, answers.transport) : undefined;
         const arrive = roundUpToQuarter(earliest + (travel?.minutes ?? 0));
         const closes = closingTimeIfOpen(v, weekday, arrive, minStay);
-        return { v, travel, arrive, closes, s: score(v, stop, answers, prev, { weekday, arrive, tonight, centre }) };
+        const s = closes === null ? 0 : score(v, stop, answers, prev, { weekday, arrive, tonight, centre }) + (cell?.fits(v, closes) ? 5 : 0);
+        return { v, travel, arrive, closes, s };
       })
       .filter((c): c is Ranked => c.closes !== null)
       .sort((a, b) => b.s - a.s || a.v.name.localeCompare(b.v.name));
@@ -320,6 +413,16 @@ function rankForStop(
     if (rooftopStop(answers) === stop) {
       const roofs = ranked.filter((c) => c.v.rooftop || c.v.slug === keep);
       if (roofs.some((c) => c.v.rooftop)) ranked = roofs;
+    }
+    // The kind of venue energy and budget call for (spec 7.2), after a rooftop they asked for. Only that kind when
+    // there's enough of it for a pick and two alternatives; otherwise that kind first, then the rest (a club when no
+    // late DJ bar is open), so a swap is always on offer.
+    if (cell) {
+      const fit = (c: Ranked) => c.v.slug === keep || cell.fits(c.v, c.closes);
+      const fits = ranked.filter(fit);
+      const typed = ranked.filter((c) => c.v.slug === keep || cell.types.includes(c.v.type));
+      const pool = typed.filter((c) => c.v.slug !== keep).length >= 3 ? typed : ranked;
+      ranked = fits.filter((c) => c.v.slug !== keep).length >= 3 ? fits : [...fits, ...pool.filter((c) => !fit(c))];
     }
     // Budget is the level chosen (L-007): one below only when nothing at the level fits.
     if (!anyPrice && ranked.some((c) => c.v.priceBand === answers.budget)) {
@@ -400,12 +503,26 @@ export type TimedStop = {
  */
 export function retime(answers: Answers, chosen: { stop: Stop; venue: Venue | null }[], weekday: number): (TimedStop | null)[] {
   let prev: Venue | null = null;
-  let clockNow = toMinutes(answers.start);
-  return chosen.map(({ stop, venue }, i) => {
-    if (!venue) return null;
+  const start = toMinutes(answers.start);
+  let clockNow = start;
+  const out: (TimedStop | null)[] = [];
+  for (const [i, { stop, venue }] of chosen.entries()) {
+    if (!venue) {
+      out.push(null);
+      continue;
+    }
     const earliest = stop === "club" ? Math.max(clockNow, clubsFillFrom) : clockNow;
     const travel = prev ? estimateTravel(prev, venue, answers.transport) : undefined;
-    const arrive = roundUpToQuarter(earliest + (travel?.minutes ?? 0));
+    // A booking moved to another time (spec 13.6) sets this stop's arrival; the stop
+    // before ends in time to get there, and the rest of the night follows.
+    const booked = answers.times?.[stop];
+    let arrive = roundUpToQuarter(earliest + (travel?.minutes ?? 0));
+    if (booked) {
+      const at = toMinutes(booked);
+      arrive = at < start - 120 ? at + 1440 : at;
+      const before = out.findLast((t): t is TimedStop => t !== null);
+      if (before && !before.untilLate) before.leave = Math.max(before.arrive + 30, Math.min(before.leave, arrive - (travel?.minutes ?? 0)));
+    }
     const next = chosen[i + 1]?.stop;
     const minStay = minOpenAfterArrival(stop, answers.partySize, next);
     const open = closingTimeIfOpen(venue, weekday, arrive, minStay);
@@ -413,8 +530,9 @@ export function retime(answers: Answers, chosen: { stop: Stop; venue: Venue | nu
     const end = stopEnd(stop, arrive, closes, next, answers.partySize);
     prev = venue;
     clockNow = end.leave;
-    return { stop, arrive, ...end, closes, travel, fits: open !== null };
-  });
+    out.push({ stop, arrive, ...end, closes, travel, fits: open !== null });
+  }
+  return out;
 }
 
 /**

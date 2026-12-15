@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "
 import { OutboundLink } from "@/components/outbound-link";
 import { button } from "@/components/ui";
 import { VenuePhoto } from "@/components/venue-photo";
-import { bookingTarget } from "@/lib/booking/links";
+import { stopBooking } from "@/lib/booking/links";
 import { areaName } from "@/lib/data/areas";
 import { instagramUrl } from "@/lib/instagram";
 import { hoursLine, priceLine, venueTypeLabel, weekdayNames } from "@/lib/format";
@@ -13,15 +13,23 @@ import type { OutboundClick } from "@/lib/tracking";
 import type { Venue } from "@/lib/types";
 
 // The venue pop-up (spec 8.3): a card that slides up over the plan and closes back to
-// it, never a separate page. Swipe down, tap outside, Escape or the phone's back
-// gesture close it. In order: the venue's photo, name and price, vibe, why
-// we picked it, dress code, that night's opening hours, the address (opens maps),
-// then the buttons: booking or the venue's website, and Instagram when we have the
-// handle (spec 12.5; handles come from Foursquare).
+// it, never a separate page. Swipe down from the grab bar, tap outside, the X, Escape or
+// the phone's back gesture close it. In order: the venue's photo, name and price, vibe,
+// why we picked it, dress code, that night's opening hours, the address (a choice of
+// Apple or Google Maps), then the buttons (spec 13.4): a row of small outlined buttons
+// (Menu, Instagram, and Website for walk-in bars) with the heart, then one full-width
+// main button, the booking, or a gold bar once the stop is booked or is a walk-in.
 
 const closeDragPx = 120;
 
-export type SheetVenue = { venue: Venue; reason?: string };
+export type SheetVenue = {
+  venue: Venue;
+  reason?: string;
+  /** Where the stop stands on the plan: a gold bar replaces the booking button once it's sorted. */
+  status?: { kind: "booked" | "walk-in"; text: string } | null;
+  /** The booking link was opened (for "Did you book it?" on return). */
+  onBook?: () => void;
+};
 
 export function VenueSheet({
   open,
@@ -83,7 +91,9 @@ export function VenueSheet({
     setDrag(0);
   }
 
-  const target = bookingTarget(venue);
+  const booking = stopBooking(venue);
+  const status = open?.status;
+  const small = "inline-flex min-h-10 items-center rounded-full border border-white/35 px-4 text-sm text-white transition-colors hover:border-white";
   const tags = venueTagLabels(venue, wantedTags, 6);
   const facts = [venueTypeLabel[venue.type], areaName(venue.areaSlug), priceLine(venue)].filter(Boolean).join(" · ");
   const track = (kind: OutboundClick["kind"], platform?: OutboundClick["platform"]): OutboundClick => ({
@@ -172,24 +182,42 @@ export function VenueSheet({
             </Section>
           )}
 
-          {/* 8. Buttons. No "Find on Google Maps" here: the address above already opens the map. */}
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            {target.kind !== "maps" && (
-              <OutboundLink href={target.href} className={button.light} click={track(target.kind, target.platform)}>
-                {target.label}
+          {/* 8. Buttons (spec 13.4). No Maps button: the address above opens the map. */}
+          <div className="mt-8 flex flex-wrap items-center gap-2.5">
+            {venue.menuUrl && (
+              <OutboundLink href={venue.menuUrl} className={small} click={track("menu")}>
+                Menu
+                <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
               </OutboundLink>
             )}
             {venue.instagramHandle && (
-              <OutboundLink
-                href={instagramUrl(venue.instagramHandle)}
-                className={target.kind === "maps" ? button.light : button.ghost}
-                click={track("instagram")}
-              >
+              <OutboundLink href={instagramUrl(venue.instagramHandle)} className={small} click={track("instagram")}>
                 Instagram
                 <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
               </OutboundLink>
             )}
-            {heart?.(venue)}
+            {!booking && venue.websiteUrl && (
+              <OutboundLink href={venue.websiteUrl} className={small} click={track("website")}>
+                Website
+                <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
+              </OutboundLink>
+            )}
+            {heart && <span className="ml-auto">{heart(venue)}</span>}
+          </div>
+          <div className="mt-4">
+            {status ? (
+              <DoneBar>{status.text}</DoneBar>
+            ) : booking ? (
+              <OutboundLink
+                href={booking.href}
+                className={`${button.light} w-full`}
+                click={track(booking.kind, booking.platform)}
+                onOpen={open?.onBook}
+              >
+                {booking.sheet}
+                <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
+              </OutboundLink>
+            ) : null}
           </div>
         </div>
       </div>
@@ -206,21 +234,44 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// The address as a link to the map: Apple Maps on an iPhone, Google Maps everywhere
-// else. The pop-up only opens after a tap, so it's always drawn in the browser.
-function AddressLink({ venue, track }: { venue: Venue; track: OutboundClick }) {
-  const iPhone = typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
-  const href = iPhone
-    ? `https://maps.apple.com/?q=${encodeURIComponent(venue.name)}&address=${encodeURIComponent(venue.address)}&ll=${venue.lat},${venue.lng}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}`)}`;
+/** A gold "done" bar (spec 13.7): always a tick and words, never colour alone. */
+export function DoneBar({ children }: { children: ReactNode }) {
   return (
-    <OutboundLink
-      href={href}
-      click={track}
-      className="font-light text-white/90 underline decoration-white/30 underline-offset-4 hover:decoration-white"
-    >
-      {venue.address}
-      <span className="sr-only"> (opens in {iPhone ? "Apple Maps" : "Google Maps"})</span>
-    </OutboundLink>
+    <p className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-gold/60 bg-gold/10 px-5 text-[0.9375rem] text-gold">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+        <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {children}
+    </p>
+  );
+}
+
+// The address: tapping it offers Apple Maps or Google Maps (spec 12.5).
+function AddressLink({ venue, track }: { venue: Venue; track: OutboundClick }) {
+  const [choosing, setChoosing] = useState(false);
+  const apple = `https://maps.apple.com/?q=${encodeURIComponent(venue.name)}&address=${encodeURIComponent(venue.address)}&ll=${venue.lat},${venue.lng}`;
+  const google = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address}`)}`;
+  const option = "inline-flex min-h-10 items-center rounded-full border border-white/35 px-4 text-sm text-white hover:border-white";
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setChoosing((c) => !c)}
+        aria-expanded={choosing}
+        className="text-left font-light text-white/90 underline decoration-white/30 underline-offset-4 hover:decoration-white"
+      >
+        {venue.address}
+      </button>
+      {choosing && (
+        <div className="mt-3 flex flex-wrap gap-2 motion-safe:animate-[drop-in_160ms_ease-out]">
+          <OutboundLink href={apple} click={track} className={option}>
+            Apple Maps
+          </OutboundLink>
+          <OutboundLink href={google} click={track} className={option}>
+            Google Maps
+          </OutboundLink>
+        </div>
+      )}
+    </div>
   );
 }

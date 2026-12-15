@@ -1,20 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { confirmNight, setBooked, sharePathFor } from "@/app/plan/actions";
-import { BookedToggle } from "@/components/booked-toggle";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { setBooked, sharePathFor } from "@/app/plan/actions";
+import { BottomSheet } from "@/components/bottom-sheet";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { HeartButton } from "@/components/heart-button";
 import { OutboundLink } from "@/components/outbound-link";
-import { chatSuggestions, PlanAsk } from "@/components/plan-ask";
+import { AskAiButton, chatSuggestions } from "@/components/plan-ask";
+import { askChat } from "@/components/plan-chat";
 import { SavePlan } from "@/components/save-plan";
-import { LockedStop, StopRow } from "@/components/stop-row";
+import { DoneLabel, StopCard, SwapTiles } from "@/components/stop-card";
 import { button } from "@/components/ui";
 import { VenueSheet, type SheetVenue } from "@/components/venue-sheet";
-import { bookingFact, bookingTarget } from "@/lib/booking/links";
+import { stopBooking } from "@/lib/booking/links";
 import { logEvent } from "@/lib/events";
-import { clock, friendlyTime, longDate, nightTotalLine } from "@/lib/format";
+import { clock, friendlyTime, longDate, nightTotalLine, weekdayNames, weekdayOf } from "@/lib/format";
 import { encodeAnswers, impliedTags, stopLabel, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
 import { publishPlan, takeUpdate } from "@/lib/plan/handoff";
 import { browserSupabase } from "@/lib/supabase/client";
@@ -22,14 +23,16 @@ import { retime, type TimedStop } from "@/lib/plan/build";
 import { googleCalendarUrl, nightEvent, outlookCalendarUrl, type CalendarStop } from "@/lib/plan/calendar";
 import type { Venue } from "@/lib/types";
 
-// The plan page's itinerary (spec 8.2): each stop a row of swipeable tiles. Whichever
-// tile is showing is that stop in the plan, and the times, travel and total follow it
-// straight away, worked out here in the browser. Once the guest stops swiping, the
-// address, share link and saved plan catch up with what they chose.
+// The plan page (spec 13): a finished night, not a list to choose from. One card per
+// stop, in time order. Swapping turns a card into tiles in place; the times, travel and
+// total follow straight away, worked out here in the browser. Once the guest settles,
+// the address, share link and saved plan catch up with what they chose.
 //
-// Booking and confirming (spec 12.6): a stop marked as booked locks to its venue. The
-// button at the end is "Confirm my night", which checks for stops not booked yet, and
-// then the confirmed view, where Add to calendar is the main button.
+// Two states, worked out from the stops (13.2). Planned: at least one bookable stop
+// isn't booked yet, with a progress bar. All set: every stop is booked or a walk-in;
+// the heading, ticks and borders turn gold and Add to calendar and Share appear. There's
+// no "Confirm my night". A stop is marked booked when the guest comes back from the
+// booking page and says so ("Did you book it?").
 
 export type StopData = {
   stop: Stop;
@@ -50,9 +53,10 @@ export type PlanInit = {
   favourites: string[]; // venue slugs the guest has hearted
   signedIn: boolean;
   chat: boolean; // the AI chat is on for this guest (signed in, and an API key set)
-  canConfirm: boolean; // signed in, and not the admin looking at someone's plan
-  confirmed: boolean; // this exact plan was confirmed
 };
+
+/** Where a stop stands (spec 13.4): sorted means booked, or a walk-in with no booking link. */
+export type StopStatus = "to-book" | "booked" | "walk-in";
 
 const settleMs = 600;
 
@@ -70,8 +74,11 @@ type PlanState = {
   favouriteFailed: boolean;
   booked: Set<string>; // venue slugs marked as booked for this night
   markBooked: (stop: Stop, venue: Venue, booked: boolean) => Promise<boolean>;
-  confirmed: boolean;
-  setConfirmed: (confirmed: boolean) => void;
+  statusOf: (venue: Venue | null) => StopStatus | null;
+  sorted: number; // stops booked or walk-in
+  filled: number; // stops with a venue
+  allSet: boolean;
+  setTime: (stop: Stop, hhmm: string) => void; // a booking moved to another time (spec 13.6)
 };
 
 const PlanContext = createContext<PlanState | null>(null);
@@ -90,20 +97,23 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
     () => init.stops.map((s) => ({ stop: s.stop, venue: s.options[selected[s.stop] ?? 0] ?? null })),
     [init.stops, selected],
   );
-  const timed = useMemo(() => retime(init.answers, chosen, init.weekday), [init.answers, chosen, init.weekday]);
+  const [times, setTimes] = useState(init.answers.times);
+  const setTime = useCallback((stop: Stop, hhmm: string) => setTimes((t) => ({ ...t, [stop]: hhmm })), []);
+  const timedAnswers = useMemo(() => ({ ...init.answers, times }), [init.answers, times]);
+  const timed = useMemo(() => retime(timedAnswers, chosen, init.weekday), [timedAnswers, chosen, init.weekday]);
 
   // The chosen venues pinned in the answers, so the link shows this exact night.
   const pinned = useMemo<Answers>(
     () => ({
-      ...init.answers,
+      ...timedAnswers,
       swaps: Object.fromEntries(chosen.filter((c) => c.venue).map((c) => [c.stop, c.venue!.slug])),
     }),
-    [init.answers, chosen],
+    [timedAnswers, chosen],
   );
   const pinnedKey = useMemo(() => encodeAnswers(pinned), [pinned]);
 
-  // Nothing changes until the guest has swiped; after that, wait for them to settle.
-  const swiped = Object.keys(selected).length > 0;
+  // Nothing changes until the guest has swapped or moved a time; after that, wait for them to settle.
+  const swiped = Object.keys(selected).length > 0 || times !== init.answers.times;
   const [settled, setSettled] = useState<{ key: string; answers: Answers } | null>(null);
   useEffect(() => {
     if (!swiped) return;
@@ -190,7 +200,25 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
     },
     [init.answers.date, init.answers.partySize, key],
   );
-  const [confirmed, setConfirmed] = useState(init.confirmed);
+
+  const statusOf = useCallback(
+    (venue: Venue | null): StopStatus | null =>
+      !venue ? null : booked.has(venue.slug) ? "booked" : stopBooking(venue) ? "to-book" : "walk-in",
+    [booked],
+  );
+  const filled = chosen.filter((c) => c.venue).length;
+  const sorted = chosen.filter((c) => c.venue && statusOf(c.venue) !== "to-book").length;
+  const allSet = filled > 0 && sorted === filled;
+
+  // Reaching All set scrolls to the top, where the gold heading and Add to calendar are (spec 13.2).
+  const wasAllSet = useRef(allSet);
+  useEffect(() => {
+    if (allSet && !wasAllSet.current) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    }
+    wasAllSet.current = allSet;
+  }, [allSet]);
 
   // What's on screen, for the chat in the layout: its check before changing a booked
   // stop, and which stops to highlight after a change.
@@ -218,15 +246,18 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
     favouriteFailed,
     booked,
     markBooked,
-    confirmed,
-    setConfirmed,
+    statusOf,
+    sorted,
+    filled,
+    allSet,
+    setTime,
   };
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;
 }
 
-/** "Share this plan", always for the night as the guest has it now. */
-export function PlanShareButton() {
-  return <CopyLinkButton path={usePlan().sharePath} />;
+/** "Share", always for the night as the guest has it now. */
+export function PlanShareButton({ className, label }: { className?: string; label?: string }) {
+  return <CopyLinkButton path={usePlan().sharePath} className={className} label={label} />;
 }
 
 /** Keeps the night in the guest's account as they change it. */
@@ -235,13 +266,21 @@ export function PlanSaver() {
   return <SavePlan planKey={key} searchKey={init.searchKey} answers={answers} />;
 }
 
-export function PlanItinerary() {
+/**
+ * The whole plan (spec 13.3): the heading and progress, one card per stop with the
+ * travel between, then the route link and "Ask AI to change your night". `blurb` is the
+ * personalised line under the heading; `top` sits under "Saved to My nights" (e.g. Join
+ * this night) and `bottom` closes the page (the footer note).
+ */
+export function PlanItinerary({ blurb, top, bottom, admin }: { blurb?: string; top?: ReactNode; bottom?: ReactNode; admin?: boolean }) {
   const plan = usePlan();
-  const { init, chosen, timed, selected, select, key } = plan;
+  const { init, chosen, timed, selected, select, key, allSet } = plan;
   const [sheet, setSheet] = useState<SheetVenue | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
+  const [swapping, setSwapping] = useState<Stop | null>(null);
+  const [modifying, setModifying] = useState<Stop | null>(null);
   const tags = useMemo(() => [...wantedTags(init.answers), ...impliedTags(init.answers)], [init.answers]);
-  const { booked, confirmed } = plan;
+  const asking = useDidYouBook(init.searchKey);
 
   // Just changed through the chat (spec 12.8): the chat has closed, so point at what
   // changed. The highlight and the chat's reply fade out by themselves.
@@ -263,9 +302,13 @@ export function PlanItinerary() {
 
   const filled = timed.filter((t): t is TimedStop => t !== null);
   const total = nightTotalLine(chosen.flatMap((c) => (c.venue ? [c.venue] : [])));
+  const first = filled[0];
   const last = filled[filled.length - 1];
+  const span = first ? `${friendlyTime(clock(first.arrive))} until ${last.untilLate ? "late" : friendlyTime(clock(last.leave))}` : "";
+  const stopsLine = `${filled.length} ${filled.length === 1 ? "stop" : "stops"}`;
   const editHref = `/plan?edit=${init.planKey}`;
   const loginHref = `/login?next=${encodeURIComponent(`/plan/${key}`)}`;
+  const day = weekdayNames[weekdayOf(init.answers.date)];
   const heart = (v: Venue, size: "sm" | "lg" = "sm") => (
     <HeartButton
       name={v.name}
@@ -278,67 +321,104 @@ export function PlanItinerary() {
   );
   const swapHref = (stop: Stop, slug: string) =>
     `/plan/${encodeAnswers({ ...plan.answers, swaps: { ...plan.answers.swaps, [stop]: slug } })}`;
-
-  // Picks a venue for a stop: by swiping to it when it's one of the tiles, otherwise by
-  // re-planning around it (e.g. a rooftop over budget the tiles don't include).
   const indexOf = (stop: Stop, slug: string) => init.stops.find((s) => s.stop === stop)?.options.findIndex((v) => v.slug === slug) ?? -1;
+  const bookedText = (stop: Stop, t: TimedStop | null) =>
+    stop === "club"
+      ? `Booked · tickets for ${init.answers.partySize}`
+      : `Booked · table for ${init.answers.partySize}${t ? ` at ${friendlyTime(clock(t.arrive))}` : ""}`;
+  const walkInText = "Walk-in · no booking needed";
+  const openSheet = (stop: Stop, venue: Venue, reason?: string) => {
+    const status = plan.statusOf(venue);
+    const t = timed[init.stops.findIndex((s) => s.stop === stop)];
+    setSheet({
+      venue,
+      reason,
+      status:
+        status === "booked" && chosen.some((c) => c.venue?.slug === venue.slug)
+          ? { kind: "booked", text: bookedText(stop, t) }
+          : status === "walk-in"
+            ? { kind: "walk-in", text: walkInText }
+            : null,
+      onBook: () => asking.opened(stop, venue),
+    });
+  };
 
+  const gold = allSet ? "text-gold" : "";
   return (
     <>
-      {filled.length > 0 && (
-        <p className="text-sm text-ash">
-          {filled.length} {filled.length === 1 ? "stop" : "stops"} · {friendlyTime(clock(filled[0].arrive))} until{" "}
-          {last.untilLate ? "late" : friendlyTime(clock(last.leave))}
-          {confirmed && <span className="text-white"> · Confirmed</span>}
-          {total && (
-            <>
-              {" · "}
-              <span className="text-white" aria-live="polite">
-                {total}
-              </span>
-            </>
-          )}
-        </p>
-      )}
-      <RouteLink chosen={chosen} timed={timed} planKey={key} />
-      <div className="mb-10" />
+      {/* 1–5: date, heading, blurb, saved, progress (spec 13.3). */}
+      <header className="pt-10 sm:pt-16">
+        {allSet && <GoldGlass />}
+        <p className={`text-xs tracking-[0.3em] ${allSet ? "mt-5 text-gold" : "text-ash"}`}>{longDate(init.answers.date).toUpperCase()}</p>
+        <h1 className={`mt-3 text-title font-light ${gold}`}>{allSet ? `You're all set for ${day}` : "Your night is planned"}</h1>
+        {allSet ? (
+          <p className="mt-4 max-w-xl text-lg font-light text-white/85">
+            Every stop is sorted. {stopsLine}
+            {span && ` · ${span}`}.
+          </p>
+        ) : (
+          <>
+            {blurb && <p className="mt-4 max-w-xl text-lg font-light text-white/85">{blurb}</p>}
+            {filled.length > 0 && (
+              <p className="mt-3 text-sm text-ash" aria-live="polite">
+                {stopsLine}
+                {span && ` · ${span}`}
+                {total && ` · ${total}`}
+              </p>
+            )}
+          </>
+        )}
+        <div className="mt-5 min-h-6">
+          {admin ? <p className="text-sm text-white/70">Viewing as admin. This plan isn&apos;t saved to your account.</p> : <PlanSaver />}
+        </div>
+        {top}
+        {allSet ? <AllSetActions /> : filled.length > 0 && <Progress />}
+      </header>
 
-      <ol>
+      {/* 6: one card per stop, in time order, with the travel between. */}
+      <ol className="mt-12">
         {init.stops.map((s, i) => {
           const t = timed[i];
           const venue = chosen[i].venue;
           const index = selected[s.stop] ?? 0;
-          const isBooked = venue ? booked.has(venue.slug) : false;
-          const locked = isBooked || confirmed; // no swiping (spec 12.6)
+          const status = plan.statusOf(venue);
           const highlighted = changed?.stops.includes(s.stop) ?? false;
+          const others = venue ? s.options.filter((v) => v.slug !== venue.slug).slice(0, 2) : [];
+          const swapLabel = `Swap ${stopLabel[s.stop].toLowerCase()}`;
+          const swap =
+            others.length > 0 ? (
+              <button type="button" onClick={() => setSwapping(s.stop)} className="text-sm text-white/80 transition-colors hover:text-white">
+                {swapLabel} <span aria-hidden>→</span>
+              </button>
+            ) : (
+              <span />
+            );
+          const booking = venue ? stopBooking(venue) : null;
           return (
             <li key={s.stop}>
               {t?.travel && <TravelLink travel={t.travel} />}
-              <section id={`stop-${s.stop}`} aria-label={stopLabel[s.stop]} className="relative scroll-mt-24 pb-4">
+              <section id={`stop-${s.stop}`} aria-label={stopLabel[s.stop]} className="relative scroll-mt-24 pb-2">
                 {highlighted && (
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute -inset-x-3 -top-3 bottom-1 animate-[pmn-highlight_4.5s_ease-out_forwards] rounded-3xl sm:-inset-x-5"
+                    className="pointer-events-none absolute -inset-x-3 -top-3 bottom-0 animate-[pmn-highlight_4.5s_ease-out_forwards] rounded-3xl sm:-inset-x-5"
                   />
                 )}
-                <header className="mb-4">
-                  {t ? (
-                    <p className="flex flex-wrap items-baseline gap-x-3">
-                      <time className="text-2xl font-light tabular-nums">{friendlyTime(clock(t.arrive))}</time>
-                      <span className="text-ash">
-                        {stopLabel[s.stop]} until {t.untilLate ? "late" : friendlyTime(clock(t.leave))}
-                      </span>
-                      {highlighted && (
-                        <span className="animate-[pmn-toast_4.5s_ease-out_forwards] text-xs tracking-[0.25em] text-white">UPDATED</span>
-                      )}
-                    </p>
-                  ) : (
-                    <p className="text-ash">{stopLabel[s.stop]}</p>
-                  )}
+                <header className="mb-3 flex items-baseline justify-between gap-4">
+                  <p className="flex flex-wrap items-baseline gap-x-3">
+                    <span className="text-xl font-light">
+                      {stopLabel[s.stop]}
+                      {t && ` at ${friendlyTime(clock(t.arrive))}`}
+                    </span>
+                    {highlighted && (
+                      <span className="animate-[pmn-toast_4.5s_ease-out_forwards] text-xs tracking-[0.25em] text-white">UPDATED</span>
+                    )}
+                  </p>
+                  {t && <span className="shrink-0 text-sm text-ash">until {t.untilLate ? "late" : friendlyTime(clock(t.leave))}</span>}
                 </header>
 
-                {s.note && index === 0 && !locked && (
-                  <div className="mb-5 rounded-2xl border border-line bg-white/[0.03] px-5 py-4">
+                {s.note && index === 0 && status === "to-book" && (
+                  <div className="mb-4 rounded-2xl border border-line bg-white/[0.03] px-5 py-4">
                     <p className="text-sm leading-relaxed text-white/80">{s.note.line}</p>
                     {s.note.venue &&
                       (indexOf(s.stop, s.note.venue.slug) >= 0 ? (
@@ -361,49 +441,7 @@ export function PlanItinerary() {
                   </div>
                 )}
 
-                {venue ? (
-                  <>
-                    {locked ? (
-                      <LockedStop
-                        venue={venue}
-                        booked={isBooked}
-                        reason={s.reasons[venue.slug]}
-                        onOpen={() => setSheet({ venue, reason: s.reasons[venue.slug] })}
-                        extra={heart(venue)}
-                      />
-                    ) : (
-                      <StopRow
-                        label={`Swap ${stopLabel[s.stop].toLowerCase()}`}
-                        options={s.options}
-                        index={index}
-                        onIndex={(n) => select(s.stop, n)}
-                        onOpen={(v) => setSheet({ venue: v, reason: s.reasons[v.slug] })}
-                        reasons={s.reasons}
-                        tileExtra={(v) => heart(v)}
-                      />
-                    )}
-                    {t && !t.fits && (
-                      <p className="mt-3 text-sm text-danger">
-                        {venue.name} isn&apos;t open long enough at this time. Swipe for another.
-                      </p>
-                    )}
-                    {s.stop === "club" && init.answers.music !== "any" && (
-                      <p className="mt-3 text-sm text-ash">Music can vary by night.</p>
-                    )}
-                    {/* These follow whichever tile is showing. */}
-                    <div className="mt-5 flex flex-wrap items-center gap-3">
-                      {!isBooked && <BookingLink venue={venue} stop={s.stop} planKey={key} answers={init.answers} />}
-                      <BookedToggle
-                        key={venue.slug}
-                        booked={isBooked}
-                        onChange={(on) => plan.markBooked(s.stop, venue, on)}
-                        signedIn={init.signedIn}
-                        loginHref={loginHref}
-                        canUndo={!confirmed}
-                      />
-                    </div>
-                  </>
-                ) : (
+                {!venue ? (
                   <p className="max-w-md text-ash">
                     Nothing we&apos;ve checked fits this slot yet.{" "}
                     <Link href={editHref} className="text-white underline underline-offset-4">
@@ -411,20 +449,97 @@ export function PlanItinerary() {
                     </Link>
                     .
                   </p>
+                ) : swapping === s.stop && status !== "booked" ? (
+                  <SwapTiles
+                    current={venue}
+                    others={others}
+                    reasons={s.reasons}
+                    onKeep={() => setSwapping(null)}
+                    onChoose={(v) => {
+                      select(s.stop, indexOf(s.stop, v.slug));
+                      setSwapping(null);
+                    }}
+                    onOpen={(v) => openSheet(s.stop, v, s.reasons[v.slug])}
+                    heart={(v) => heart(v)}
+                  />
+                ) : (
+                  <StopCard
+                    venue={venue}
+                    reason={s.reasons[venue.slug]}
+                    done={status !== "to-book"}
+                    onOpen={() => openSheet(s.stop, venue, s.reasons[venue.slug])}
+                    heart={heart(venue)}
+                    footer={
+                      status === "booked" ? (
+                        <>
+                          <DoneLabel>{bookedText(s.stop, t)}</DoneLabel>
+                          <button
+                            type="button"
+                            onClick={() => setModifying(s.stop)}
+                            className="text-sm text-white/80 transition-colors hover:text-white"
+                          >
+                            Modify booking
+                          </button>
+                        </>
+                      ) : status === "walk-in" || !booking ? (
+                        <>
+                          <DoneLabel>{walkInText}</DoneLabel>
+                          {swap}
+                        </>
+                      ) : (
+                        <>
+                          <span className="flex flex-wrap items-center gap-4">
+                            <button
+                              type="button"
+                              onClick={() => openSheet(s.stop, venue, s.reasons[venue.slug])}
+                              className="text-sm text-white underline underline-offset-4 hover:no-underline"
+                            >
+                              View details
+                            </button>
+                            <OutboundLink
+                              href={booking.href}
+                              onOpen={() => asking.opened(s.stop, venue)}
+                              className="inline-flex min-h-10 items-center rounded-full bg-white px-5 text-sm text-black transition-colors hover:bg-stone"
+                              click={{
+                                venueSlug: venue.slug,
+                                kind: booking.kind,
+                                platform: booking.platform,
+                                source: "plan",
+                                stop: s.stop,
+                                nightDate: init.answers.date,
+                                partySize: init.answers.partySize,
+                                planKey: key,
+                              }}
+                            >
+                              {booking.card}
+                              <span className="sr-only"> at {venue.name} (opens in a new tab)</span>
+                            </OutboundLink>
+                          </span>
+                          {swap}
+                        </>
+                      )
+                    }
+                  />
                 )}
+                {venue && t && !t.fits && (
+                  <p className="mt-3 text-sm text-danger">{venue.name} isn&apos;t open long enough at this time. Swap it for another.</p>
+                )}
+                {venue && s.stop === "club" && <p className="mt-3 text-sm text-ash">Music can vary by night.</p>}
               </section>
             </li>
           );
         })}
       </ol>
 
-      {filled.length > 0 && <NightEnd />}
-
-      {init.chat && !confirmed && (
-        <div className="mt-12">
-          <PlanAsk suggestions={chatSuggestions(init.answers, chosen.flatMap((c) => (c.venue ? [c.venue] : [])))} />
+      {/* 7–9: the line, the route, the chat. */}
+      {!allSet && filled.length > 0 && <p className="mt-8 text-ash">Book the remaining stops and your night is set.</p>}
+      <RouteLink chosen={chosen} timed={timed} planKey={key} />
+      {init.chat && (
+        <div className="mt-10">
+          <AskAiButton suggestions={chatSuggestions(init.answers, chosen.flatMap((c) => (c.venue ? [c.venue] : [])))} />
         </div>
       )}
+      {bottom}
 
       <VenueSheet
         open={sheet}
@@ -434,6 +549,42 @@ export function PlanItinerary() {
         click={{ source: "plan", nightDate: init.answers.date, partySize: init.answers.partySize, planKey: key }}
         heart={(v) => heart(v, "lg")}
       />
+      {asking.question && !sheet && (
+        <DidYouBook
+          venue={asking.question.venue}
+          text={bookedText(asking.question.stop, timed[init.stops.findIndex((s) => s.stop === asking.question!.stop)])}
+          signedIn={init.signedIn}
+          loginHref={loginHref}
+          onYes={() => plan.markBooked(asking.question!.stop, asking.question!.venue, true)}
+          onClose={asking.dismiss}
+        />
+      )}
+      {modifying &&
+        (() => {
+          const i = init.stops.findIndex((s) => s.stop === modifying);
+          const venue = chosen[i]?.venue;
+          const t = timed[i];
+          if (!venue || !t) return null;
+          return (
+            <ModifyBooking
+              stop={modifying}
+              venue={venue}
+              arrive={t.arrive}
+              chat={init.chat}
+              onTime={(hhmm) => {
+                plan.setTime(modifying, hhmm);
+                setModifying(null);
+              }}
+              onCancelled={async () => {
+                setModifying(null);
+                await plan.markBooked(modifying, venue, false);
+                setSwapping(modifying);
+                requestAnimationFrame(() => document.getElementById(`stop-${modifying}`)?.scrollIntoView({ block: "start" }));
+              }}
+              onClose={() => setModifying(null)}
+            />
+          );
+        })()}
       {changed?.reply && (
         <p
           role="status"
@@ -448,6 +599,221 @@ export function PlanItinerary() {
         </p>
       )}
     </>
+  );
+}
+
+/** "1 of 3 sorted", with a segment per stop that turns gold once it's sorted (spec 13.3). */
+function Progress() {
+  const { chosen, statusOf, sorted, filled } = usePlan();
+  return (
+    <div className="mt-8">
+      <p className="text-sm text-white/85">
+        {sorted} of {filled} sorted
+      </p>
+      <div className="mt-2.5 flex gap-1.5" aria-hidden>
+        {chosen
+          .filter((c) => c.venue)
+          .map((c) => (
+            <span
+              key={c.stop}
+              className={`h-1 flex-1 rounded-full transition-colors duration-500 ${statusOf(c.venue) === "to-book" ? "bg-white/15" : "bg-gold"}`}
+            />
+          ))}
+      </div>
+    </div>
+  );
+}
+
+/** The All set icon: a cocktail glass, in gold. */
+function GoldGlass() {
+  return (
+    <svg viewBox="0 0 120 150" aria-hidden className="w-9 text-gold motion-safe:animate-[pmn-pop_420ms_ease-out]" fill="none">
+      <path d="M12.5 16.5 H107.5 L60 71.5 Z" fill="currentColor" opacity="0.35" />
+      <path d="M8 14 H112 L60 75 Z" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" />
+      <path d="M60 75 V134" stroke="currentColor" strokeWidth="5" />
+      <path d="M36 137 Q60 131 84 137" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// "Did you book it?" (spec 13.4): the booking button opens the venue's page in a new
+// tab; when the guest comes back to the plan, ask, and mark the stop booked on a yes.
+// Remembered for the tab, in case the phone reloads the page on the way back.
+const askKey = "pmn-did-you-book";
+const askForMs = 2 * 60 * 60_000;
+
+function useDidYouBook(searchKey: string) {
+  const { init } = usePlan();
+  const pending = useRef<{ stop: Stop; slug: string } | null>(null);
+  const [question, setQuestion] = useState<{ stop: Stop; venue: Venue } | null>(null);
+  const venueFor = useCallback(
+    (stop: Stop, slug: string) => init.stops.find((s) => s.stop === stop)?.options.find((v) => v.slug === slug) ?? null,
+    [init.stops],
+  );
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(askKey) ?? "null") as { key: string; stop: Stop; slug: string; at: number } | null;
+      if (saved && saved.key === searchKey && Date.now() - saved.at < askForMs) {
+        const venue = venueFor(saved.stop, saved.slug);
+        if (venue) setQuestion({ stop: saved.stop, venue }); // eslint-disable-line react-hooks/set-state-in-effect
+      }
+    } catch {}
+    const onBack = () => {
+      if (document.visibilityState !== "visible" || !pending.current) return;
+      const venue = venueFor(pending.current.stop, pending.current.slug);
+      if (venue) setQuestion({ stop: pending.current.stop, venue });
+      pending.current = null;
+    };
+    document.addEventListener("visibilitychange", onBack);
+    return () => document.removeEventListener("visibilitychange", onBack);
+  }, [searchKey, venueFor]);
+
+  return {
+    question,
+    opened: (stop: Stop, venue: Venue) => {
+      pending.current = { stop, slug: venue.slug };
+      try {
+        sessionStorage.setItem(askKey, JSON.stringify({ key: searchKey, stop, slug: venue.slug, at: Date.now() }));
+      } catch {}
+    },
+    dismiss: () => {
+      setQuestion(null);
+      try {
+        sessionStorage.removeItem(askKey);
+      } catch {}
+    },
+  };
+}
+
+function DidYouBook({
+  venue,
+  text,
+  signedIn,
+  loginHref,
+  onYes,
+  onClose,
+}: {
+  venue: Venue;
+  text: string;
+  signedIn: boolean;
+  loginHref: string;
+  onYes: () => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function yes() {
+    setSaving(true);
+    setFailed(false);
+    const ok = await onYes();
+    setSaving(false);
+    if (ok) onClose();
+    else setFailed(true);
+  }
+  return (
+    <BottomSheet label={`Did you book ${venue.name}?`} onClose={onClose}>
+      <h2 className="pr-10 text-2xl font-light">Did you book {venue.name}?</h2>
+      <p className="mt-2 text-ash">We&apos;ll mark it on your plan: {text.replace(/^Booked · /, "")}.</p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        {signedIn ? (
+          <button type="button" onClick={yes} disabled={saving} className={button.light}>
+            {saving ? "Saving…" : "Yes, it's booked"}
+          </button>
+        ) : (
+          <Link href={loginHref} className={button.light}>
+            Sign in to mark it booked
+          </Link>
+        )}
+        <button type="button" onClick={onClose} className={button.ghost}>
+          Not yet
+        </button>
+      </div>
+      {failed && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          Didn&apos;t save. Try again.
+        </p>
+      )}
+    </BottomSheet>
+  );
+}
+
+/**
+ * Modify booking (spec 13.6): changes are made with the venue; here the guest tells us
+ * the new time (quick buttons around the booked time, or a message to the AI), or that
+ * they cancelled, which unbooks the stop and opens its swap tiles.
+ */
+function ModifyBooking({
+  stop,
+  venue,
+  arrive,
+  chat,
+  onTime,
+  onCancelled,
+  onClose,
+}: {
+  stop: Stop;
+  venue: Venue;
+  arrive: number;
+  chat: boolean;
+  onTime: (hhmm: string) => void;
+  onCancelled: () => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const options = [-60, -30, 30, 60].map((d) => arrive + d).filter((m) => m >= 15 * 60);
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    onClose();
+    askChat({ text: `I've changed my ${stopLabel[stop].toLowerCase()} booking at ${venue.name}: ${text}` });
+  }
+  return (
+    <BottomSheet label={`Modify booking at ${venue.name}`} onClose={onClose}>
+      <p className="text-xs tracking-[0.25em] text-ash">MODIFY BOOKING</p>
+      <p className="mt-3 pr-8 text-[1.0625rem] leading-relaxed font-light text-white/90">
+        Booking changes are made with {venue.name} directly. Once you have changed it with them, tell me the new time and I will update
+        your plan.
+      </p>
+      <p className="mt-6 text-sm text-ash">Booked for {friendlyTime(clock(arrive))}. New time:</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {options.map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onTime(clock(m))}
+            className="inline-flex min-h-11 items-center rounded-full border border-white/35 px-5 text-[0.9375rem] hover:border-white"
+          >
+            {friendlyTime(clock(m))}
+          </button>
+        ))}
+      </div>
+      {chat && (
+        <form onSubmit={onSubmit} className="mt-5">
+          <div className="flex items-center gap-2 rounded-full border border-white/25 bg-black/40 py-1.5 pr-1.5 pl-5 focus-within:border-white/60">
+            <label htmlFor="modify-booking" className="sr-only">
+              Tell us what changed
+            </label>
+            <input
+              id="modify-booking"
+              value={draft}
+              maxLength={500}
+              autoComplete="off"
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="e.g. moved to 9.15pm"
+              className="min-w-0 flex-1 border-0 bg-transparent py-2 text-white placeholder:text-ash focus:outline-none"
+            />
+            <button type="submit" className="shrink-0 rounded-full bg-white px-4 py-2 text-sm text-black hover:bg-stone">
+              Send
+            </button>
+          </div>
+        </form>
+      )}
+      <button type="button" onClick={onCancelled} className="mt-6 text-sm text-white underline underline-offset-4 hover:no-underline">
+        I cancelled it, pick somewhere else
+      </button>
+    </BottomSheet>
   );
 }
 
@@ -490,10 +856,10 @@ function RouteLink({
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => logEvent("route_open", planKey)}
-      className="mt-4 inline-flex items-center gap-2 text-sm text-white underline underline-offset-4 hover:no-underline"
+      className="mt-6 inline-flex items-center gap-2 text-sm text-white underline underline-offset-4 hover:no-underline"
     >
       <RouteIcon />
-      View the whole route
+      View the whole route on Google Maps
       <span aria-hidden>↗</span>
     </a>
   );
@@ -525,199 +891,10 @@ function TravelLink({ travel }: { travel: NonNullable<TimedStop["travel"]> }) {
   );
 }
 
-// Booking goes straight to the venue. Each tap is counted for the Control Center.
-function BookingLink({ venue, answers, stop, planKey }: { venue: Venue; answers: Answers; stop: Stop; planKey: string }) {
-  const target = bookingTarget(venue);
-  return (
-    <OutboundLink
-      href={target.href}
-      className={target.kind === "maps" ? button.ghost : button.light}
-      click={{
-        venueSlug: venue.slug,
-        kind: target.kind,
-        platform: target.platform,
-        source: "plan",
-        stop,
-        nightDate: answers.date,
-        partySize: answers.partySize,
-        planKey,
-      }}
-    >
-      {target.label}
-      <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
-    </OutboundLink>
-  );
-}
-
-// The end of the plan. Signed in: "Confirm my night", then the confirmed view (spec
-// 12.6). A friend on a shared link without an account gets Add to calendar as before.
-function NightEnd() {
-  const { init, confirmed } = usePlan();
-  if (!init.canConfirm) {
-    return (
-      <div className="mt-12 border-t border-line pt-10">
-        <AddToCalendar note="Don't forget to book your tables first." />
-      </div>
-    );
-  }
-  return confirmed ? <ConfirmedNight /> : <ConfirmNight />;
-}
-
-/** Stops still to book: not marked as booked, and not a walk-in-only place. */
-function useUnbooked(): { stop: Stop; venue: Venue }[] {
-  const { chosen, booked } = usePlan();
-  return chosen.flatMap((c) =>
-    c.venue && !booked.has(c.venue.slug) && bookingFact(c.venue) !== "Walk-ins only" ? [{ stop: c.stop, venue: c.venue }] : [],
-  );
-}
-
-function ConfirmNight() {
-  const plan = usePlan();
-  const unbooked = useUnbooked();
-  const [checking, setChecking] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const loginHref = `/login?next=${encodeURIComponent(`/plan/${plan.key}`)}`;
-
-  async function confirm() {
-    setSaving(true);
-    setFailed(false);
-    const ok = await confirmNight(plan.key, true).catch(() => false);
-    setSaving(false);
-    if (ok) plan.setConfirmed(true);
-    else setFailed(true);
-  }
-
-  const showCheck = checking && unbooked.length > 0;
-  return (
-    <div className="mt-12 border-t border-line pt-10">
-      {showCheck ? (
-        <div
-          role="group"
-          aria-labelledby="unbooked-title"
-          className="rounded-3xl border border-white/30 p-5 motion-safe:animate-[drop-in_160ms_ease-out] sm:p-7"
-        >
-          <h2 id="unbooked-title" className="text-xl font-light">
-            {unbooked.length === 1 ? "One stop isn't booked yet" : `${unbooked.length} stops aren't booked yet`}
-          </h2>
-          <p className="mt-2 text-sm text-ash">
-            Book {unbooked.length === 1 ? "it" : "them"} first so you don&apos;t lose the table, then mark{" "}
-            {unbooked.length === 1 ? "it" : "them"} as booked. Or confirm the night as it is.
-          </p>
-          <ul className="mt-5 divide-y divide-line border-y border-line">
-            {unbooked.map(({ stop, venue }) => (
-              <li key={stop} className="py-4">
-                <p className="text-sm text-ash">{stopLabel[stop]}</p>
-                <p className="text-lg font-light">{venue.name}</p>
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <BookingLink venue={venue} stop={stop} planKey={plan.key} answers={plan.init.answers} />
-                  <BookedToggle
-                    booked={false}
-                    onChange={(on) => plan.markBooked(stop, venue, on)}
-                    signedIn={plan.init.signedIn}
-                    loginHref={loginHref}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" onClick={confirm} disabled={saving} className={button.light}>
-              {saving ? "Confirming…" : "Confirm anyway"}
-            </button>
-            <button type="button" onClick={() => setChecking(false)} className={button.ghost}>
-              Not yet
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <button
-            type="button"
-            onClick={() => (unbooked.length > 0 ? setChecking(true) : void confirm())}
-            disabled={saving}
-            className={`${button.light} w-full sm:w-auto sm:min-w-64`}
-          >
-            {saving ? "Confirming…" : "Confirm my night"}
-          </button>
-          <p className="mt-3 text-sm text-ash">
-            {unbooked.length > 0
-              ? "Book your tables and mark them as booked, then confirm."
-              : "Everything's booked. Confirm it and add the night to your calendar."}
-          </p>
-        </>
-      )}
-      {failed && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          Couldn&apos;t confirm your night. Try again.
-        </p>
-      )}
-    </div>
-  );
-}
-
-// The confirmed view: everything locked, and Add to calendar as the main button.
-function ConfirmedNight() {
-  const plan = usePlan();
-  const unbooked = useUnbooked();
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const first = plan.timed.find((t): t is TimedStop => t !== null);
-
-  async function makeChanges() {
-    setSaving(true);
-    setFailed(false);
-    const ok = await confirmNight(plan.key, false).catch(() => false);
-    setSaving(false);
-    if (ok) plan.setConfirmed(false);
-    else setFailed(true);
-  }
-
-  return (
-    <section
-      aria-labelledby="confirmed-title"
-      className="mt-12 rounded-3xl border border-white/40 bg-white/[0.03] p-6 motion-safe:animate-[drop-in_200ms_ease-out] sm:p-8"
-    >
-      <p className="flex items-center gap-2 text-xs tracking-[0.3em] text-white">
-        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden>
-          <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        CONFIRMED
-      </p>
-      <h2 id="confirmed-title" className="mt-3 text-3xl font-light">
-        Your night is set
-      </h2>
-      <p className="mt-2 text-ash">
-        {longDate(plan.init.answers.date)}
-        {first ? `, from ${friendlyTime(clock(first.arrive))}` : ""}.{" "}
-        {unbooked.length === 0 ? "" : `${unbooked.length === 1 ? "One stop is" : `${unbooked.length} stops are`} still to book.`}
-      </p>
-      <div className="mt-7">
-        <AddToCalendar note="The whole night as one event, with every stop and a link back to this plan." />
-      </div>
-      <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line pt-6">
-        <PlanShareButton />
-        <button
-          type="button"
-          onClick={makeChanges}
-          disabled={saving}
-          className="min-h-11 text-sm text-ash underline underline-offset-4 hover:text-white disabled:opacity-40"
-        >
-          Make changes
-        </button>
-      </div>
-      {failed && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          That didn&apos;t work. Try again.
-        </p>
-      )}
-    </section>
-  );
-}
-
-// The whole night as one calendar event (spec 8.5). It remembers which version of the
+// All set (spec 13.3): Add to calendar (gold, filled) and Share, side by side. The
+// calendar is the whole night as one event (spec 8.5); it remembers which version of the
 // night was added, so after a change it becomes "Update calendar".
-function AddToCalendar({ note }: { note: string }) {
+function AllSetActions() {
   const { init, chosen, timed, sharePath } = usePlan();
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
@@ -745,17 +922,20 @@ function AddToCalendar({ note }: { note: string }) {
   }
 
   const option = "inline-flex min-h-11 items-center justify-center rounded-full border border-white/35 px-5 text-[0.9375rem] hover:border-white";
+  const pill = "inline-flex min-h-12 items-center justify-center rounded-full px-5 text-[0.9375rem] tracking-wide transition-colors";
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className={`${button.light} w-full sm:w-auto sm:min-w-64`}
-      >
-        {needsUpdate ? "Update calendar" : added ? "Added to calendar" : "Add to calendar"}
-      </button>
-      <p className="mt-3 text-sm text-ash">{note}</p>
+    <div className="mt-7">
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className={`${pill} bg-gold text-black hover:bg-gold/85`}
+        >
+          {needsUpdate ? "Update calendar" : added ? "Added to calendar" : "Add to calendar"}
+        </button>
+        <PlanShareButton label="Share" className={`${pill} border border-white/35 text-white hover:border-white`} />
+      </div>
       {open && (
         <div className="mt-5 motion-safe:animate-[drop-in_160ms_ease-out]">
           <div className="flex flex-wrap gap-2.5">

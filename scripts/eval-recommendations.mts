@@ -18,7 +18,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { cuisinePattern, normalizeAnswers, stopLabel, wantedMusic, type Answers, type Stop } from "@/lib/plan/answers";
-import { buildPlan, distanceKm, shortlist, type PlannedStop } from "@/lib/plan/build";
+import { buildPlan, distanceKm, mainCuisine, shortlist, stopCell, type PlannedStop } from "@/lib/plan/build";
 import type { Area, Venue } from "@/lib/types";
 import { findVenuesByName, listAreas, planCandidates, usingSampleData } from "@/lib/venues";
 
@@ -62,9 +62,6 @@ const tally = (check: string, ok: boolean) => {
 const plain = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f’']/g, "").toLowerCase();
 const sameName = (v: Venue, names: string[] = []) =>
   names.some((n) => new RegExp(`\\b${plain(n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(plain(v.name)));
-
-/** The venue's main cuisine: hand-set, or its first Foursquare category. Never a side category. */
-const mainCuisine = (v: Venue) => v.cuisine ?? v.categories[0] ?? "";
 
 function nearArea(v: Venue, a: Answers, km = nearKm): boolean {
   if (a.area === "anywhere") return true;
@@ -122,6 +119,9 @@ for (const c of cases) {
       if (a.transport === "cab") checks.push(["travel shown as chosen", s.travel.mode === "cab", s.travel.mode]);
     }
     checks.push(["2+ alternatives", s.alternatives.length >= 2, String(s.alternatives.length)]);
+    // Spec 7.2: the kind of venue the budget and energy call for at this stop.
+    const cell = stopCell(s.stop, a);
+    if (cell) checks.push([`right kind of venue (7.2)`, cell.fits(v, s.closes ?? 0), `wanted ${cell.label}`]);
     const avoid = c.avoid?.[s.stop];
     if (avoid?.length) checks.push(["not a rejected pick", !sameName(v, avoid), v.name]);
     const better = c.better?.[s.stop];

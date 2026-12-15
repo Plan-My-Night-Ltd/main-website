@@ -82,7 +82,10 @@ export default async function AccountPage(props: PageProps<"/account">) {
 
   const today = londonToday();
   const allPlans = plans ?? []; // newest first
-  const upcoming = allPlans.filter((p) => p.night_date >= today);
+  // My nights order (spec 12.7): the night made most recently, then the other nights to
+  // come by date, then past nights, latest first.
+  const [newest, ...later] = allPlans.filter((p) => p.night_date >= today);
+  const upcoming = newest ? [newest, ...later.sort((a, b) => a.night_date.localeCompare(b.night_date))] : [];
   const past = allPlans.filter((p) => p.night_date < today).sort((a, b) => b.night_date.localeCompare(a.night_date));
   // The big card is the newest night still to come; the line above it counts down to the soonest.
   const next = upcoming[0];

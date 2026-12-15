@@ -1,7 +1,16 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type TouchEvent,
+} from "react";
 import { setBooked } from "@/app/plan/actions";
 import type { BookedChange } from "@/lib/ai/chat";
 import { logEvent } from "@/lib/events";
@@ -13,10 +22,12 @@ import { useUser } from "@/lib/supabase/use-user";
 // the venues. Lives in the /plan layout so the conversation carries on when the chat
 // (or a swap) moves the page to a new plan id. Kept in sessionStorage for the tab.
 //
-// On a phone (spec 12.8): opening it doesn't bring up the keyboard, a swipe down on its
-// top closes it, and after each change it closes by itself so the plan shows, with the
-// changed stop highlighted. A change that would replace a stop the guest has booked
-// asks first (spec 12.6).
+// It opens from the "Ask AI to change your night" button at the bottom of the plan
+// (spec 13.3); there's no floating button. On a phone (spec 12.8): opening it doesn't
+// bring up the keyboard, a swipe down on its top (or on the messages, when they're
+// scrolled to the top) closes it, the page behind can't scroll or pull to refresh, and
+// after each change it closes by itself so the plan shows, with the changed stop
+// highlighted. A change that would replace a stop the guest has booked asks first.
 //
 // No microphone button: the iPhone keyboard's own dictation key already does voice
 // typing, and the browser's speech API isn't reliable enough on iPhone to add another.
@@ -43,19 +54,30 @@ const abilities: { title: string; example: string }[] = [
   { title: "Ask about a place", example: "Which of these is best for a birthday?" },
 ];
 
-// The plan page talks to the chat (which lives in the layout) through two window
-// events: one to open it, with a message to send, and one saying whether the chat box
-// in the page is on screen, so the floating button can step aside while it is.
+// The plan page talks to the chat (which lives in the layout) through window events:
+// one to open it (with a message to send, or suggestion chips for this night), and one
+// the chat sends when its conversation changes, so the page's button can say "Back to
+// your chat".
 const askEvent = "pmn-chat-ask";
-const inlineEvent = "pmn-chat-inline";
+const messagesEvent = "pmn-chat-messages";
+
+type Ask = { text?: string; suggestions?: string[] };
 
 /** Opens the chat, sending `text` straight away when given. */
-export function askChat(text?: string) {
-  window.dispatchEvent(new CustomEvent(askEvent, { detail: text ?? "" }));
+export function askChat(ask: Ask = {}) {
+  window.dispatchEvent(new CustomEvent<Ask>(askEvent, { detail: ask }));
 }
 
-export function chatInlineVisible(visible: boolean) {
-  window.dispatchEvent(new CustomEvent(inlineEvent, { detail: visible }));
+/** Whether this tab has a conversation going, for "Back to your chat". */
+export function useChatStarted(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener(messagesEvent, onChange);
+      return () => window.removeEventListener(messagesEvent, onChange);
+    },
+    () => load().length > 0,
+    () => false,
+  );
 }
 
 export function SparkIcon({ className = "size-4" }: { className?: string }) {
@@ -82,6 +104,7 @@ function save(messages: Message[]) {
   try {
     sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-30)));
   } catch {}
+  window.dispatchEvent(new Event(messagesEvent));
 }
 
 export function PlanChat({ enabled }: { enabled: boolean }) {
@@ -94,10 +117,11 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [inlineShown, setInlineShown] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [drag, setDrag] = useState(0);
   const dragFrom = useRef<number | null>(null);
+  const touchFrom = useRef<number | null>(null);
   const planKey = useRef(id);
   const scroller = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -118,6 +142,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
       try {
         sessionStorage.removeItem(storageKey);
       } catch {}
+      window.dispatchEvent(new Event(messagesEvent));
     }
   }, [id]);
 
@@ -137,10 +162,21 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
     document.addEventListener("keydown", onKey);
     const phone = window.matchMedia("(max-width: 639px)").matches;
     const { overflow } = document.body.style;
-    if (phone) document.body.style.overflow = "hidden";
+    const html = document.documentElement.style.overscrollBehavior;
+    const body = document.body.style.overscrollBehavior;
+    if (phone) {
+      document.body.style.overflow = "hidden";
+      // No pull-to-refresh behind the chat (spec 12.8): a swipe down closes the chat instead.
+      document.documentElement.style.overscrollBehavior = "none";
+      document.body.style.overscrollBehavior = "none";
+    }
     return () => {
       document.removeEventListener("keydown", onKey);
-      if (phone) document.body.style.overflow = overflow;
+      if (phone) {
+        document.body.style.overflow = overflow;
+        document.documentElement.style.overscrollBehavior = html;
+        document.body.style.overscrollBehavior = body;
+      }
     };
   }, [open]);
 
@@ -148,18 +184,14 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
   const sendRef = useRef<(text: string) => void>(() => {});
   useEffect(() => {
     const onAsk = (e: Event) => {
+      const ask = (e as CustomEvent<Ask>).detail ?? {};
       setOpen(true);
       logEvent("chat_open", planKey.current);
-      const text = (e as CustomEvent<string>).detail;
-      if (text) sendRef.current(text);
+      if (ask.suggestions) setSuggestions(ask.suggestions);
+      if (ask.text) sendRef.current(ask.text);
     };
-    const onInline = (e: Event) => setInlineShown((e as CustomEvent<boolean>).detail);
     window.addEventListener(askEvent, onAsk);
-    window.addEventListener(inlineEvent, onInline);
-    return () => {
-      window.removeEventListener(askEvent, onAsk);
-      window.removeEventListener(inlineEvent, onInline);
-    };
+    return () => window.removeEventListener(askEvent, onAsk);
   }, []);
   useEffect(() => {
     sendRef.current = (text) => void send(text);
@@ -288,6 +320,23 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
     void send(draft);
   }
 
+  // Swipe down on the messages, once they're scrolled to the top, closes it too.
+  function onTouchStart(e: TouchEvent<HTMLElement>) {
+    touchFrom.current = (scroller.current?.scrollTop ?? 0) <= 0 ? e.touches[0].clientY : null;
+  }
+  function onTouchMove(e: TouchEvent<HTMLElement>) {
+    if (touchFrom.current === null) return;
+    const dy = e.touches[0].clientY - touchFrom.current;
+    if (dy < 0 && drag === 0) touchFrom.current = null; // scrolling up through the messages
+    else setDrag(Math.max(0, dy));
+  }
+  function onTouchEnd() {
+    if (touchFrom.current === null) return;
+    touchFrom.current = null;
+    if (drag > closeDragPx) setOpen(false);
+    setDrag(0);
+  }
+
   // Swipe down on the top of the panel to close it.
   function onPointerDown(e: PointerEvent<HTMLElement>) {
     if ((e.target as Element).closest("button")) return;
@@ -311,22 +360,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
     }
   }
 
-  if (!open) {
-    if (inlineShown && messages.length === 0) return null; // the box in the page is the way in
-    return (
-      <button
-        type="button"
-        onClick={() => askChat()}
-        className="fixed right-4 bottom-[calc(var(--bottom-nav)+1rem)] z-20 inline-flex animate-[pmn-fade-in_0.3s_ease-out] items-center gap-2.5 rounded-full bg-white py-3 pr-6 pl-5 text-left text-black shadow-[0_8px_30px_rgba(0,0,0,0.5)] transition-colors hover:bg-stone sm:right-8 sm:bottom-8"
-      >
-        <SparkIcon className="size-5 shrink-0" />
-        <span className="leading-tight">
-          <span className="block text-[0.9375rem]">{messages.length ? "Back to your chat" : "Ask AI to change your night"}</span>
-          {messages.length === 0 && <span className="hidden text-xs text-black/60 sm:block">Just type what you want different</span>}
-        </span>
-      </button>
-    );
-  }
+  if (!open) return null;
 
   return (
     <section
@@ -363,8 +397,36 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         </button>
       </header>
 
-      <div ref={scroller} className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5" aria-live="polite">
-        {messages.length === 0 && (
+      <div
+        ref={scroller}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+        className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5"
+        aria-live="polite"
+      >
+        {messages.length === 0 && suggestions.length > 0 && (
+          <div>
+            <p className="text-[0.9375rem] leading-relaxed font-light text-white/90">
+              Tell me what you&apos;d change, like you would a friend, and I&apos;ll rework the plan.
+            </p>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {suggestions.map((text) => (
+                <li key={text}>
+                  <button
+                    type="button"
+                    onClick={() => void send(text)}
+                    className="rounded-full border border-white/25 px-4 py-2 text-left text-sm transition-colors hover:border-white/70"
+                  >
+                    {text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {messages.length === 0 && suggestions.length === 0 && (
           <div>
             <p className="text-[0.9375rem] leading-relaxed font-light text-white/90">
               Tell me what you&apos;d change, like you would a friend, and I&apos;ll rework the plan. I can:

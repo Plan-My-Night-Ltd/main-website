@@ -79,7 +79,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** Rank in tiers. First the musts (L-001, L-002, budget, open). Then the number of the guest's answers the venue meets (area, cuisine, energy, each vibe, music, occasion, group size). Only then quality (rating, checked, popularity) and tie-breakers.
 - **Fix:** Engine (`score()` and the SQL order).
 - **Checks:** `not a rejected pick`, `founder's pick offered`.
-- **Status:** Partly fixed 15 Dec: musts now filter instead of scoring (L-001, L-002, L-007, L-010), and music counts double. Maddox Club and Connaught Bar now lead Test 3. A full tiered score is still to do once the tags can be trusted (L-004).
+- **Status:** Partly fixed 15 Dec: musts now filter instead of scoring (L-001, L-002, L-007, L-010), and music counts double. Maddox Club and Connaught Bar now lead Test 3. A full tiered score is still to do once the tags can be trusted (L-004). The spec 7.2 kind of venue is now a must too (L-013), and the judgement fields score as in L-004.
 
 ### L-004 Vibe and occasion tags must be backed by evidence
 - **Evidence:** Chain pubs as hidden gems (T6). Loud Bar Remo tagged romantic for a chilled date (T1). Group-focused Cahoots for someone on their own (T5). Warehouse club Fabric as glamorous (T3). A pub tagged glamorous (T4).
@@ -91,7 +91,11 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** A venue gets a vibe or occasion tag only with evidence (reviews, listings, or Claude's confident knowledge). Claude's tags replace the keyword tags once a venue is AI-tagged, and hand tags replace both. Chains are never hidden gems. Use `solo-friendly` for Just me and `celebration` for celebrations.
 - **Fix:** Data and engine. Extend `tag-venues.mts` (add chain, solo-friendly, celebration, noise level, group size, main cuisine; make tags replace rather than add), then **run it on every venue** (cost: run 50 first; the script prints the cost per 1,000). Add a way to block a tag by hand. Spec 7.5 lists the fields each answer relies on: `celebration_friendly`, `solo_friendly`, `energy`, `price_tier`, `cuisine`, `music_primary` and `music_secondary`, `late_licence_until`.
 - **Checks:** `vibe asked for`, plus the founder's avoid lists.
-- **Status:** Open. This is the biggest data fix.
+- **Status:** In progress (15 Dec).
+  - Done: `tag-venues.mts` now asks for main cuisine, chain, solo, celebration, energy, largest group and bookings, with stricter tag rules taken from the founder's notes (buzzy and relaxed never both, a loud room is never romantic, glamorous isn't for pubs or warehouse clubs, live music means most nights). Once a venue is AI-tagged its tags replace the keyword tags (`toVenue()` and, after `20261215000100_ai_venue_details.sql`, `plan_candidates`), and a hand tag written `-glamorous` blocks that tag.
+  - Trial on 63 venues (batch `msgbatch_018w7kFrHhBprDi8BrVr713a`, answers in `scripts/.tag-results/`): **$0.45, about $7 per 1,000 venues, so about $20 for all 2,860.** Matches the founder's notes on **28 of 32** checks. Misses: The Coburg Bar marked bookable (Foursquare says it takes reservations), The Williams Ale & Cider House not marked a chain, The Porterhouse still live music, The Social still R&B. These need hand corrections; tagging alone won't fix them.
+  - Engine now uses the new fields (15 Dec, `judgementScore()` in `build.ts`): solo-friendly for Just me (+3, or −4 when not), celebration (+3), the venue's energy against Chilled or Buzzy (+2, or −3 for Chilled and −2 for Buzzy when it doesn't match), a party bigger than the venue takes (−4), walk-in only for 6+ (−3), and a chain asked to be a hidden gem (−6; chains also lose the "hidden" tag). Claude's main cuisine counts as the main cuisine unless a person set one. Claude's prompt line carries chain, energy, solo, celebration and group size.
+  - Next: tag every venue (a partly tagged database is unfair: untagged venues keep the crude keyword tags and outscore tagged ones, as in Test 4), then let the engine use the new fields: energy for the chilled or buzzy ask (Test 7 picked a buzzy, house-music Bagatelle for a chilled date), solo for Just me, celebration for Celebration, chain to rule out hidden gems, largest group and bookings for big parties.
 
 ### L-005 Never promise music we can't confirm for that night
 - **Evidence:** Phonox (house and techno) for chart and party, and the only club offered (T8). Live music promised at Cahoots on a Tuesday, when there is none (T5). R&B at The Social unconfirmed (T2).
@@ -148,7 +152,8 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Evidence:** Spec 7.2 says the grid in spec section 3 "isn't being applied on the live site". Test 8 (Dancing, band 1) got Phonox, a club; the founder's better pick, Dogstar, is a late DJ bar, as the grid says.
 - **Rule:** Dancing band 1 → a late DJ bar, not a club. Band 2 → a mix of late DJ bars and clubs. Bands 3–4 → a club (with a table for 4+ when the Upgrade card returns). Chilled band 3 → a hotel or rooftop cocktail bar. Pub band 1 → a proper pub, not a cocktail bar. Buzzy band 1 → a lively bar; bands 3–4 → a lively rooftop or premium bar with a DJ.
 - **Fix:** Engine (the late stop may be a bar tagged dancing and open late; drinks-stop type from the grid), data (energy and late-licence fields, L-004).
-- **Status:** Open. Next engine round.
+- **Checks:** `right kind of venue (7.2)`, and the four `grid-*` cases in `cases.json`.
+- **Status:** Engine done 15 Dec (`stopCell()` and `stopTypes()` in `build.ts`). Each drinks and late stop gets a cell from energy and budget (tier 1 = £, 2 = ££, 3 = £££ and ££££), with the venue types it may be and a test for "fits". When three or more venues fit, only those are offered; otherwise the ones that fit come first and the rest follow, so a swap is always on offer. A Dancing night with a club stop gets a buzzy bar for drinks. Claude is told the kind for each stop (curation key `v4`). The eval scores 13 of 15 stops right. The two misses are Test 8 in Brixton, where we hold no late DJ bar or lively bar within walking distance (L-009). Still open: "late" means open past 1am by our hours; `late_licence_until` would be better (spec 7.5).
 
 ## Venue corrections from testing
 
@@ -183,8 +188,9 @@ What testers found out about real venues. Apply these as hand-set values (and bl
 
 ## Form bugs found in testing (not the engine)
 
-- The step counter jumps from "4 of 6" to "4 of 7" after choosing the kind of night.
-- The travel answer carries over from the previous plan.
+- The step counter jumps from "4 of 6" to "4 of 7" after choosing the kind of night. **Fixed 15 Dec:** the details step counts until it's known not to be needed, so it reads "of 7" from the start.
+- The travel answer carries over from the previous plan. **Fixed 15 Dec:** the form no longer pre-selects Tube; travel must be chosen each time.
+- A small change in the AI chat replaced every venue and saved a second copy in My nights (D-48). **Fixed 15 Dec:** `stopsToRepick()` in `chat.ts` keeps the venues a change doesn't touch (a new time keeps all, a new cuisine re-picks dinner only), and the saved night moves to the new answers instead of being copied.
 
 ## What's working (keep it working)
 

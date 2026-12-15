@@ -6,9 +6,34 @@
       "round": "QA round 1, 13 Dec 2026",
       "brief": "Date night, Soho, Italian, just dinner",
       "founderScore": 4,
-      "answers": { "date": "2026-12-18", "start": "19:30", "area": "soho", "transport": "walk", "group": "date", "partySize": 2, "kind": "dinner", "budget": 2, "energy": "chilled", "vibes": ["hidden"], "cuisines": ["italian"], "music": "any" },
-      "avoid": { "dinner": ["Bar Remo"] },
-      "better": { "dinner": ["Bocca di Lupo"] },
+      "answers": {
+        "date": "2026-12-18",
+        "start": "19:30",
+        "area": "soho",
+        "transport": "walk",
+        "group": "date",
+        "partySize": 2,
+        "kind": "dinner",
+        "budget": 2,
+        "energy": "chilled",
+        "vibes": [
+          "hidden"
+        ],
+        "cuisines": [
+          "italian"
+        ],
+        "music": "any"
+      },
+      "avoid": {
+        "dinner": [
+          "Bar Remo"
+        ]
+      },
+      "better": {
+        "dinner": [
+          "Bocca di Lupo"
+        ]
+      },
       "notes": "Bar Remo is a loud Regent St corner (Mayfair address, labelled Carnaby): not chilled, not hidden, not intimate. Most alternatives were outside Soho."
     },
     {
@@ -16,9 +41,34 @@
       "round": "QA round 1, 13 Dec 2026",
       "brief": "Friends (6), central, Japanese, dancing to R&B",
       "founderScore": 3,
-      "answers": { "date": "2026-12-19", "start": "19:00", "area": "region:central", "transport": "tube", "group": "friends", "partySize": 6, "kind": "full", "budget": 2, "energy": "dancing", "vibes": ["rooftop"], "cuisines": ["japanese"], "music": "rnb-hiphop" },
-      "avoid": { "dinner": ["Elysee"] },
-      "better": { "dinner": ["Aqua Kyoto"] },
+      "answers": {
+        "date": "2026-12-19",
+        "start": "19:00",
+        "area": "region:central",
+        "transport": "tube",
+        "group": "friends",
+        "partySize": 6,
+        "kind": "full",
+        "budget": 2,
+        "energy": "dancing",
+        "vibes": [
+          "rooftop"
+        ],
+        "cuisines": [
+          "japanese"
+        ],
+        "music": "rnb-hiphop"
+      },
+      "avoid": {
+        "dinner": [
+          "Elysee"
+        ]
+      },
+      "better": {
+        "dinner": [
+          "Aqua Kyoto"
+        ]
+      },
       "notes": "Greek Elysée was the only dinner (the rooftop rule left nothing else) and the summary still said Japanese. Only 1 hr of drinks before dancing. R&B at The Social not confirmed."
     },
     {
@@ -26,9 +76,40 @@
       "round": "QA round 1, 13 Dec 2026",
       "brief": "Celebration (8), Mayfair, steak, top budget, house music",
       "founderScore": 5,
-      "answers": { "date": "2026-12-19", "start": "20:00", "area": "mayfair", "transport": "cab", "group": "celebration", "partySize": 8, "kind": "full", "budget": 4, "energy": "dancing", "vibes": ["aesthetic"], "cuisines": ["steak"], "music": "house-electronic" },
-      "avoid": { "club": ["Fabric"], "drinks": ["The Coburg Bar"] },
-      "better": { "club": ["Maddox Club"], "drinks": ["Connaught Bar"] },
+      "answers": {
+        "date": "2026-12-19",
+        "start": "20:00",
+        "area": "mayfair",
+        "transport": "cab",
+        "group": "celebration",
+        "partySize": 8,
+        "kind": "full",
+        "budget": 4,
+        "energy": "dancing",
+        "vibes": [
+          "aesthetic"
+        ],
+        "cuisines": [
+          "steak"
+        ],
+        "music": "house-electronic"
+      },
+      "avoid": {
+        "club": [
+          "Fabric"
+        ],
+        "drinks": [
+          "The Coburg Bar"
+        ]
+      },
+      "better": {
+        "club": [
+          "Maddox Club"
+        ],
+        "drinks": [
+          "Connaught Bar"
+        ]
+      },
       "notes": "Fabric is in Clerkenwell and a warehouse club, not a glamorous Mayfair celebration. The Coburg Bar takes no bookings but showed 'Book a table'; risky to walk in with 8. Walking time shown although Cab was chosen."
     },
     {
@@ -36,9 +117,26 @@
       "round": "QA round 1, 13 Dec 2026",
       "brief": "Work drinks (10), Covent Garden, pub",
       "founderScore": 7,
-      "answers": { "date": "2026-12-17", "start": "18:00", "area": "covent-garden", "transport": "walk", "group": "work", "partySize": 10, "kind": "drinks", "budget": 1, "energy": "pub", "vibes": [], "cuisines": [], "music": "any" },
+      "answers": {
+        "date": "2026-12-17",
+        "start": "18:00",
+        "area": "covent-garden",
+        "transport": "walk",
+        "group": "work",
+        "partySize": 10,
+        "kind": "drinks",
+        "budget": 1,
+        "energy": "pub",
+        "vibes": [],
+        "cuisines": [],
+        "music": "any"
+      },
       "avoid": {},
-      "better": { "drinks": ["Mr Fogg's Tavern"] },
+      "better": {
+        "drinks": [
+          "Mr Fogg's Tavern"
+        ]
+      },
       "notes": "Good pick. Only fault: a pub tagged glamorous."
     },
     {
@@ -46,9 +144,32 @@
       "round": "QA round 1, 13 Dec 2026",
       "brief": "Just me, Soho, drinks with live music",
       "founderScore": 4,
-      "answers": { "date": "2026-12-15", "start": "20:00", "area": "soho", "transport": "walk", "group": "solo", "partySize": 1, "kind": "drinks", "budget": 2, "energy": "chilled", "vibes": ["live-music"], "cuisines": [], "music": "any" },
-      "avoid": { "drinks": ["Cahoots"] },
-      "better": { "drinks": ["Ain't Nothin But"] },
+      "answers": {
+        "date": "2026-12-15",
+        "start": "20:00",
+        "area": "soho",
+        "transport": "walk",
+        "group": "solo",
+        "partySize": 1,
+        "kind": "drinks",
+        "budget": 2,
+        "energy": "chilled",
+        "vibes": [
+          "live-music"
+        ],
+        "cuisines": [],
+        "music": "any"
+      },
+      "avoid": {
+        "drinks": [
+          "Cahoots"
+        ]
+      },
+      "better": {
+        "drinks": [
+          "Ain't Nothin But"
+        ]
+      },
       "notes": "No live music at Cahoots on a Tuesday, and it's a group-focused table-booking bar. Ain't Nothin' But has live blues nightly and bar seating."
     },
     {
@@ -56,9 +177,34 @@
       "round": "QA round 1, 13 Dec 2026",
       "brief": "Friends (4), Shoreditch, Indian, cheap",
       "founderScore": 3,
-      "answers": { "date": "2026-12-18", "start": "19:00", "area": "shoreditch", "transport": "tube", "group": "friends", "partySize": 4, "kind": "dinner-drinks", "budget": 1, "energy": "buzzy", "vibes": ["hidden"], "cuisines": ["indian"], "music": "any" },
-      "avoid": { "dinner": ["Pizza Pilgrims Shoreditch"] },
-      "better": { "dinner": ["Gunpowder"] },
+      "answers": {
+        "date": "2026-12-18",
+        "start": "19:00",
+        "area": "shoreditch",
+        "transport": "tube",
+        "group": "friends",
+        "partySize": 4,
+        "kind": "dinner-drinks",
+        "budget": 1,
+        "energy": "buzzy",
+        "vibes": [
+          "hidden"
+        ],
+        "cuisines": [
+          "indian"
+        ],
+        "music": "any"
+      },
+      "avoid": {
+        "dinner": [
+          "Pizza Pilgrims Shoreditch"
+        ]
+      },
+      "better": {
+        "dinner": [
+          "Gunpowder"
+        ]
+      },
       "notes": "Pizza for Indian; none of the 5 dinner options were Indian. A chain pub as a hidden gem. Some drinks alternatives in Borough and Islington."
     },
     {
@@ -66,9 +212,42 @@
       "round": "QA round 1, 13 Dec 2026",
       "brief": "Date night, Marylebone, French, rooftop, by cab",
       "founderScore": 2,
-      "answers": { "date": "2026-12-19", "start": "19:30", "area": "marylebone", "transport": "cab", "group": "date", "partySize": 2, "kind": "dinner-drinks", "budget": 3, "energy": "chilled", "vibes": ["rooftop", "aesthetic"], "cuisines": ["french"], "music": "any" },
-      "avoid": { "dinner": ["Elysee"], "drinks": ["GŎNG Bar", "GONG Bar"] },
-      "better": { "dinner": ["Orrery"], "drinks": ["Nest"] },
+      "answers": {
+        "date": "2026-12-19",
+        "start": "19:30",
+        "area": "marylebone",
+        "transport": "cab",
+        "group": "date",
+        "partySize": 2,
+        "kind": "dinner-drinks",
+        "budget": 3,
+        "energy": "chilled",
+        "vibes": [
+          "rooftop",
+          "aesthetic"
+        ],
+        "cuisines": [
+          "french"
+        ],
+        "music": "any"
+      },
+      "avoid": {
+        "dinner": [
+          "Elysee"
+        ],
+        "drinks": [
+          "GŎNG Bar",
+          "GONG Bar"
+        ]
+      },
+      "better": {
+        "dinner": [
+          "Orrery"
+        ],
+        "drinks": [
+          "Nest"
+        ]
+      },
       "notes": "Greek, lively, £30–60 Elysée in Fitzrovia for a chilled French £100–175 date in Marylebone, with no other dinner options. Drinks at the Shard."
     },
     {
@@ -76,10 +255,127 @@
       "round": "QA round 1, 13 Dec 2026",
       "brief": "Friends (5), Brixton, Latin American, chart music",
       "founderScore": 4,
-      "answers": { "date": "2026-12-19", "start": "20:00", "area": "brixton", "transport": "walk", "group": "friends", "partySize": 5, "kind": "full", "budget": 1, "energy": "dancing", "vibes": [], "cuisines": ["latin"], "music": "chart-party" },
-      "avoid": { "dinner": ["Okan"], "club": ["Phonox"] },
-      "better": { "dinner": ["Arepa & Co"], "club": ["Dogstar"] },
+      "answers": {
+        "date": "2026-12-19",
+        "start": "20:00",
+        "area": "brixton",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 5,
+        "kind": "full",
+        "budget": 1,
+        "energy": "dancing",
+        "vibes": [],
+        "cuisines": [
+          "latin"
+        ],
+        "music": "chart-party"
+      },
+      "avoid": {
+        "dinner": [
+          "Okan"
+        ],
+        "club": [
+          "Phonox"
+        ]
+      },
+      "better": {
+        "dinner": [
+          "Arepa & Co"
+        ],
+        "club": [
+          "Dogstar"
+        ]
+      },
       "notes": "Japanese for Latin American. Phonox plays house and techno, not chart, and was the only club offered."
+    },
+    {
+      "id": "grid-dancing-b1",
+      "round": "Spec 7.2 grid, 15 Dec 2026",
+      "brief": "Friends, Shoreditch, drinks only, Dancing, £ — a late DJ bar",
+      "answers": {
+        "date": "2026-12-18",
+        "start": "20:00",
+        "area": "shoreditch",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [
+          "any"
+        ],
+        "music": "any",
+        "vibes": [],
+        "kind": "drinks",
+        "budget": 1,
+        "energy": "dancing"
+      },
+      "notes": "From the spec 7.2 energy x budget grid. Passes when every drinks or late stop is the kind of venue the grid names (the 'right kind of venue (7.2)' check)."
+    },
+    {
+      "id": "grid-dancing-b4",
+      "round": "Spec 7.2 grid, 15 Dec 2026",
+      "brief": "Friends of 6, Shoreditch, full night, Dancing, ££££ — drinks at a buzzy bar, then a proper club",
+      "answers": {
+        "date": "2026-12-18",
+        "start": "20:00",
+        "area": "shoreditch",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 6,
+        "cuisines": [
+          "any"
+        ],
+        "music": "any",
+        "vibes": [],
+        "kind": "full",
+        "budget": 4,
+        "energy": "dancing"
+      },
+      "notes": "From the spec 7.2 energy x budget grid. Passes when every drinks or late stop is the kind of venue the grid names (the 'right kind of venue (7.2)' check)."
+    },
+    {
+      "id": "grid-chilled-b3",
+      "round": "Spec 7.2 grid, 15 Dec 2026",
+      "brief": "Date night, Mayfair, drinks only, Chilled, £££ — a hotel or rooftop cocktail bar",
+      "answers": {
+        "date": "2026-12-18",
+        "start": "20:00",
+        "area": "mayfair",
+        "transport": "walk",
+        "group": "date",
+        "partySize": 2,
+        "cuisines": [
+          "any"
+        ],
+        "music": "any",
+        "vibes": [],
+        "kind": "drinks",
+        "budget": 3,
+        "energy": "chilled"
+      },
+      "notes": "From the spec 7.2 energy x budget grid. Passes when every drinks or late stop is the kind of venue the grid names (the 'right kind of venue (7.2)' check)."
+    },
+    {
+      "id": "grid-pub-b1",
+      "round": "Spec 7.2 grid, 15 Dec 2026",
+      "brief": "Friends, Soho, drinks only, Pub, £ — a proper pub",
+      "answers": {
+        "date": "2026-12-18",
+        "start": "20:00",
+        "area": "soho",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [
+          "any"
+        ],
+        "music": "any",
+        "vibes": [],
+        "kind": "drinks",
+        "budget": 1,
+        "energy": "pub"
+      },
+      "notes": "From the spec 7.2 energy x budget grid. Passes when every drinks or late stop is the kind of venue the grid names (the 'right kind of venue (7.2)' check)."
     }
   ]
 }

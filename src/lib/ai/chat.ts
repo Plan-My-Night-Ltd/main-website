@@ -24,6 +24,7 @@ import {
 } from "@/lib/plan/answers";
 import { buildPlan, fitsAfter, type Curated, type Plan } from "@/lib/plan/build";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
+import { serviceSupabase } from "@/lib/supabase/service";
 import { findVenuesByName, getArea, getVenue, listAreas, planCandidates } from "@/lib/venues";
 
 // The chat on the plan page. The guest asks for changes ("more of a lads' night",
@@ -218,7 +219,12 @@ function validArea(v: unknown): string | undefined {
 
 /** Answers with the overrides a tool asked for, checked. Unknown values are dropped. */
 function withChanges(answers: Answers, changes: Input): Answers {
-  const merged: Record<string, unknown> = { ...answers, swaps: undefined };
+  // A new start or date drops any booking times moved by hand (spec 13.6).
+  const merged: Record<string, unknown> = {
+    ...answers,
+    swaps: undefined,
+    times: changes.start !== undefined || changes.date !== undefined ? undefined : answers.times,
+  };
   for (const [k, v] of Object.entries(changes)) {
     if (k === "area") {
       const area = validArea(v);
@@ -228,6 +234,50 @@ function withChanges(answers: Answers, changes: Input): Answers {
   }
   if (changes.group && changes.group !== "solo" && answers.group === "solo" && changes.partySize === undefined) merged.partySize = 2;
   return normalizeAnswers(merged) ?? answers;
+}
+
+/**
+ * Which stops a change of answers should re-pick (D-48). The time, date, travel and party
+ * size keep every venue (any that no longer fits is replaced anyway); cuisine only touches
+ * dinner, music only the late stop; budget, area, energy, vibe or who's coming re-pick all.
+ * A new kind of night keeps the stops it still has.
+ */
+function stopsToRepick(from: Answers, to: Answers): Set<Stop> {
+  const same = (k: keyof Answers) => JSON.stringify(from[k]) === JSON.stringify(to[k]);
+  if (!(["budget", "area", "energy", "vibes", "group"] as const).every(same)) return new Set(stopOrder);
+  const out = new Set<Stop>();
+  if (!same("cuisines")) out.add("dinner");
+  if (!same("music")) out.add("club");
+  return out;
+}
+
+/**
+ * The guest's saved night follows the change rather than a second copy appearing in My
+ * nights (D-48). If they'd already saved a night with the new answers, that one stays and
+ * the old row goes.
+ */
+async function moveSavedNight(userId: string, fromKey: string, to: Answers): Promise<void> {
+  const db = serviceSupabase();
+  if (!db || !userId) return;
+  const toKey = searchKey(to);
+  const { data: existing } = await db.from("saved_plans").select("id").eq("user_id", userId).eq("search_key", toKey).maybeSingle();
+  if (existing) {
+    await db.from("saved_plans").delete().eq("user_id", userId).eq("search_key", fromKey);
+    return;
+  }
+  const { error } = await db
+    .from("saved_plans")
+    .update({
+      search_key: toKey,
+      plan_key: encodeAnswers(to),
+      answers: to,
+      night_date: to.date,
+      area: to.area,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("user_id", userId)
+    .eq("search_key", fromKey);
+  if (error) console.error("[chat] couldn't move the saved night", error.message);
 }
 
 class Session {
@@ -307,10 +357,28 @@ class Session {
     const before = searchKey(this.answers);
     const next = Object.keys(changes).length ? withChanges(this.answers, changes) : { ...this.answers };
     const changedAnswers = searchKey(next) !== before;
-    // New answers get Claude's usual curation first; the chat's own picks then sit on top.
-    if (changedAnswers) await curateNight(this.userId, next, 8000);
 
+    // A small change keeps the venues it doesn't touch (D-48): a new start time keeps the
+    // whole night, a new cuisine only re-picks dinner. Each kept venue is pinned as a swap;
+    // one that no longer fits (closed at the new time, say) drops out below.
     const swaps: Partial<Record<Stop, string>> = changedAnswers ? {} : { ...this.answers.swaps };
+    const repick = changedAnswers ? stopsToRepick(this.answers, next) : new Set<Stop>();
+    const keptReasons: Record<string, string> = {};
+    const oldCuration = changedAnswers ? await cachedCuration(this.userId, this.answers) : null;
+    if (changedAnswers) {
+      for (const s of this.shown.stops) {
+        if (!s.venue || repick.has(s.stop) || !next.stops.includes(s.stop)) continue;
+        swaps[s.stop] = s.venue.slug;
+        const reason = s.reason ?? oldCuration?.reasons?.[s.venue.slug];
+        if (reason) keptReasons[s.venue.slug] = reason;
+      }
+      const needsNewPicks = next.stops.some((stop) => !swaps[stop]);
+      // New answers get Claude's usual curation for the stops that change; the chat's own picks then sit on top.
+      if (needsNewPicks) await curateNight(this.userId, next, 8000);
+      else if (oldCuration) await saveCuration(this.userId, next, oldCuration);
+      if (Object.keys(keptReasons).length) await saveCuration(this.userId, next, { reasons: keptReasons });
+      await moveSavedNight(this.userId, before, next);
+    }
     for (const p of picks) if (next.stops.includes(p.stop)) swaps[p.stop] = p.slug;
     const pinned: Answers = { ...next, swaps: Object.keys(swaps).length ? swaps : undefined };
 
