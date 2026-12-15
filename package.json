@@ -9,8 +9,9 @@
     "lint": "eslint",
     "import:venues": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/import-venues.mts",
     "enrich:booking": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/enrich-booking.mts",
+    "eval:plans": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/eval-recommendations.mts",
     "fetch:instagram": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/fetch-instagram.mts",
-    "tag:venues": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/tag-venues.mts"
+    "tag:venues": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/tag-venues.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

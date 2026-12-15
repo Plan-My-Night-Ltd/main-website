@@ -5,7 +5,7 @@ import { sampleVenues } from "@/lib/data/sample-venues";
 import { weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
 import { cuisinePattern, impliedTags, maxHopKm, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
-import { areaRadiusKm, stopVenueType } from "@/lib/plan/build";
+import { rooftopStop, stopVenueType, wideAreaKm } from "@/lib/plan/build";
 import { authConfigured } from "@/lib/supabase/env";
 import { publicSupabase } from "@/lib/supabase/public";
 import type { Area, Venue, VenueType } from "@/lib/types";
@@ -24,7 +24,7 @@ export function getArea(slug: string): Area | undefined {
 }
 
 const baseColumns =
-  "slug, name, type, area_slug, address, lat, lng, nearest_tube, price_band, price_per_head_gbp, vibe_tags, auto_vibe_tags, music_tags, auto_music_tags, cuisine, fsq_categories, fsq_tastes, ai_tags, ai_music_tags, ai_setting, ai_summary, dress_code, door_policy, booking_url, booking_platform, accepts_reservations, popular_times, website_url, instagram_handle, description, rating, verified, source";
+  "slug, name, type, area_slug, address, lat, lng, nearest_tube, price_band, price_per_head_gbp, vibe_tags, auto_vibe_tags, music_tags, auto_music_tags, cuisine, fsq_categories, fsq_tastes, ai_tags, ai_music_tags, ai_setting, ai_summary, ai_tagged_at, dress_code, door_policy, booking_url, booking_platform, accepts_reservations, popular_times, website_url, instagram_handle, description, rating, verified, source";
 
 let columns: Promise<string> | undefined;
 
@@ -61,6 +61,7 @@ type VenueRow = {
   ai_music_tags: string[];
   ai_setting: string | null;
   ai_summary: string | null;
+  ai_tagged_at: string | null;
   dress_code: string | null;
   door_policy: string | null;
   booking_url: string | null;
@@ -140,8 +141,7 @@ export async function venueCountsByArea(): Promise<Map<string, number>> {
   return counts;
 }
 
-// Each later stop can be up to maxHopKm from the one before, so a three-stop
-// night can end this far from the chosen area's centre.
+// How many venues per stop come back from the database for build.ts to filter and rank.
 const candidatesPerStop = 100;
 
 /** Venues whose name contains `query`, best-rated first. Hours included. For the plan chat. */
@@ -171,7 +171,8 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
     ? {
         p_lat: centre.lat,
         p_lng: centre.lng,
-        p_radius_km: areaRadiusKm + maxHopKm[answers.transport] * (answers.stops.length - 1),
+        // Every stop is in the area; the margin covers the wider look when nothing fits.
+        p_radius_km: wideAreaKm + maxHopKm[answers.transport],
       }
     : region
       ? {
@@ -192,7 +193,9 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
             p_vibes: tags,
             p_music: wantedMusic(answers, stop),
             p_cuisine: stop === "dinner" ? cuisinePattern(answers) : null,
-            p_limit: candidatesPerStop,
+            // A cuisine only adds points in SQL, so a wider pool makes sure every
+            // matching restaurant nearby gets through to the engine's cuisine filter (L-001).
+            p_limit: stop === "dinner" && cuisinePattern(answers) ? candidatesPerStop * 3 : candidatesPerStop,
             ...where,
           })
           .select(`${await listColumns()}, venue_hours (weekday, opens, closes)`);
@@ -202,9 +205,9 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
       }),
   );
   const extra = await Promise.all([
-    // Rooftops are few, so a "Rooftop" night fetches every one rather than hoping
-    // they make the scored top 100; build.ts then offers only rooftops.
-    answers.vibes.includes("rooftop") ? rooftopVenues(answers.stops.filter((s) => s !== "club" && (!only || only.includes(s)))) : [],
+    // Rooftops are few, so a "Rooftop" night fetches every one for the stop it applies
+    // to, rather than hoping they make the scored top 100; build.ts then offers only rooftops.
+    rooftopStop(answers) ? rooftopVenues([rooftopStop(answers)!].filter((s) => !only || only.includes(s))) : [],
     // The guest's swaps (from the page or the chat) may be outside the scored list.
     swapVenues(answers, lists.flat()),
   ]);
@@ -228,7 +231,7 @@ async function rooftopVenues(stops: Stop[]): Promise<Venue[]> {
         'fsq_tastes.ov.{rooftop,"roof garden","roof terrace","rooftop bar","great rooftop"}',
         "name.ilike.*roof*",
         "name.ilike.*sky*",
-        'fsq_categories.ov.{"Rooftop Bar"}',
+        'fsq_categories.ov.{"Rooftop Bar","Roof Deck"}',
         "address.ilike.*floor*",
         "address.ilike.*shard*",
         "address.ilike.*fenchurch*",
@@ -255,7 +258,21 @@ async function swapVenues(answers: Answers, have: Venue[]): Promise<Venue[]> {
   return data.map(toVenue);
 }
 
+/**
+ * A venue's tags: hand tags, plus Claude's tags once Claude has tagged it, or else the
+ * keyword tags from the import. Claude's replace the keyword ones, which are crude
+ * ("lounge" made 97 pubs glamorous). A hand tag written "-glamorous" blocks that tag.
+ * (LEARNINGS.md, L-004.)
+ */
+function tagsOf(hand: string[], keyword: string[], ai: string[] | null, aiTagged: boolean): string[] {
+  const blocked = new Set(hand.filter((t) => t.startsWith("-")).map((t) => t.slice(1)));
+  const all = [...hand.filter((t) => !t.startsWith("-")), ...(aiTagged ? (ai ?? []) : keyword)];
+  return [...new Set(all.filter((t) => !blocked.has(t)))];
+}
+
 function toVenue(r: VenueRow): Venue {
+  const aiTagged = r.ai_tagged_at != null;
+  const vibes = tagsOf(r.vibe_tags, r.auto_vibe_tags, r.ai_tags, aiTagged);
   return {
     slug: r.slug,
     name: r.name,
@@ -270,16 +287,9 @@ function toVenue(r: VenueRow): Venue {
     pricePerHeadGbp: r.price_per_head_gbp ?? undefined,
     // "views" only counts with real evidence of a rooftop or high floor; Foursquare's
     // "scenic views" taste alone tagged pubs and cafés with no view at all.
-    vibeTags: [
-      ...new Set([
-        ...r.vibe_tags.filter((t) => t !== "views"),
-        ...r.auto_vibe_tags.filter((t) => t !== "views"),
-        ...(r.ai_tags ?? []).filter((t) => t !== "views"),
-        ...(rooftopEvidence(r) ? ["views"] : []),
-      ]),
-    ],
+    vibeTags: [...vibes.filter((t) => t !== "views"), ...(rooftopEvidence(r) ? ["views"] : [])],
     rooftop: rooftopEvidence(r),
-    musicTags: [...new Set([...r.music_tags, ...r.auto_music_tags, ...(r.ai_music_tags ?? [])])],
+    musicTags: tagsOf(r.music_tags, r.auto_music_tags, r.ai_music_tags, aiTagged),
     categories: r.fsq_categories,
     tastes: r.fsq_tastes ?? [],
     aiSetting: r.ai_setting && r.ai_setting !== "unknown" ? (r.ai_setting as Venue["aiSetting"]) : undefined,
@@ -314,6 +324,7 @@ const highUp =
  * rooftop category or taste, or "rooftop" / a high floor in the name or address.
  */
 function rooftopEvidence(r: VenueRow): boolean {
+  if (r.vibe_tags.includes("-views")) return false; // blocked by hand
   return (
     r.vibe_tags.includes("views") ||
     r.ai_setting === "rooftop" ||

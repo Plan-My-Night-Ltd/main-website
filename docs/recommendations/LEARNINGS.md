@@ -1,0 +1,199 @@
+# How PlanMyNights recommends venues: what we've learnt
+
+This file is the memory of the recommendation engine. Every round of testing adds to it, and every change to the engine, the venue tags or Claude's prompts should start here. The aim is simple: **the night we plan must match what the guest answered in the form.**
+
+Last updated: 15 Dec 2026, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
+
+## The loop
+
+1. **Test.** Someone plans real nights and scores them (the founder's sheet: brief, itinerary, score, what's wrong, a better venue).
+2. **Capture.** Each brief goes into [cases.json](cases.json) with the venues to avoid and the better ones suggested. Cases are never deleted. A case that no longer applies is marked `retired`, with the reason.
+3. **Reproduce.** `npm run eval:plans` replays every case through the real engine on the live venue data. A new failure should show up there before anyone fixes it.
+4. **Learn.** Add or extend a learning below: the evidence, the root cause in code or data, and the rule we now follow.
+5. **Fix and prove it.** Change the engine, the prompt or the data. Run `npm run eval:plans -- --record` and say what changed in the scoreboard. A fix that lowers the overall score is reverted or explained.
+6. **Correct the data.** Venue facts learnt in testing go into the corrections table, then into the database as hand-set values.
+
+Rules for editing this file: keep each learning short, write the rule as an instruction, and name the file it's enforced in. When a learning is fixed, keep it and set its status to Fixed, with the date and the scoreboard result.
+
+## How a plan is made today
+
+| Step | Where | What it does |
+| --- | --- | --- |
+| Venue data | `scripts/import-venues.mts` (monthly) | Imports the top-rated restaurants, bars and clubs per area from Foursquare. Tags each venue with **keyword rules** on Foursquare's categories and "tastes" (`auto_vibe_tags`, `auto_music_tags`). Labels its area as the **nearest area centre**. |
+| AI tags | `scripts/tag-venues.mts` | Claude reads each venue and adds `ai_tags`, `ai_music_tags`, `ai_setting` (rooftop, basement…), `ai_price_band` and `ai_summary`. **Only 20 of 2,860 venues have been through it.** |
+| Shortlist | `plan_candidates()` SQL (migration `20261205000000_ai_price.sql`), `planCandidates()` in `src/lib/venues.ts` | Up to 100 venues per stop (300 for a dinner with a cuisine). Hard filters: venue type, open that weekday, price band (the guest's level or one below), within 1.8 km of the area plus one hop. Cuisine, vibe and music only add points here; the engine applies the musts next. |
+| Ranking | `rankForStop()` and `score()` in `src/lib/plan/build.ts` | Musts, in order: in the area (1.3 km of the centre) with each leg in reach (0.8 km walking, 2 km Tube, 3 km cab), open long enough, **cuisine on the main cuisine**, no fast food for dinner, **rooftop only at its one stop**, the exact budget level when any fits. If nothing fits, it looks out to 1.8 km (not when walking) and says so in a note. Then one additive score: tags +3/+2, music +8 (a club without it −6), price, rating, distance from the area centre and the last stop, booking signals. |
+| Claude | `src/lib/ai/curate.ts` (signed-in guests) | Picks each stop from a shortlist: the top 8 plus 6 at random from the next 40. Its prompt starts with the musts (cuisine, area, music promises, occasion), then who's coming, energy, vibes, budget and group size. Stored picks are keyed `v3`. |
+| Checks | `buildPlan()` | Claude's pick is used only if it's in the ranked list for that stop; otherwise the top-scored venue is used. |
+
+## What each answer must guarantee
+
+This is the contract the engine owes the guest. **Must** = never broken (when nothing fits, say so honestly; never quietly break it). **Should** = ranks higher. "Today" is how the engine behaves now.
+
+| Answer | Must | Should | Today |
+| --- | --- | --- | --- |
+| Area | Every stop in the chosen neighbourhood. For Anywhere central, one cluster of stops. | Same street or Tube between stops. | Every stop within 1.3 km of the centre, nearer ranking higher; a note when it has to look wider. Area *labels* still come from the nearest area centre (Mayfair venues show as Carnaby). ✓ engine, ✗ labels |
+| Getting around | Each leg ≤ 10 min walking, ≤ 15 min by Tube or cab. The time is shown for the mode chosen. | | Hops up to 0.8/2/3 km. Cab legs show as cab (walk only next door). ~ |
+| Who's coming | Date: somewhere you can talk, not loud. Just me: bar seating, not a group-booking bar. Celebration: a sense of occasion, takes bookings. Work: bookable for groups. | Matching tags. | Tags only add points, and the tags are unreliable (L-004). ✗ |
+| Party size | 6 or more: takes bookings and has room. | | Booking data only nudges the score. Known for 563 of 2,860 venues. ✗ |
+| Kind of night | The stops asked for, in order. | | ✓ |
+| Budget | Price band = the level chosen (one below only when nothing at the level fits). | | ✓ The exact level when any fits. 469 venues have no price at all. |
+| Energy | Chilled = conversation level. Pub = a proper pub. Dancing = a DJ or dance floor at the late stop. | | Tags only. ~ |
+| Vibe: Rooftop | A rooftop at the stop where it makes sense (drinks, if the night has drinks). | | ✓ The drinks stop, or dinner on a dinner-only night, after cuisine. |
+| Vibe: Hidden gem | Never a chain or a famous name. | | Tag only; chains aren't known. ✗ |
+| Vibe: Live music | Live music **on that night**. | | Any venue tagged live music, from keywords. ✗ |
+| Vibe: Aesthetic | A design-led room. | | Tag only, and "glamorous" also counts. ~ |
+| Cuisine | The dinner's **main** cuisine is one asked for. If none is nearby, widen the area or say so. Never claim a cuisine the venue doesn't serve. | | ✓ A must on the main cuisine; a note when none fits. Limited by data: missing venues and 190 restaurants with no specific cuisine. |
+| Music | The club plays that music **that night**. | Alternatives for the late stop. | 21 of 120 clubs have any music tag. ✗ |
+| Date and time | Open on arrival for the whole stop. Stop lengths per spec 7.3. | | ✓ |
+| Energy + budget (spec 7.2) | Dancing band 1 → a late DJ bar, not a club; band 3–4 with 4+ → a club. Chilled band 3 → a hotel or rooftop cocktail bar. Pub band 1 → a proper pub. | | The late stop is always a club. ✗ (L-013) |
+
+## Learnings
+
+### L-001 Cuisine is a must, and nothing may override it
+- **Evidence:** 4 of 6 dinners had the wrong cuisine: Greek for Japanese (T2), Greek for French (T7), pizza for Indian (T6), Japanese for Latin American (T8). In T2 and T7 Elysée was the only dinner offered. Claude's own picks on 13 Dec included Scott's (seafood) for a steak brief and Bao Noodle Shop (Taiwanese) for Indian.
+- **Root causes:**
+  1. Cuisine only adds points (`score()` in `build.ts`: +6 or −3; `plan_candidates()`: +6). A well-rated pizzeria near the centre beats a distant Indian.
+  2. The Rooftop rule runs first. "When any rooftop fits, only rooftops are offered" (`rankForStop()`), and Elysée (Greek, with a roof deck) is the only rooftop restaurant nearby. Cuisine never gets a say, and there are no alternatives.
+  3. Matching uses **any** Foursquare category, not the main one, so a "Bar and Grill" counts as steak.
+  4. Claude's prompt (`curateSystem` in `curate.ts`) has no cuisine rule at all.
+  5. The patterns in `cuisineOptions` (`answers.ts`) miss cuisines: Latin American doesn't include arepa, Venezuelan, Colombian or Cuban.
+  6. The 100-venue SQL pool covers the whole hop radius, so few cuisine matches are near the area. In T6 the dinner shortlist was 7% Indian.
+- **Rule:** Cuisine is a hard filter on the restaurant's main cuisine (hand-set `cuisine`, else its first category). Apply it before vibes. If nothing matches in the area, widen the search one step and say so in a note. Never fall back to another cuisine silently. Claude's prompt must say the dinner must serve a cuisine asked for.
+- **Fix:** Engine (filter in `plan_candidates()` and `rankForStop()`), prompt (`curate.ts`), patterns (`answers.ts`), data (a main-cuisine column filled by AI tagging, L-004).
+- **Checks:** `cuisine (main)`, `shortlist mostly right cuisine`.
+- **Status:** Engine fixed 15 Dec (cuisine 2/6 → 6/6, shortlist 1/6 → 6/6): a must on the main cuisine before rooftop, a wider dinner pool, fuller patterns (arepa, okonomiyaki, Nepalese…), no fast food, Claude's prompt. When nothing fits the plan says so. Still open: the data (missing restaurants, a main-cuisine field from tagging).
+
+### L-002 "Area" means the neighbourhood the guest chose
+- **Evidence:** T7 Marylebone: dinner in Fitzrovia, drinks at the Shard. T3 Mayfair: club in Clerkenwell. "Or try" options in other areas (T1, T6, T7). Mayfair addresses labelled Carnaby (Bar Remo, The Windmill, Maddox Club).
+- **Root causes:** `inChosenArea()` accepts anything within 1.8 km of the centre. Later stops only need to be within a hop of the last stop: 5 km by cab, which is how T7 reached London Bridge. Area labels come from the nearest area centre (`nearest(areas…)` in `import-venues.mts`), so anything near Regent Street becomes "Carnaby".
+- **Rule:** Every stop is in the chosen neighbourhood (proposed: within 1.2 km of its centre, `nearKm` in the eval). For Anywhere central, keep all stops in one cluster. Each leg is at most 10 min walking or 15 min by Tube or cab. Take the area label from the postcode or address, not the nearest centre.
+- **Fix:** Engine (`build.ts`, `plan_candidates()`), data (relabel areas).
+- **Checks:** `in the area`, `leg time`, `shortlist mostly in area`.
+- **Status:** Engine fixed 15 Dec (in the area 12/16 → 16/16): every stop within 1.3 km of the centre, legs 0.8/2/3 km, ranking by distance to the centre, a wider look only when nothing fits and never when walking. Still open: area labels from postcodes, and per-area boundaries instead of one radius.
+- **Learnt while fixing:** widening for a cuisine can drag the whole night away (Test 8 went to a Clapham Taco Bell, then a 19-minute walk). Walking nights stay put and say so; fast food never counts as dinner.
+
+### L-003 The best match must be the top pick
+- **Evidence:** Ain't Nothin' But (live blues nightly) behind Cahoots (T5). Maddox Club behind Fabric (T3). Connaught Bar behind The Coburg Bar (T3).
+- **Root cause:** One additive score, where rating, being checked, booking signals and price can outweigh an answer that wasn't met. Fabric beats Maddox because Fabric has a house-music tag and Maddox has no music tags (a data gap), and a cab hop out of the area barely costs points.
+- **Rule:** Rank in tiers. First the musts (L-001, L-002, budget, open). Then the number of the guest's answers the venue meets (area, cuisine, energy, each vibe, music, occasion, group size). Only then quality (rating, checked, popularity) and tie-breakers.
+- **Fix:** Engine (`score()` and the SQL order).
+- **Checks:** `not a rejected pick`, `founder's pick offered`.
+- **Status:** Partly fixed 15 Dec: musts now filter instead of scoring (L-001, L-002, L-007, L-010), and music counts double. Maddox Club and Connaught Bar now lead Test 3. A full tiered score is still to do once the tags can be trusted (L-004).
+
+### L-004 Vibe and occasion tags must be backed by evidence
+- **Evidence:** Chain pubs as hidden gems (T6). Loud Bar Remo tagged romantic for a chilled date (T1). Group-focused Cahoots for someone on their own (T5). Warehouse club Fabric as glamorous (T3). A pub tagged glamorous (T4).
+- **Root causes:**
+  1. Keyword rules on Foursquare's tastes (`vibeRules` in `import-venues.mts`) are crude. "Casual" makes a venue "relaxed" (Fabric), and "lounge" or "upscale" makes it "glamorous". Across the database: **619 venues are tagged glamorous (97 of 631 pubs)**, and **527 are tagged both relaxed and buzzy**.
+  2. Claude's tagging, which judges each venue properly, **has run on 20 of 2,860 venues**.
+  3. Tags only add up. A venue's tags are hand tags, keyword tags and AI tags combined (`toVenue()` in `venues.ts`), so a wrong keyword tag survives even after Claude or a person tags the venue properly. There's no way to say "not glamorous".
+  4. The vocabulary can't say what the founder checks: chain, solo-friendly, celebration-friendly, conversation-level noise, group capacity, main cuisine.
+- **Rule:** A venue gets a vibe or occasion tag only with evidence (reviews, listings, or Claude's confident knowledge). Claude's tags replace the keyword tags once a venue is AI-tagged, and hand tags replace both. Chains are never hidden gems. Use `solo-friendly` for Just me and `celebration` for celebrations.
+- **Fix:** Data and engine. Extend `tag-venues.mts` (add chain, solo-friendly, celebration, noise level, group size, main cuisine; make tags replace rather than add), then **run it on every venue** (cost: run 50 first; the script prints the cost per 1,000). Add a way to block a tag by hand. Spec 7.5 lists the fields each answer relies on: `celebration_friendly`, `solo_friendly`, `energy`, `price_tier`, `cuisine`, `music_primary` and `music_secondary`, `late_licence_until`.
+- **Checks:** `vibe asked for`, plus the founder's avoid lists.
+- **Status:** Open. This is the biggest data fix.
+
+### L-005 Never promise music we can't confirm for that night
+- **Evidence:** Phonox (house and techno) for chart and party, and the only club offered (T8). Live music promised at Cahoots on a Tuesday, when there is none (T5). R&B at The Social unconfirmed (T2).
+- **Root causes:** Only **21 of 120 clubs** have any music tag, 14 of them "live-jazz". Tags don't depend on the night. "Live music" comes from keywords like "music" in Foursquare's tastes. Brixton has one club in our data, so there was no alternative.
+- **Rule:** Tag each club's music by day of the week, from listings. Promise live music only when it's listed for that night; otherwise make no music promise. Always offer alternatives for the late stop; if there are none in the area, look one hop wider.
+- **Fix:** Data (a music-by-night source; see Decisions), prompt (no unconfirmed promises), engine (alternatives for the late stop).
+- **Checks:** `music`, `vibe asked for` (live music).
+- **Status:** Open. Needs a data source.
+
+### L-006 Stop timings
+- **Evidence:** Dinner is 2 hrs for 2, 6 and 8 people. Only 1 hr of drinks before dancing (T2, T3). The founder asks for spec 7.3: dinner 1.5 hrs for 2, 2 hrs for 3–5, 2.5 hrs for 6+; 1.5–2 hrs of drinks before dancing.
+- **Root causes:** On 11 Dec we chose whole hours, with dinner always 2 hrs (`stopEnd()` in `build.ts`). Drinks before dancing are 2 hrs unless the bar shuts sooner. Pubs closing at 11pm (The Windmill) give 1 hr, because the drinks stop only needs to be open 1 hr after arrival.
+- **Rule (spec 7.3, confirmed 15 Dec, replacing the whole-hour rule of 11 Dec):** dinner 1.5 hrs for 2, 2 hrs for 3–5, 2.5 hrs for 6+. Drinks before dancing 1.5–2 hrs, ending so the group reaches the late stop around 11pm, at a bar open at least 1.5 hrs after arrival. Drinks as the last stop "until late". The late stop until it closes. Travel on top; dinner starts at the chosen time.
+- **Checks:** `drinks before dancing`.
+- **Status:** Fixed 15 Dec (`dinnerMinutes()` and `stopEnd()` in `build.ts`). Still open: use `late_licence_until` (spec 5) once we hold it.
+
+### L-007 Budget means the level chosen
+- **Evidence:** Elysée (£30–60 a head) for a £100–175 date night (T7). Budget fitted at 15 of 16 venues otherwise.
+- **Root cause:** `withinBudget()` and the SQL always allow one level below.
+- **Rule:** The exact level when any venue at it fits; one below only when none does.
+- **Status:** Fixed 15 Dec. Open question: Foursquare's price tiers are per visit, ours are per night. For dinner and drinks under £50, only Foursquare's cheapest tier counts, which shuts out places like Dishoom (Test 6). Check the mapping in the next QA round.
+
+### L-008 Booking labels and travel mode must be true
+- **Evidence:** "Book a table" on The Coburg Bar, which takes no bookings (T3). Walking time shown although Cab was chosen (T3).
+- **Root causes:** The Coburg Bar has a `booking_url` from enrichment, and any booking URL shows "Book a table". `estimateTravel()` treats any leg under 1.2 km as a walk, by design.
+- **Rule:** Show "Walk-in only" when the venue takes no bookings, whatever links we hold. Show the mode the guest chose.
+- **Status:** Travel fixed 15 Dec: on Cab, only a hop of 300 m or less shows as a walk. Booking label still open (needs `accepts_reservations` to be right, L-004).
+
+### L-009 The right venues must be in our data
+- **Evidence:** 6 of the founder's 11 better venues aren't in our data: Bocca di Lupo, Aqua Kyoto, Gunpowder, Orrery, Arepa & Co (Brixton) and Dogstar.
+- **Root cause:** The import takes the top-rated 100 restaurants and bars and 50 clubs from Foursquare in a 700 m box around each area centre. Well-known places just outside the box, or that Foursquare rates lower, are missed. There's no "must have" list.
+- **Rule:** Keep a list of must-have venues (from testing and local knowledge), checked on every import. A venue a tester names as better is added within a week.
+- **Fix:** Data. A must-have list imported by name, and more result pages for restaurants.
+- **Check:** `founder's pick in our data`.
+- **Status:** Open.
+
+### L-010 Rooftop applies where it makes sense, and must find every rooftop
+- **Evidence:** In T2 and T7 the Rooftop rule left one dinner option (L-001). The founder's better pick, The Nest (Treehouse Hotel, a "Roof Deck"), is in our data but was never offered.
+- **Root causes:** Rooftop is forced on every non-club stop. The query that fetches all rooftops (`rooftopVenues()` in `venues.ts`) looks for the category "Rooftop Bar" but not "Roof Deck".
+- **Rule:** Rooftop applies to the drinks stop when the night has one, and to dinner only when it's just dinner. It never overrides cuisine. The rooftop query includes every rooftop category.
+- **Status:** Fixed 15 Dec (`rooftopStop()` in `build.ts`, "Roof Deck" in `rooftopVenues()`). The Nest is now offered in Test 7.
+
+### L-011 Claude is only as good as its shortlist and its rules
+- **Evidence:** Claude chose seafood for steak and Taiwanese for Indian (13 Dec curations).
+- **Rule:** Claude only ever sees venues that already meet every must (L-001, L-002, L-007). Its prompt lists every must, so it never trades one away for variety. When the curation rules or shortlist change, bump `curationKey` in `curate.ts` so old stored picks aren't reused.
+- **Status:** Fixed 15 Dec: the shortlist comes from the same must-filters, the prompt opens with the musts, and the key is `v3`. Not yet checked by the eval, which tests the engine without calling Claude; check in the next QA round.
+
+### L-012 Save and Upgrade cards (removed 14 Dec)
+- **Evidence:** Save cards suggested the wrong cuisine or area (T1, T5, T7). The Upgrade card offered a Fabric table for a glamorous celebration (T3); the T2 Upgrade card followed the rules.
+- **Rule:** If the cards come back, they obey every must above.
+- **Status:** Removed for launch.
+
+### L-013 The late stop and the drinks stop follow energy plus budget (spec 7.2)
+- **Evidence:** Spec 7.2 says the grid in spec section 3 "isn't being applied on the live site". Test 8 (Dancing, band 1) got Phonox, a club; the founder's better pick, Dogstar, is a late DJ bar, as the grid says.
+- **Rule:** Dancing band 1 → a late DJ bar, not a club. Band 2 → a mix of late DJ bars and clubs. Bands 3–4 → a club (with a table for 4+ when the Upgrade card returns). Chilled band 3 → a hotel or rooftop cocktail bar. Pub band 1 → a proper pub, not a cocktail bar. Buzzy band 1 → a lively bar; bands 3–4 → a lively rooftop or premium bar with a DJ.
+- **Fix:** Engine (the late stop may be a bar tagged dancing and open late; drinks-stop type from the grid), data (energy and late-licence fields, L-004).
+- **Status:** Open. Next engine round.
+
+## Venue corrections from testing
+
+What testers found out about real venues. Apply these as hand-set values (and blocked tags once L-004 allows it).
+
+| Venue | What we learnt | Source |
+| --- | --- | --- |
+| Bar Remo | Mayfair (2 Princes St), not Carnaby. Loud and busy on Regent St: not chilled, romantic or hidden. | QA1 T1 |
+| Elysée | Greek, lively. £30–60 a head. Fitzrovia. Not for a chilled date. | QA1 T2, T7 |
+| The Windmill (6–8 Mill St) | A Mayfair pub, not Carnaby. Good rooftop pick for groups. | QA1 T2 |
+| The Social | R&B and hip-hop nights not confirmed. Closes 1am. | QA1 T2 |
+| The Coburg Bar | Takes no bookings: walk-in only. Risky for groups. | QA1 T3 |
+| Connaught Bar | A better celebration pick than The Coburg Bar next door. | QA1 T3 |
+| Fabric | A warehouse club in Clerkenwell: not glamorous, not a Mayfair celebration. House is right. | QA1 T3 |
+| Maddox Club | Mayfair (Mill St), house music, a celebration club. | QA1 T3 |
+| Mr Fogg's Tavern | Good for groups of colleagues. Not glamorous. | QA1 T4 |
+| Cahoots | No live music on Tuesdays. A table-booking bar for groups, not solo. | QA1 T5 |
+| Ain't Nothin' But | Live blues every night, bar seating: solo-friendly. | QA1 T5 |
+| The Williams Ale & Cider House | Part of a chain: not a hidden gem. | QA1 T6 |
+| GŌNG Bar (the Shard) | London Bridge. Rooftop and aesthetic, but not for a Marylebone night. | QA1 T7 |
+| Phonox | House and techno, not chart and party. | QA1 T8 |
+| **To add** | Bocca di Lupo (Soho, Italian), Aqua Kyoto (Regent St, Japanese), Gunpowder Spitalfields (Indian), Orrery (Marylebone, French), Arepa & Co (Market Row, Brixton), Dogstar (Coldharbour Lane, Brixton, chart and party). | QA1 |
+
+## Decisions needed
+
+1. ~~Dinner length~~: spec 7.3 (decided 15 Dec).
+2. **What counts as "in the area".** Now 1.3 km from the centre (the eval checks 1.2 km). Per-area boundaries would be more accurate.
+3. **Budget mapping.** Foursquare's price tiers against our per-night bands (L-007).
+4. ~~Short cab hops~~: show cab, as the founder asked (15 Dec).
+5. **Music by night.** Where do club line-ups come from (venue websites, listings sites, or by hand for the launch areas)?
+6. **Rooftop.** Applied to the drinks stop when there is one (15 Dec); confirm in the next QA round.
+
+## Form bugs found in testing (not the engine)
+
+- The step counter jumps from "4 of 6" to "4 of 7" after choosing the kind of night.
+- The travel answer carries over from the previous plan.
+
+## What's working (keep it working)
+
+Budget fitted 15 of 16 venues. Pubs work well (T4, T8). Italian and steak dinners matched (T1, T3). Stops were close together in T2, T6 and T8. Cab times showed in T7.
+
+## Suggested order of fixes
+
+1. ~~**Engine musts (no new data)**~~: done 15 Dec, 60% → 81% (L-001, L-002, L-006, L-007, L-008 travel, L-010, L-011).
+2. **Engine round 2:** the spec 7.2 energy-plus-budget grid (L-013), honest booking labels (L-008), a full tiered score (L-003).
+3. **Data:** extend and run Claude tagging on all venues, with AI tags replacing keyword tags (L-004); add the must-have venues (L-009); relabel areas from postcodes (L-002); correct the venues above.
+4. **Music by night** once a source is chosen (L-005).
+5. **The next QA round** on the same 8 briefs plus new ones, scored the same way, to confirm the founder's average moves up from 4/10.

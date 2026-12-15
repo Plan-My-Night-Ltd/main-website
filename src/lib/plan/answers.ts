@@ -123,12 +123,12 @@ export const cuisineOptions: { value: Cuisine; label: string; pattern: string }[
   { value: "italian", label: "Italian", pattern: "italian|pizza|pasta|trattoria" },
   { value: "french", label: "French", pattern: "french|brasserie|bistro" },
   { value: "spanish", label: "Spanish", pattern: "spanish|tapas|basque" },
-  { value: "japanese", label: "Japanese", pattern: "japanese|sushi|ramen|izakaya|udon|yakitori" },
+  { value: "japanese", label: "Japanese", pattern: "japanese|sushi|ramen|izakaya|udon|yakitori|okonomiyaki|teppanyaki|robata|tempura|donburi" },
   { value: "chinese", label: "Chinese", pattern: "chinese|cantonese|sichuan|szechuan|dim sum|dumpling" },
-  { value: "indian", label: "Indian", pattern: "indian|curry|pakistani|sri lankan|bangladeshi" },
+  { value: "indian", label: "Indian", pattern: "indian|curry|pakistani|sri lankan|bangladeshi|nepal|tandoor|biryani|dosa" },
   { value: "middle-eastern", label: "Middle Eastern", pattern: "middle eastern|lebanese|turkish|persian|israeli|falafel|mediterranean" },
   { value: "asian", label: "Thai, Korean and more", pattern: "thai|korean|vietnamese|asian|malaysian|indonesian|filipino" },
-  { value: "latin", label: "Latin American", pattern: "mexican|peruvian|latin|brazilian|argentin|taco" },
+  { value: "latin", label: "Latin American", pattern: "mexican|peruvian|latin|brazilian|argentin|taco|arepa|venezuelan|colombian|cuban|empanada" },
   { value: "steak", label: "Steak and grill", pattern: "steak|grill|bbq|barbecue|churrasc" },
   { value: "seafood", label: "Seafood", pattern: "seafood|fish|oyster" },
 ];
@@ -242,8 +242,9 @@ export function cuisineLabel(a: Pick<Answers, "cuisines">): string {
   return a.cuisines.map((c) => cuisineOptions.find((o) => o.value === c)?.label ?? c).join(", ");
 }
 
-// How far one stop can be from the last, by how they're getting around.
-export const maxHopKm: Record<Transport, number> = { walk: 1.3, tube: 3, cab: 5 };
+// How far one stop can be from the last, by how they're getting around: about 12
+// minutes on foot, 15 by Tube or cab (docs/recommendations/LEARNINGS.md L-002).
+export const maxHopKm: Record<Transport, number> = { walk: 0.8, tube: 2, cab: 3 };
 
 // ---------- URL encoding ----------
 

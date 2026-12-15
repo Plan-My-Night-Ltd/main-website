@@ -46,3 +46,4 @@ next-env.d.ts
 
 # Last venue-tagging batch id (scripts/tag-venues.mts)
 scripts/.last-tag-batch
+scripts/.tag-results/
