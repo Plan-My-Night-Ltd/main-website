@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { removeSavedPlan } from "@/app/account/actions";
 import { AccountTabs } from "@/components/account-tabs";
 import { AreaTile } from "@/components/area-tile";
+import { DeleteAccount } from "@/components/delete-account";
 import { NightLine } from "@/components/night-line";
 import { button } from "@/components/ui";
 import { contactEmail } from "@/lib/contact";
@@ -208,15 +209,16 @@ export default async function AccountPage(props: PageProps<"/account">) {
 
       <YourLondon exploredCount={explored.size} total={areas.length} suggestions={suggestions} />
 
-      {contactEmail && (
-        <p className="mt-16 border-t border-line pt-6 text-sm text-ash">
+      <div className="mt-16 space-y-6 border-t border-line pt-6">
+        <p className="text-sm text-ash">
           Questions about a booking or your account?{" "}
           <a href={`mailto:${contactEmail}`} className="text-white/85 underline underline-offset-4 hover:text-white">
             Email us
           </a>
           .
         </p>
-      )}
+        <DeleteAccount />
+      </div>
     </div>
   );
 }

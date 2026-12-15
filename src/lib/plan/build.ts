@@ -72,19 +72,11 @@ export type PlannedStop = {
   note?: { line: string; venue?: Venue };
 };
 
-export type ExtraCard = {
-  kind: "upgrade" | "save";
-  stop: Stop;
-  venue: Venue;
-  line: string;
-};
-
 export type Plan = {
   answers: Answers;
   weekday: number;
   stops: PlannedStop[];
   intro?: string;
-  extra?: ExtraCard;
 };
 
 /** Claude's choices for a plan, from src/lib/ai/curate.ts. Every field is optional. */
@@ -93,12 +85,6 @@ export type Curated = {
   alternatives?: Partial<Record<Stop, string[]>>;
   reasons?: Record<string, string>; // venue slug -> why it suits this night
   intro?: string;
-  extra?: {
-    kind: "upgrade" | "save";
-    stop: Stop;
-    slug: string;
-    line: string;
-  } | null;
 };
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -406,13 +392,11 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
   const stops: PlannedStop[] = [];
   let prev: Venue | null = null;
   let clockNow = toMinutes(answers.start);
-  const rankedByStop = new Map<Stop, Ranked[]>();
 
   const order = stopOrder.filter((s) => answers.stops.includes(s));
   for (const [i, stop] of order.entries()) {
     const earliest = stop === "club" ? Math.max(clockNow, clubsFillFrom) : clockNow;
     const ranked = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight, answers.swaps?.[stop]);
-    rankedByStop.set(stop, ranked);
 
     const bySlug = (slug?: string) => (slug ? ranked.find((c) => c.v.slug === slug) : undefined);
     const pick = bySlug(answers.swaps?.[stop]) ?? bySlug(curated?.picks?.[stop]) ?? ranked[0];
@@ -444,66 +428,7 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
     clockNow = leave;
   }
 
-  const plan: Plan = { answers, weekday, stops, intro: curated?.intro };
-  // Claude saying "nothing worth offering" (extra: null) is respected; no Claude falls back to the rules.
-  plan.extra = curated?.extra === null ? undefined : (extraFromCurated(plan, curated, rankedByStop) ?? extraCard(plan, rankedByStop));
-  return plan;
-}
-
-// ---------- The optional card at the end: an upgrade, or a way to save ----------
-
-function extraFromCurated(plan: Plan, curated: Curated | undefined, ranked: Map<Stop, Ranked[]>): ExtraCard | undefined {
-  const e = curated?.extra;
-  if (!e) return undefined;
-  const current = plan.stops.find((s) => s.stop === e.stop)?.venue;
-  const venue = ranked.get(e.stop)?.find((c) => c.v.slug === e.slug)?.v;
-  // Same venue is only meaningful as a club table upgrade.
-  if (!current || !venue || (venue.slug === current.slug && !(e.kind === "upgrade" && e.stop === "club"))) return undefined;
-  return { kind: e.kind, stop: e.stop, venue, line: e.line };
-}
-
-/** Without Claude: offer a step up when the budget has room, otherwise a cheaper swap for the priciest stop. */
-function extraCard(plan: Plan, ranked: Map<Stop, Ranked[]>): ExtraCard | undefined {
-  const { answers } = plan;
-  const filled = plan.stops.filter((s) => s.venue);
-  if (filled.length === 0) return undefined;
-  const band = (v: Venue) => v.priceBand ?? answers.budget;
-  const rated = (c: Ranked) => (c.v.rating ?? 0) >= 8;
-  const people = answers.partySize;
-
-  const club = filled.find((s) => s.stop === "club");
-  if (club && people >= 4 && answers.budget >= 2) {
-    return {
-      kind: "upgrade",
-      stop: "club",
-      venue: club.venue!,
-      line: `Book a table at ${club.venue!.name}. Tables come with a minimum spend, and split ${people} ways it's often close to paying entry and buying rounds, with somewhere to sit and no queue. Ask the club for the minimum on your night.`,
-    };
-  }
-
-  if (answers.budget <= 2) {
-    for (const s of filled) {
-      const step = ranked.get(s.stop)?.find((c) => band(c.v) > band(s.venue!) && rated(c));
-      if (step)
-        return {
-          kind: "upgrade",
-          stop: s.stop,
-          venue: step.v,
-          line: `Worth pushing the boat out? ${step.v.name} is a step up for ${s.stop === "dinner" ? "dinner" : "drinks"}${step.v.rating ? `, rated ${step.v.rating.toFixed(1)} on Foursquare` : ""}.`,
-        };
-    }
-  }
-
-  const priciest = [...filled].sort((a, b) => band(b.venue!) - band(a.venue!))[0];
-  const cheaper = ranked.get(priciest.stop)?.find((c) => band(c.v) < band(priciest.venue!) && rated(c));
-  if (cheaper)
-    return {
-      kind: "save",
-      stop: priciest.stop,
-      venue: cheaper.v,
-      line: `Save a little: swap ${priciest.venue!.name} for ${cheaper.v.name}, a cheaper ${priciest.stop === "dinner" ? "table" : "bar"} that's still well rated.`,
-    };
-  return undefined;
+  return { answers, weekday, stops, intro: curated?.intro };
 }
 
 // ---------- The shortlist Claude chooses from ----------

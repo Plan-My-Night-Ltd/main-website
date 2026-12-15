@@ -8,8 +8,6 @@ export const eventKinds = [
   "signup_from_share",
   "calendar_add",
   "form_step",
-  "card_shown",
-  "card_tap",
   "route_open",
   "chat_open",
   "chat_send",

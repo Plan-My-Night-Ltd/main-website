@@ -174,7 +174,6 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
         note: s.note && { line: s.note.line, venue: s.note.venue && toClient(s.note.venue) },
       };
     }),
-    extra: plan.extra && { ...plan.extra, venue: toClient(plan.extra.venue) },
     booked: [...viewer.booked],
     favourites: viewer.favourites,
     signedIn: Boolean(viewer.user),

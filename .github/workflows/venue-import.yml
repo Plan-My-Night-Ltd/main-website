@@ -1,0 +1,33 @@
+# The monthly Foursquare import (scripts/import-venues.mts) for all 30 areas: new
+# venues, refreshed hours and details, Instagram handles, and closed or stale venues
+# unpublished. About 150 Premium calls, roughly $2.80. Runs at 06:00 UTC on the 15th;
+# "Run workflow" on the Actions tab runs it by hand.
+#
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+# FOURSQUARE_API_KEY, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+
+name: Monthly venue import
+
+on:
+  schedule:
+    - cron: "0 6 15 * *"
+  workflow_dispatch:
+
+concurrency: venue-import
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run import:venues -- --areas all
+        env:
+          FOURSQUARE_API_KEY: ${{ secrets.FOURSQUARE_API_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

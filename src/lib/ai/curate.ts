@@ -125,7 +125,6 @@ export async function saveCuration(userId: string, answers: Answers, patch: Cura
     alternatives: { ...current.alternatives, ...patch.alternatives },
     reasons: { ...current.reasons, ...patch.reasons },
     intro: patch.intro ?? current.intro,
-    extra: patch.extra === undefined ? current.extra : patch.extra,
   };
   await db
     .from("plan_curations")
@@ -263,8 +262,7 @@ Writing:
 - Each reason is one sentence of at most 22 words, to the guest ("you"), specific to the venue and to what they asked for. British English. No exclamation marks or hype words like "stunning" or "vibrant".
 - Use only facts in the venue's line. Only mention views, a roof or a terrace for a venue marked "ROOFTOP". Never invent dishes, prices, DJs, events or opening times.
 - Never say a venue suits the budget unless its price in the line is within it. Prefer venues with a known price; choose a "price unknown" one only when it's clearly the better fit.
-- intro: one sentence summing up the night, mentioning only the stops in the request.
-- extra: at most one optional card. "upgrade": a step up the guest might enjoy, either a pricier venue from the same stop's shortlist, or for dancing with four or more people, a table at the chosen club split between the group (use the club's own slug). "save": a well-rated, cheaper venue from the same stop's shortlist that keeps the night intact. line: one or two sentences, no invented prices. If nothing is worth offering, use kind "none" with an empty slug and line.`;
+- intro: one sentence summing up the night, mentioning only the stops in the request.`;
 
 function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Flags): string {
   const label = <T extends { value: string; label: string }>(list: T[], v: string) => list.find((o) => o.value === v)?.label ?? v;
@@ -321,19 +319,8 @@ function outputSchema(stops: Stop[]) {
           additionalProperties: false,
         },
       },
-      extra: {
-        type: "object",
-        properties: {
-          kind: { type: "string", enum: ["upgrade", "save", "none"] },
-          stop: { type: "string", enum: stops },
-          slug: { type: "string" },
-          line: { type: "string" },
-        },
-        required: ["kind", "stop", "slug", "line"],
-        additionalProperties: false,
-      },
     },
-    required: ["intro", "stops", "extra"],
+    required: ["intro", "stops"],
     additionalProperties: false,
   };
 }
@@ -341,7 +328,6 @@ function outputSchema(stops: Stop[]) {
 type Output = {
   intro: string;
   stops: { stop: Stop; pick: string; reason: string; alternatives: string[] }[];
-  extra: { kind: "upgrade" | "save" | "none"; stop: Stop; slug: string; line: string };
 };
 
 const tidy = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -357,11 +343,5 @@ function validate(out: Output, lists: Map<Stop, ShortlistEntry[]>): Curated {
     result.alternatives[s.stop] = (s.alternatives ?? []).filter((x) => allowed.has(x) && x !== s.pick).slice(0, 3);
   }
   result.intro = tidy(out.intro, 300) || undefined;
-  const e = out.extra;
-  const allowedExtra = new Set((lists.get(e?.stop) ?? []).map((x) => x.venue.slug));
-  result.extra =
-    e && e.kind !== "none" && allowedExtra.has(e.slug) && tidy(e.line, 400)
-      ? { kind: e.kind, stop: e.stop, slug: e.slug, line: tidy(e.line, 400) }
-      : null;
   return result;
 }

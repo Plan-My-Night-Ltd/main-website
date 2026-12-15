@@ -1,4 +1,4 @@
-import { placesConfigured, venuePhoto } from "@/lib/google/places";
+import { GooglePlacesError, placesConfigured, venuePhoto } from "@/lib/google/places";
 import { publicSupabase } from "@/lib/supabase/public";
 import { getVenue, usingSampleData } from "@/lib/venues";
 
@@ -18,7 +18,16 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/venue-photo
   const venue = await venueFor(slug);
   if (!venue) return none(keepSeconds);
 
-  const photo = await venuePhoto(venue);
+  let photo;
+  try {
+    photo = await venuePhoto(venue);
+  } catch (e) {
+    if (!(e instanceof GooglePlacesError)) throw e;
+    // Google refused or failed: say "no photo" now, but don't keep it, so the photo
+    // appears as soon as the key or Google is working again.
+    console.error(e.message);
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
   if (!photo) return none(keepSeconds);
   return Response.json(photo, { headers: { "Cache-Control": `public, max-age=${keepSeconds}, s-maxage=${keepSeconds}` } });
 }

@@ -3,6 +3,7 @@ import { isBookingPlatform } from "@/lib/booking/platforms";
 import { areas } from "@/lib/data/areas";
 import { sampleVenues } from "@/lib/data/sample-venues";
 import { weekdayOf } from "@/lib/format";
+import { instagramHandle } from "@/lib/instagram";
 import { cuisinePattern, impliedTags, maxHopKm, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
 import { areaRadiusKm, stopVenueType } from "@/lib/plan/build";
 import { authConfigured } from "@/lib/supabase/env";
@@ -291,7 +292,7 @@ function toVenue(r: VenueRow): Venue {
     acceptsReservations: r.accepts_reservations ?? undefined,
     popularTimes: r.popular_times ?? undefined,
     websiteUrl: r.website_url ?? undefined,
-    instagramHandle: r.instagram_handle?.replace(/^@/, "").trim() || undefined,
+    instagramHandle: instagramHandle(r.instagram_handle),
     description: r.description ?? r.ai_summary ?? describeFromCategories(r),
     rating: r.rating ?? undefined,
     verified: r.verified,

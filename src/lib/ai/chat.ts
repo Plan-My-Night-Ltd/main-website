@@ -199,7 +199,6 @@ function describePlan(plan: Plan, booked: Set<string> = new Set()): string {
     if (s.note) lines.push(`  Note shown to the guest: ${s.note.line}${s.note.venue ? ` [${s.note.venue.slug}]` : ""}`);
     if (s.alternatives.length) lines.push(`  Alternatives offered: ${s.alternatives.map((v) => `${v.name} [${v.slug}]`).join(", ")}`);
   }
-  if (plan.extra) lines.push("", `Extra card shown: ${plan.extra.kind}, ${plan.extra.line}`);
   return lines.join("\n");
 }
 

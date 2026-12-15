@@ -18,7 +18,7 @@ import { clock, friendlyTime, longDate, nightTotalLine } from "@/lib/format";
 import { encodeAnswers, impliedTags, stopLabel, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
 import { publishPlan, takeUpdate } from "@/lib/plan/handoff";
 import { browserSupabase } from "@/lib/supabase/client";
-import { retime, type ExtraCard, type TimedStop } from "@/lib/plan/build";
+import { retime, type TimedStop } from "@/lib/plan/build";
 import { googleCalendarUrl, nightEvent, outlookCalendarUrl, type CalendarStop } from "@/lib/plan/calendar";
 import type { Venue } from "@/lib/types";
 
@@ -46,7 +46,6 @@ export type PlanInit = {
   searchKey: string;
   weekday: number;
   stops: StopData[];
-  extra?: ExtraCard;
   booked: string[];
   favourites: string[]; // venue slugs the guest has hearted
   signedIn: boolean;
@@ -419,8 +418,6 @@ export function PlanItinerary() {
         })}
       </ol>
 
-      {init.extra && <ExtraCardView extra={init.extra} indexOf={indexOf} swapHref={swapHref} />}
-
       {filled.length > 0 && <NightEnd />}
 
       {init.chat && !confirmed && (
@@ -549,56 +546,6 @@ function BookingLink({ venue, answers, stop, planKey }: { venue: Venue; answers:
       {target.label}
       <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
     </OutboundLink>
-  );
-}
-
-// The one optional card at the end of the night: a step up, or a way to save. Shown
-// while the stop it's about is still on our pick.
-function ExtraCardView({
-  extra,
-  indexOf,
-  swapHref,
-}: {
-  extra: ExtraCard;
-  indexOf: (stop: Stop, slug: string) => number;
-  swapHref: (stop: Stop, slug: string) => string;
-}) {
-  const { chosen, selected, select, init, key, booked, confirmed } = usePlan();
-  const current = chosen.find((c) => c.stop === extra.stop)?.venue;
-  const locked = confirmed || (current ? booked.has(current.slug) : false);
-  const showing = Boolean(current) && (selected[extra.stop] ?? 0) === 0 && !locked;
-  useEffect(() => {
-    if (showing) logEvent("card_shown", init.planKey, { card: extra.kind });
-  }, [showing, init.planKey, extra.kind]);
-  if (!current || !showing) return null;
-  const tapped = () => logEvent("card_tap", key, { card: extra.kind });
-  const sameVenue = current.slug === extra.venue.slug;
-  const i = indexOf(extra.stop, extra.venue.slug);
-  return (
-    <aside className="mt-10 mb-12 max-w-xl rounded-2xl border border-line p-6 sm:p-8">
-      <p className="text-xs tracking-[0.3em] text-ash">{extra.kind === "upgrade" ? "MAKE IT BIGGER" : "SAVE A LITTLE"}</p>
-      <p className="mt-3 text-lg font-light">{extra.line}</p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        {sameVenue ? (
-          <BookingLink venue={extra.venue} stop={extra.stop} planKey={key} answers={init.answers} />
-        ) : i >= 0 ? (
-          <button
-            type="button"
-            onClick={() => {
-              tapped();
-              select(extra.stop, i);
-            }}
-            className={button.ghost}
-          >
-            Swap it in
-          </button>
-        ) : (
-          <Link href={swapHref(extra.stop, extra.venue.slug)} scroll={false} onClick={tapped} className={button.ghost}>
-            Swap it in
-          </Link>
-        )}
-      </div>
-    </aside>
   );
 }
 

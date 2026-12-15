@@ -9,13 +9,15 @@
 //
 // Each area is one box around its centre, searched best-rated first, so a few
 // calls get the places worth recommending and skip the long tail of stale and
-// unrated listings. Every call asks for opening hours, which makes it a Premium
-// call (about 1.9 cents): 5 calls an area, about $2.80 for all 30.
+// unrated listings. Every call asks for opening hours and social media, which makes
+// it a Premium call (about 1.9 cents): 5 calls an area, about $2.80 for all 30.
+// Instagram handles only fill gaps: one set by hand is never replaced.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { areas, launchAreaSlugs } from "../src/lib/data/areas.ts";
+import { instagramHandle } from "../src/lib/instagram.ts";
 
 type VenueType = "restaurant" | "bar" | "club";
 
@@ -31,6 +33,7 @@ type Place = {
   rating?: number;
   tastes?: string[];
   website?: string;
+  social_media?: { instagram?: string };
   date_closed?: string;
 };
 
@@ -39,7 +42,7 @@ type Found = { place: Place; types: VenueType[] };
 const FSQ_SEARCH = "https://places-api.foursquare.com/places/search";
 const FSQ_VERSION = "2025-06-17";
 const USD_PER_CALL = 18.75 / 1000; // Premium tier, first 100,000 calls a month
-const FIELDS = "fsq_place_id,name,categories,location,latitude,longitude,hours,price,rating,tastes,website,date_closed";
+const FIELDS = "fsq_place_id,name,categories,location,latitude,longitude,hours,price,rating,tastes,website,social_media,date_closed";
 const CATEGORY: Record<VenueType, string> = {
   restaurant: "4d4b7105d754a06374d81259",
   bar: "4bf58dd8d48988d116941735",
@@ -244,7 +247,7 @@ type Row = {
 const runStart = new Date();
 const skipped: Record<string, number> = {};
 
-function toRow({ place: p, types }: Found): { row: Row; hours: ReturnType<typeof periods>; closed: boolean } | null {
+function toRow({ place: p, types }: Found): { row: Row; hours: ReturnType<typeof periods>; closed: boolean; instagram?: string } | null {
   if (p.latitude === undefined || p.longitude === undefined) return null;
   const categories = (p.categories ?? []).map((c) => c.name);
   const primary = categories[0] ?? "";
@@ -291,6 +294,7 @@ function toRow({ place: p, types }: Found): { row: Row; hours: ReturnType<typeof
     },
     hours,
     closed: Boolean(p.date_closed),
+    instagram: instagramHandle(p.social_media?.instagram),
   };
 }
 
@@ -341,7 +345,8 @@ for (const [k, n] of [...byAreaType].sort()) console.log(`  ${k}: ${n}`);
 console.log(`Skipped: ${Object.entries(skipped).map(([c, n]) => `${c} ${n}`).join(", ") || "none"}`);
 console.log(
   `With hours: ${mapped.filter((m) => m.hours.length).length}, with a price: ${mapped.filter((m) => m.row.price_band).length}, ` +
-    `with inferred vibes: ${mapped.filter((m) => m.row.auto_vibe_tags.length).length}, marked closed: ${mapped.filter((m) => m.closed).length}`,
+    `with inferred vibes: ${mapped.filter((m) => m.row.auto_vibe_tags.length).length}, ` +
+    `on Instagram: ${mapped.filter((m) => m.instagram).length}, marked closed: ${mapped.filter((m) => m.closed).length}`,
 );
 
 if (args["dry-run"]) {
@@ -368,8 +373,8 @@ function chunks<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 }
 
-type Existing = { id: string; slug: string; fsq_id: string | null; verified: boolean };
-const existing = await selectAll<Existing>("venues", "id, slug, fsq_id, verified");
+type Existing = { id: string; slug: string; fsq_id: string | null; verified: boolean; instagram_handle: string | null };
+const existing = await selectAll<Existing>("venues", "id, slug, fsq_id, verified, instagram_handle");
 const byFsq = new Map(existing.filter((e) => e.fsq_id).map((e) => [e.fsq_id!, e]));
 const usedSlugs = new Set(existing.map((e) => e.slug));
 
@@ -435,6 +440,19 @@ for (const batch of chunks(refreshHours, 200)) {
   if (error) throw new Error(`Saving hours: ${error.message}`);
 }
 
+// Instagram handles fill gaps only, on checked venues too: a handle already set
+// (by hand, or by scripts/fetch-instagram.mts) is kept.
+let handles = 0;
+for (const m of mapped.filter((m) => m.instagram && !byFsq.get(m.row.fsq_id)?.instagram_handle)) {
+  const { error } = await db
+    .from("venues")
+    .update({ instagram_handle: m.instagram })
+    .eq("fsq_id", m.row.fsq_id)
+    .or("instagram_handle.is.null,instagram_handle.eq.");
+  if (error) throw new Error(`Saving ${m.row.name}'s Instagram: ${error.message}`);
+  handles++;
+}
+
 // Venues missing from three runs in a row have closed or dropped well down the
 // ratings. Only venues inside the boxes searched this run are judged, and only after a full run.
 let stale = 0;
@@ -459,5 +477,5 @@ if (complete && !args.from) {
 
 console.log(
   `\nDatabase: ${inserted} added, ${updated} refreshed, ${verifiedTouched} checked venues refreshed, ` +
-    `${unpublished} closed and ${stale} stale venues unpublished.`,
+    `${unpublished} closed and ${stale} stale venues unpublished, ${handles} Instagram accounts added.`,
 );

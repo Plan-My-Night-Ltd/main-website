@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { contactEmail as configuredContactEmail } from "@/lib/contact";
+import { contactEmail } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
   description: "What PlanMyNights collects about you, why, who we share it with, and your rights.",
 };
 
-// TODO before launch: fill in who runs PlanMyNights. The contact email comes from
-// NEXT_PUBLIC_CONTACT_EMAIL.
+// TODO before the beta (1 Jan): fill in who runs PlanMyNights. The contact email comes
+// from NEXT_PUBLIC_CONTACT_EMAIL (src/lib/contact.ts).
 // Google and Apple sign-in both ask for this page's address.
 const operator = "[Company legal name], [registered address]";
-const contactEmail = configuredContactEmail || "[privacy contact email]";
-const lastUpdated = "23 November 2026";
+const lastUpdated = "15 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -37,17 +36,28 @@ export default function PrivacyPage() {
             chose to hide your email.
           </li>
           <li>
+            <strong>Your agreement.</strong> When you create an account, that you confirmed you&apos;re 18 or over and
+            accepted this policy, and when.
+          </li>
+          <li>
             <strong>The nights you plan.</strong> Your answers (date, start time, who you&apos;re going with, party size,
             area, budget, the feel and music you&apos;re after), the plan we made, any venues you swapped, and when you
             planned it.
           </li>
           <li>
-            <strong>Places you&apos;ve been.</strong> Venues you mark as visited or as booked.
+            <strong>Places you&apos;ve been and liked.</strong> Venues you mark as visited or as booked, venues you
+            save as favourites, and nights you confirm.
           </li>
           <li>
-            <strong>Links you use.</strong> When you tap through from PlanMyNights to a venue&apos;s booking page,
-            website or Google Maps, we note which venue, which link and when. If you&apos;re signed in, this is linked
-            to your account.
+            <strong>Messages to our AI.</strong> What you type into the plan chat to change your night. We send it to
+            our AI provider to answer you (see below) but don&apos;t store it ourselves. Your browser keeps the
+            conversation until you close the tab.
+          </li>
+          <li>
+            <strong>How you use your plan.</strong> When you tap through from PlanMyNights to a venue&apos;s booking
+            page, website, Instagram or a map, we note which venue, which link and when. We also count things like
+            sharing a plan, adding it to your calendar and opening the chat. If you&apos;re signed in, this is linked to
+            your account.
           </li>
           <li>
             <strong>Booking requests.</strong> If you ask us to book, your name, email, phone number, party size, date
@@ -71,6 +81,13 @@ export default function PrivacyPage() {
             the venue (contract).
           </li>
           <li>
+            <strong>To pick the venues for your night.</strong> Claude, an AI model made by Anthropic, chooses venues
+            from our list to match your answers and replies to your chat messages. It gets your answers, the venues
+            you&apos;ve been to and your messages, but never your name or email address. Its picks are suggestions you
+            can change. No decision with legal or similarly significant effects is made about you automatically
+            (contract).
+          </li>
+          <li>
             <strong>To improve PlanMyNights.</strong> For example, seeing which areas and budgets people choose, which
             venues and booking sites they go on to, and how often they come back, so our recommendations get better. We have a legitimate interest in understanding
             how the service is used.
@@ -90,11 +107,19 @@ export default function PrivacyPage() {
         <p>Only the companies that help us run PlanMyNights, each under a contract that protects your data:</p>
         <List>
           <li>Supabase, which stores our database and runs sign-in.</li>
+          <li>
+            Anthropic, which provides the AI that picks venues and answers the plan chat. It doesn&apos;t use your
+            data to train its models.
+          </li>
           <li>Vercel, which hosts the website.</li>
           <li>Resend, which sends account and booking emails.</li>
           <li>Google or Apple, only if you choose to sign in with them.</li>
           <li>The venue, for a booking you ask us to make.</li>
         </List>
+        <p className="mt-4">
+          If you share a plan, anyone with the link can see that night: the venues, date, time and party size. They
+          don&apos;t see your email address or your other nights.
+        </p>
         <p className="mt-4">
           Some of these companies store data outside the UK, including in the United States. When that happens, the
           safeguards UK law requires are in place, such as the UK&ndash;US data bridge or the UK International Data
@@ -108,23 +133,37 @@ export default function PrivacyPage() {
           ask for permission. We don&apos;t use advertising or tracking cookies. If that changes, we&apos;ll update this
           page and ask first.
         </p>
+        <p className="mt-4">
+          Your browser also keeps a few things for the site to work: the plan you last opened, whether there&apos;s a
+          new night to look at, and the plan chat until you close the tab. These stay on your device.
+        </p>
       </Section>
 
       <Section title="How long we keep it">
         <List>
-          <li>Your account, plans and places you&apos;ve been: until you delete your account.</li>
-          <li>Booking requests: for two years after the night, then deleted.</li>
+          <li>Your account, plans, places, favourites and AI picks: until you delete your account.</li>
+          <li>Booking requests: for two years after the night, or until you delete your account, then deleted.</li>
+          <li>
+            Counts of links tapped and plan features used: kept to see how PlanMyNights is used, but no longer linked to
+            you once your account is deleted.
+          </li>
           <li>Hosting security logs: for the short period our hosting provider keeps them.</li>
         </List>
         <p className="mt-4">
-          Ask us to delete your account at {contactEmail}, and we&apos;ll remove your data within 30 days.
+          You can delete your account at any time from your account page: open{" "}
+          <Link href="/account" className="underline underline-offset-4">
+            Your nights
+          </Link>{" "}
+          and choose &ldquo;Delete your account&rdquo; at the bottom. It happens straight away. Copies in our database
+          backups are overwritten within 30 days. You can also ask us to do it at {contactEmail}.
         </p>
       </Section>
 
       <Section title="Your rights">
         <p>
           Under UK data protection law you can ask to see the data we hold about you, correct it, delete it, receive a
-          copy to take elsewhere, or ask us to stop or limit using it. Email {contactEmail}, and we&apos;ll reply within one month.
+          copy to take elsewhere, or object to or limit how we use it. You can delete your account yourself (see
+          above). For anything else, email {contactEmail}, and we&apos;ll reply within one month.
         </p>
         <p className="mt-4">
           If you&apos;re unhappy with how we&apos;ve handled your data, you can complain to the Information

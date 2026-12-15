@@ -30,8 +30,20 @@ export async function GET(request: NextRequest) {
     if (!error) {
       const planKey = /^\/plan\/([A-Za-z0-9_-]+)$/.exec(next.split("?")[0])?.[1];
       const answers = planKey ? decodeAnswers(planKey) : null;
-      const user = answers ? (await supabase.auth.getUser()).data.user : null;
-      if (answers && user) await curateNight(user.id, answers, 3500);
+      // consent=1: they ticked "18 or over, privacy policy" on the sign-up form.
+      // Email sign-ups were stamped when the account was made; this covers Google and Apple.
+      const consent = searchParams.get("consent") === "1";
+      const user = answers || consent ? (await supabase.auth.getUser()).data.user : null;
+      await Promise.all([
+        consent && user
+          ? supabase
+              .from("profiles")
+              .update({ privacy_accepted_at: new Date().toISOString() })
+              .eq("id", user.id)
+              .is("privacy_accepted_at", null)
+          : null,
+        answers && user ? curateNight(user.id, answers, 3500) : null,
+      ]);
       return NextResponse.redirect(`${origin}${next}`);
     }
     console.error("[auth] callback failed", provider ?? "link", error.message);

@@ -14,7 +14,10 @@ export const placesConfigured = Boolean(apiKey);
 
 type VenueForPhoto = { name: string; address?: string; lat: number; lng: number; placeId?: string | null };
 
-/** The photo to show for a venue (see photo-match.ts for which), or null when there's none. */
+/**
+ * The photo to show for a venue (see photo-match.ts for which), or null when it has none.
+ * Throws GooglePlacesError when Google refuses or fails, so that isn't kept as "no photo".
+ */
 export async function venuePhoto(venue: VenueForPhoto, maxWidthPx = 1200): Promise<VenuePhotoResult | null> {
   if (!apiKey) return null;
   const placeId = venue.placeId || (await findPlaceId(venue));
@@ -54,21 +57,27 @@ async function findPlaceId(venue: VenueForPhoto): Promise<string | undefined> {
   return found?.places?.[0]?.id;
 }
 
+export class GooglePlacesError extends Error {}
+
+// A 404 is an answer (that place or photo is gone); anything else going wrong throws.
 async function google<T>(url: string, init: RequestInit = {}): Promise<T | null> {
+  const where = url.split("?")[0]; // never log the key
+  let res: Response;
   try {
-    const res = await fetch(url, {
+    res = await fetch(url, {
       ...init,
       headers: { ...init.headers, "X-Goog-Api-Key": apiKey! },
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) {
-      console.error(`Google Places ${res.status} for ${url.split("?")[0]}: ${(await res.text()).slice(0, 300)}`);
-      return null;
-    }
-    return (await res.json()) as T;
   } catch (e) {
-    console.error(`Google Places failed for ${url.split("?")[0]}:`, e);
-    return null;
+    throw new GooglePlacesError(`Google Places didn't answer for ${where}: ${e}`);
   }
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const why = (await res.text()).slice(0, 300);
+    const hint = res.status === 403 ? " (check the key allows \"Places API (New)\" and billing is on)" : "";
+    throw new GooglePlacesError(`Google Places ${res.status} for ${where}${hint}: ${why}`);
+  }
+  return (await res.json()) as T;
 }

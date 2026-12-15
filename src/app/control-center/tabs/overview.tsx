@@ -163,10 +163,6 @@ function EngagementPanels({ engagement: e, error, period }: { engagement: Engage
             .
           </p>
         )}
-        <p className="mt-3 text-sm text-ash">
-          Upgrade card: {num(e.cards["card_shown:upgrade"] ?? 0)} shown, {num(e.cards["card_tap:upgrade"] ?? 0)} tapped. Save
-          card: {num(e.cards["card_shown:save"] ?? 0)} shown, {num(e.cards["card_tap:save"] ?? 0)} tapped.
-        </p>
       </Panel>
 
       <Panel title="Form, screen by screen" note={`Times each screen was shown in ${period}.`}>

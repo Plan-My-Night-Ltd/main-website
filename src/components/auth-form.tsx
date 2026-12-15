@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { button } from "@/components/ui";
 import type { AuthError } from "@/lib/auth-errors";
 import { browserSupabase } from "@/lib/supabase/client";
@@ -28,6 +28,8 @@ type Props = {
   onSignedIn?: () => Promise<unknown>;
 };
 
+const consentText = "Tick the box to confirm you're 18 or over and accept the privacy policy.";
+
 const errorText: Record<AuthError, string> = {
   link: "That link has expired or was already used. Sign in again, or request a new link.",
   apple: "Sign in with Apple didn't finish. Try again, or continue with Google or email.",
@@ -41,10 +43,23 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(initialError ? errorText[initialError] : null);
   const [checkEmail, setCheckEmail] = useState<string | null>(null);
+  // Sign-up consent (UK GDPR): 18 or over, and the privacy policy. It gates Google and
+  // Apple as well as email, and /auth/callback records it (consent=1).
+  const [agreed, setAgreed] = useState(false);
+  const consent = useRef<HTMLInputElement>(null);
+  const signup = mode === "signup";
 
   // The provider rides along so a failed sign-in can say which one didn't work.
   const callback = (path: string, provider?: Provider) =>
-    `${window.location.origin}/auth/callback?next=${encodeURIComponent(path)}${provider ? `&provider=${provider}` : ""}`;
+    `${window.location.origin}/auth/callback?next=${encodeURIComponent(path)}${provider ? `&provider=${provider}` : ""}${signup ? "&consent=1" : ""}`;
+
+  /** False, with a prompt to tick the box, when signing up without it. */
+  function consented(): boolean {
+    if (!signup || agreed) return true;
+    setError(consentText);
+    consent.current?.focus();
+    return false;
+  }
 
   // Coming back to this page with the browser's Back button (say, from Apple's page
   // after an error) restores it exactly as it was left, buttons greyed out mid-sign-in.
@@ -73,6 +88,7 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
 
   async function withProvider(provider: Provider) {
     if (!supabase) return setError(notConnected);
+    if (!consented()) return;
     setBusy(true);
     setError(null);
     const failed = () => {
@@ -93,6 +109,7 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
   async function withEmail(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!supabase) return setError(notConnected);
+    if (!consented()) return;
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email"));
     const password = String(form.get("password"));
@@ -128,7 +145,7 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: callback(next), data: { full_name: name || undefined } },
+      options: { emailRedirectTo: callback(next), data: { full_name: name || undefined, privacy_accepted: true } },
     });
     if (error) {
       setError(
@@ -160,6 +177,33 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
 
   return (
     <div className="mt-10">
+      {signup && (
+        <label className="mb-6 flex items-start gap-3 text-sm leading-relaxed text-white/85">
+          <input
+            ref={consent}
+            type="checkbox"
+            name="consent"
+            checked={agreed}
+            onChange={(e) => {
+              setAgreed(e.target.checked);
+              if (e.target.checked && error === consentText) setError(null);
+            }}
+            className="mt-1 size-4 shrink-0 accent-white"
+          />
+          <span>
+            I&apos;m 18 or over, and I accept the{" "}
+            <Link href="/privacy" target="_blank" className="underline underline-offset-4 hover:text-white">
+              privacy policy
+            </Link>
+            .
+          </span>
+        </label>
+      )}
+      {signup && error === consentText && (
+        <p className="-mt-3 mb-6 text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
       <div className="space-y-3">
         <button type="button" onClick={() => withProvider("google")} disabled={busy} className={`${button.light} w-full gap-3`}>
           <GoogleMark />
@@ -208,7 +252,7 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
             className={field}
           />
         </label>
-        {error && (
+        {error && error !== consentText && (
           <p className="text-sm text-danger" role="alert">
             {error}
           </p>
@@ -241,9 +285,9 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
         )}
       </p>
 
-      {mode === "signup" && (
+      {mode === "login" && (
         <p className="mt-4 text-xs leading-relaxed text-ash">
-          We use your details to save your nights and run your account, as set out in our{" "}
+          If you&apos;re new, continuing with Google or Apple creates an account, for people 18 or over, under our{" "}
           <Link href="/privacy" target="_blank" className="underline underline-offset-4 hover:text-white">
             privacy policy
           </Link>

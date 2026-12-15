@@ -6,6 +6,7 @@ import { button } from "@/components/ui";
 import { VenuePhoto } from "@/components/venue-photo";
 import { bookingTarget } from "@/lib/booking/links";
 import { areaName } from "@/lib/data/areas";
+import { instagramUrl } from "@/lib/instagram";
 import { hoursLine, priceLine, venueTypeLabel, weekdayNames } from "@/lib/format";
 import { venueTagLabels } from "@/lib/plan/venue-tags";
 import type { OutboundClick } from "@/lib/tracking";
@@ -15,7 +16,8 @@ import type { Venue } from "@/lib/types";
 // it, never a separate page. Swipe down, tap outside, Escape or the phone's back
 // gesture close it. In order: the venue's photo, name and price, vibe, why
 // we picked it, dress code, that night's opening hours, the address (opens maps),
-// then the buttons: booking, and Instagram when we have the handle (spec 12.5).
+// then the buttons: booking or the venue's website, and Instagram when we have the
+// handle (spec 12.5; handles come from Foursquare).
 
 const closeDragPx = 120;
 
@@ -170,18 +172,21 @@ export function VenueSheet({
             </Section>
           )}
 
-          {/* 8. Buttons */}
+          {/* 8. Buttons. No "Find on Google Maps" here: the address above already opens the map. */}
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <OutboundLink href={target.href} className={button.light} click={track(target.kind, target.platform)}>
-              {target.label}
-            </OutboundLink>
+            {target.kind !== "maps" && (
+              <OutboundLink href={target.href} className={button.light} click={track(target.kind, target.platform)}>
+                {target.label}
+              </OutboundLink>
+            )}
             {venue.instagramHandle && (
               <OutboundLink
-                href={`https://www.instagram.com/${encodeURIComponent(venue.instagramHandle)}/`}
-                className={button.ghost}
+                href={instagramUrl(venue.instagramHandle)}
+                className={target.kind === "maps" ? button.light : button.ghost}
                 click={track("instagram")}
               >
                 Instagram
+                <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
               </OutboundLink>
             )}
             {heart?.(venue)}
