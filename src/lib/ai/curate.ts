@@ -38,7 +38,7 @@ type Row = { status: "pending" | "done" | "failed"; result: Curated | null; upda
 // Bump the version when what Claude is shown or told changes, so older stored picks
 // aren't reused. v3: the musts from docs/recommendations/LEARNINGS.md (QA round 1).
 // v5: live music as a must, no notes to self in reasons (L-014).
-// The 0 to 3 scores (VENUE_SCORES=on, L-015) give a different shortlist, so they keep their own picks.
+// The 0 to 3 scores (L-015) give a different shortlist, so they keep their own picks.
 const curationKey = (a: Answers) => `${usingFit() ? "v6" : "v5"}|${searchKey(a)}`;
 const lastCurationKey = (a: Answers) => `${usingFit() ? "v5" : "v4"}|${searchKey(a)}`;
 

@@ -65,7 +65,7 @@ export type Venue = {
   instagramHandle?: string; // without the @; from Foursquare's social media, or set by hand
   menuUrl?: string; // from Foursquare's menu field
   websiteGone?: boolean; // its website is a dead link (data/dead-links.ts): it may have closed
-  fit?: VenueFit; // Claude's 0 to 3 scores against each answer, when VENUE_SCORES is on (plan/fit.ts)
+  fit?: VenueFit; // Claude's 0 to 3 scores against each answer, unless VENUE_SCORES=off (plan/fit.ts)
   ai?: VenueJudgement; // Claude's tagging (spec 7.5), once it has run on this venue
   description: string;
   rating?: number; // Foursquare, 0 to 10

@@ -35,8 +35,8 @@ export type VenueFit = Record<(typeof fitScores)[number], 0 | 1 | 2 | 3> & {
   summary: string;
 };
 
-/** Turned on with VENUE_SCORES=on (server only). Off, the site uses the tags as before. */
-export const usingFit = () => process.env.VENUE_SCORES === "on";
+/** On unless VENUE_SCORES=off (server only), which goes back to the tags. */
+export const usingFit = () => process.env.VENUE_SCORES !== "off";
 
 type FitScore = (typeof fitScores)[number];
 

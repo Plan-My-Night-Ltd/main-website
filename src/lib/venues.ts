@@ -59,7 +59,7 @@ function knownColumns(): Promise<string> {
   return columns;
 }
 
-// ---------- Claude's 0 to 3 scores (VENUE_SCORES=on; LEARNINGS.md, L-015) ----------
+// ---------- Claude's 0 to 3 scores (unless VENUE_SCORES=off; LEARNINGS.md, L-015) ----------
 
 type FitRow = {
   slug: string;
