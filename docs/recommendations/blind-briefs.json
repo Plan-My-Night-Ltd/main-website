@@ -1,0 +1,15 @@
+{
+  "about": "Extra briefs for the blind comparison (scripts/compare-plans.mts), written before seeing either system's plans. Used with the founder's cases in cases.json.",
+  "briefs": [
+    { "id": "b1", "brief": "Date night, Soho, dinner and drinks, Italian, chilled, ££", "answers": { "area": "soho", "group": "date", "partySize": 2, "kind": "dinner-drinks", "budget": 2, "energy": "chilled", "vibes": ["hidden"], "cuisines": ["italian"], "transport": "walk" } },
+    { "id": "b2", "brief": "Celebration (8), Shoreditch, full night, dancing to house, £££", "answers": { "area": "shoreditch", "group": "celebration", "partySize": 8, "kind": "full", "budget": 3, "energy": "dancing", "vibes": ["aesthetic"], "cuisines": [], "music": "house-electronic", "transport": "tube" } },
+    { "id": "b3", "brief": "Just me, Covent Garden, dinner, Japanese, chilled, ££", "answers": { "area": "covent-garden", "group": "solo", "partySize": 1, "kind": "dinner", "budget": 2, "energy": "chilled", "vibes": [], "cuisines": ["japanese"], "transport": "walk" } },
+    { "id": "b4", "brief": "Work (12), Shoreditch, drinks, buzzy, ££", "answers": { "area": "shoreditch", "group": "work", "partySize": 12, "kind": "drinks", "budget": 2, "energy": "buzzy", "vibes": [], "cuisines": [], "transport": "walk" } },
+    { "id": "b5", "brief": "Date night, Mayfair, dinner and drinks, French, aesthetic, ££££", "answers": { "area": "mayfair", "group": "date", "partySize": 2, "kind": "dinner-drinks", "budget": 4, "energy": "chilled", "vibes": ["aesthetic"], "cuisines": ["french"], "transport": "cab" } },
+    { "id": "b6", "brief": "Friends (4), Soho, full night, dancing to chart hits, ££", "answers": { "area": "soho", "group": "friends", "partySize": 4, "kind": "full", "budget": 2, "energy": "dancing", "vibes": [], "cuisines": ["asian"], "music": "chart-party", "transport": "walk" } },
+    { "id": "b7", "brief": "Date night, Central London, drinks, hidden gem and aesthetic, £££", "answers": { "area": "region:central", "group": "date", "partySize": 2, "kind": "drinks", "budget": 3, "energy": "chilled", "vibes": ["hidden", "aesthetic"], "cuisines": [], "transport": "tube" } },
+    { "id": "b8", "brief": "Friends (6), Marylebone, dinner then the pub, British, ££", "answers": { "area": "marylebone", "group": "friends", "partySize": 6, "kind": "dinner-drinks", "budget": 2, "energy": "pub", "vibes": [], "cuisines": ["british"], "transport": "walk" } },
+    { "id": "b9", "brief": "Celebration (4), Covent Garden, dinner and drinks, seafood, buzzy, £££", "answers": { "area": "covent-garden", "group": "celebration", "partySize": 4, "kind": "dinner-drinks", "budget": 3, "energy": "buzzy", "vibes": [], "cuisines": ["seafood"], "transport": "tube" } },
+    { "id": "b10", "brief": "Just me, Soho, dinner and drinks, live music, £", "answers": { "area": "soho", "group": "solo", "partySize": 1, "kind": "dinner-drinks", "budget": 1, "energy": "chilled", "vibes": ["live-music"], "cuisines": [], "transport": "walk" } }
+  ]
+}

@@ -6,7 +6,10 @@ import { sampleVenues } from "@/lib/data/sample-venues";
 import { weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
 import { cuisinePattern, impliedTags, maxHopKm, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
-import { hasLiveMusic, liveMusicStop, rooftopStop, stopTypes, wideAreaKm } from "@/lib/plan/build";
+import { distanceKm, hasLiveMusic, liveMusicStop, rooftopStop, stopTypes, wideAreaKm } from "@/lib/plan/build";
+import { fitPoints, judgementFromFit, tagsFromFit, usingFit, type VenueFit } from "@/lib/plan/fit";
+import { fitCorrections, notForGuests } from "@/lib/data/fit-corrections";
+import { serviceSupabase } from "@/lib/supabase/service";
 import { authConfigured } from "@/lib/supabase/env";
 import { publicSupabase } from "@/lib/supabase/public";
 import type { Area, Venue, VenueJudgement, VenueType } from "@/lib/types";
@@ -37,7 +40,12 @@ const optionalColumns = [
 ];
 
 /** The list columns, plus each optional group whose migration is applied. */
-function listColumns(): Promise<string> {
+async function listColumns(): Promise<string> {
+  if (usingFit()) await loadFits(); // every read goes through here, so toVenue() has the scores
+  return knownColumns();
+}
+
+function knownColumns(): Promise<string> {
   columns ??= (async () => {
     const found = await Promise.all(
       optionalColumns.map(async (group) => {
@@ -49,6 +57,114 @@ function listColumns(): Promise<string> {
     return [baseColumns, ...found.filter(Boolean)].join(", ");
   })();
   return columns;
+}
+
+// ---------- Claude's 0 to 3 scores (VENUE_SCORES=on; LEARNINGS.md, L-015) ----------
+
+type FitRow = {
+  slug: string;
+  type: VenueType;
+  area_slug: string;
+  lat: number;
+  lng: number;
+  price_band: number | null;
+  rating: number | null;
+  cuisine: string | null;
+  fsq_categories: string[];
+  fit: VenueFit;
+};
+
+const fitsFreshMs = 60 * 60_000;
+let fits = new Map<string, FitRow>();
+let fitsAt = 0;
+let fitsLoading: Promise<void> | undefined;
+
+/** Reads venue_fit into memory, at most once an hour. If that fails, the last copy (or the tags) stands in. */
+function loadFits(): Promise<void> {
+  if (Date.now() - fitsAt < fitsFreshMs) return Promise.resolve();
+  fitsLoading ??= (async () => {
+    try {
+      const client = serviceSupabase();
+      if (!client) throw new Error("no service key");
+      const next = new Map<string, FitRow>();
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await client
+          .from("venue_fit")
+          .select("fit, venues!inner (slug, type, area_slug, lat, lng, price_band, rating, cuisine, fsq_categories, published)")
+          .eq("venues.published", true)
+          .order("venue_id")
+          .range(from, from + 999);
+        if (error) throw new Error(error.message);
+        // Claude's evidence is for us: venues travel to the browser, so it stays behind.
+        for (const row of data as unknown as { fit: VenueFit; venues: Omit<FitRow, "fit"> }[])
+          next.set(row.venues.slug, { ...row.venues, fit: { ...row.fit, ...fitCorrections[row.venues.slug], evidence: "" } });
+        if (data.length < 1000) break;
+      }
+      fits = next;
+      fitsAt = Date.now();
+    } catch (err) {
+      console.error("[fit] couldn't load the venue scores", err instanceof Error ? err.message : err);
+      fitsAt = Date.now() - fitsFreshMs + 60_000; // try again in a minute
+    } finally {
+      fitsLoading = undefined;
+    }
+  })();
+  return fitsLoading;
+}
+
+/**
+ * The best-scoring venues of these types for a stop, chosen here rather than by
+ * plan_candidates(), which ranks by the old tags. Hours, area and the musts are
+ * build.ts's job, so this casts a wide net.
+ */
+function bestByFit(stop: Stop, type: VenueType, answers: Answers, limit: number): string[] {
+  const centre = getArea(answers.area);
+  const region = answers.area.startsWith("region:") ? answers.area.slice("region:".length) : null;
+  const pattern = stop === "dinner" ? cuisinePattern(answers) : null;
+  const cuisine = pattern ? new RegExp(pattern, "i") : null;
+  const reach = wideAreaKm + maxHopKm[answers.transport];
+  return [...fits.values()]
+    .filter((v) => {
+      const band = v.price_band ?? (v.fit.price || null);
+      if (v.type !== type || (band !== null && (band > answers.budget || band < answers.budget - 1))) return false;
+      if (centre) return distanceKm(v, centre) <= reach;
+      return !region || getArea(v.area_slug)?.region === region;
+    })
+    .map((v) => {
+      const main = v.cuisine ?? (["none", "other"].includes(v.fit.cuisine) ? (v.fsq_categories[0] ?? "") : v.fit.cuisine.replace(/-/g, " "));
+      const s =
+        fitPoints(v.fit, stop, answers) +
+        (cuisine?.test(main) ? 20 : 0) +
+        ((v.price_band ?? v.fit.price) === answers.budget ? 3 : 0) +
+        1.5 * ((v.rating ?? 6) - 7.5) -
+        (centre ? 3 * distanceKm(v, centre) : 0);
+      return { slug: v.slug, s };
+    })
+    .sort((a, b) => b.s - a.s || a.slug.localeCompare(b.slug))
+    .slice(0, limit)
+    .map((v) => v.slug);
+}
+
+/** Scored venues of these types that pass a test; none when the scores are off. */
+function fitSlugs(types: VenueType[], test: (f: VenueFit) => boolean): string[] {
+  return usingFit() ? [...fits.values()].filter((v) => types.includes(v.type) && test(v.fit)).map((v) => v.slug) : [];
+}
+
+async function venuesWithHours(slugs: string[]): Promise<Venue[]> {
+  const chunks = Array.from({ length: Math.ceil(slugs.length / 100) }, (_, i) => slugs.slice(i * 100, i * 100 + 100));
+  const lists = await Promise.all(
+    chunks.map(async (chunk) => {
+      const { data, error } = await db()
+        .from("venues")
+        .select(`${await listColumns()}, venue_hours (weekday, opens, closes)`)
+        .eq("published", true)
+        .in("slug", chunk)
+        .overrideTypes<VenueRow[], { merge: false }>();
+      if (error) fail("scored venues", error);
+      return data.map(toVenue);
+    }),
+  );
+  return lists.flat();
 }
 
 type VenueRow = {
@@ -201,11 +317,33 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
         }
       : {};
 
+  const extras = () =>
+    Promise.all([
+      // Rooftops are few, so a "Rooftop" night fetches every one for the stop it applies
+      // to, rather than hoping they make the scored top 100; build.ts then offers only rooftops.
+      rooftopStop(answers) ? rooftopVenues(answers, [rooftopStop(answers)!].filter((s) => !only || only.includes(s))) : [],
+      // The same for live music (L-014).
+      liveMusicStop(answers) ? liveMusicVenues(answers, [liveMusicStop(answers)!].filter((s) => !only || only.includes(s))) : [],
+    ]);
+  const wantedStops = answers.stops.filter((s) => !only || only.includes(s));
+
+  if (usingFit()) {
+    await loadFits();
+    if (fits.size > 0) {
+      const slugs = wantedStops.flatMap((stop) =>
+        stopTypes(stop, answers).flatMap((type) => bestByFit(stop, type, answers, stop === "dinner" ? 200 : 150)),
+      );
+      const [scored, extra] = await Promise.all([venuesWithHours([...new Set(slugs)]), extras()]);
+      const found = [...scored, ...extra.flat()];
+      const open = found.filter((v) => !notForGuests.has(v.slug));
+      return uniqueVenues([...open, ...(await swapVenues(answers, open))]);
+    }
+  }
+
   const tags = [...new Set([...wantedTags(answers), ...impliedTags(answers)])];
   // One list per stop and venue type: a late stop may be a DJ bar or a club (spec 7.2).
   const lists = await Promise.all(
-    answers.stops
-      .filter((s) => !only || only.includes(s))
+    wantedStops
       .flatMap((stop) => stopTypes(stop, answers).map((type) => [stop, type] as const))
       .map(async ([stop, type]) => {
         const { data, error } = await db()
@@ -228,16 +366,15 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
       }),
   );
   const extra = await Promise.all([
-    // Rooftops are few, so a "Rooftop" night fetches every one for the stop it applies
-    // to, rather than hoping they make the scored top 100; build.ts then offers only rooftops.
-    rooftopStop(answers) ? rooftopVenues(answers, [rooftopStop(answers)!].filter((s) => !only || only.includes(s))) : [],
-    // The same for live music (L-014).
-    liveMusicStop(answers) ? liveMusicVenues(answers, [liveMusicStop(answers)!].filter((s) => !only || only.includes(s))) : [],
+    extras(),
     // The guest's swaps (from the page or the chat) may be outside the scored list.
     swapVenues(answers, lists.flat()),
   ]);
-  const seen = new Set<string>();
-  return [...lists.flat(), ...extra.flat()].filter((v) => !seen.has(v.slug) && seen.add(v.slug));
+  return uniqueVenues([...lists.flat(), ...extra.flat(2)]);
+}
+
+function uniqueVenues(venues: Venue[]): Venue[] {
+  return [...new Map(venues.map((v) => [v.slug, v])).values()];
 }
 
 /** Every published venue for these stops with real evidence of a rooftop or high floor. */
@@ -268,7 +405,8 @@ async function rooftopVenues(answers: Answers, stops: Stop[]): Promise<Venue[]> 
     .limit(500)
     .overrideTypes<VenueRow[], { merge: false }>();
   if (error) fail("rooftop venues", error);
-  return data.map(toVenue).filter((v) => v.rooftop);
+  const scored = await venuesWithHours(fitSlugs(types, (f) => f.setting === "rooftop" || f.setting === "upper-floor"));
+  return uniqueVenues([...data.map(toVenue), ...scored]).filter((v) => v.rooftop);
 }
 
 /** Every published venue for these stops that's known for live music. */
@@ -289,7 +427,8 @@ async function liveMusicVenues(answers: Answers, stops: Stop[]): Promise<Venue[]
     .limit(500)
     .overrideTypes<VenueRow[], { merge: false }>();
   if (error) fail("live music venues", error);
-  return data.map(toVenue).filter(hasLiveMusic); // a tag Claude replaced or a hand blocked no longer counts
+  const scored = await venuesWithHours(fitSlugs(types, (f) => f.live_music >= 2));
+  return uniqueVenues([...data.map(toVenue), ...scored]).filter(hasLiveMusic); // a tag Claude replaced or a hand blocked no longer counts
 }
 
 async function swapVenues(answers: Answers, have: Venue[]): Promise<Venue[]> {
@@ -338,9 +477,11 @@ const working = (link: string | null | undefined) => (link && !dead.has(link) ? 
 
 function toVenue(r: VenueRow): Venue {
   const aiTagged = r.ai_tagged_at != null;
-  const ai = aiTagged ? judgement(r) : undefined;
+  const fit = usingFit() ? fits.get(r.slug)?.fit : undefined;
+  const fromFit = fit && tagsFromFit(fit);
+  const ai = fit ? { ...judgementFromFit(fit), ...(r.cuisine ? { cuisine: undefined } : {}) } : aiTagged ? judgement(r) : undefined;
   // A chain is never a hidden gem (L-004), whatever a keyword rule said.
-  const vibes = tagsOf(r.vibe_tags, r.auto_vibe_tags, r.ai_tags, aiTagged).filter((t) => !(t === "hidden" && ai?.chain));
+  const vibes = tagsOf(r.vibe_tags, r.auto_vibe_tags, fromFit?.vibes ?? r.ai_tags, Boolean(fit) || aiTagged).filter((t) => !(t === "hidden" && ai?.chain));
   return {
     slug: r.slug,
     name: r.name,
@@ -350,18 +491,18 @@ function toVenue(r: VenueRow): Venue {
     lat: r.lat,
     lng: r.lng,
     nearestTube: r.nearest_tube ?? undefined,
-    priceBand: r.price_band ?? r.ai_price_band ?? undefined,
-    priceEstimated: r.price_band == null && r.ai_price_band != null,
+    priceBand: r.price_band ?? ((fit?.price || undefined) as Venue["priceBand"]) ?? r.ai_price_band ?? undefined,
+    priceEstimated: r.price_band == null && Boolean(fit?.price || r.ai_price_band),
     pricePerHeadGbp: r.price_per_head_gbp ?? undefined,
     // "views" only counts with real evidence of a rooftop or high floor; Foursquare's
     // "scenic views" taste alone tagged pubs and cafés with no view at all.
     vibeTags: [...vibes.filter((t) => t !== "views"), ...(rooftopEvidence(r) ? ["views"] : [])],
     rooftop: rooftopEvidence(r),
-    musicTags: tagsOf(r.music_tags, r.auto_music_tags, r.ai_music_tags, aiTagged),
+    musicTags: tagsOf(r.music_tags, r.auto_music_tags, fromFit?.music ?? r.ai_music_tags, Boolean(fit) || aiTagged),
     categories: r.fsq_categories,
     tastes: r.fsq_tastes ?? [],
     aiSetting: r.ai_setting && r.ai_setting !== "unknown" ? (r.ai_setting as Venue["aiSetting"]) : undefined,
-    aiSummary: r.ai_summary ?? undefined,
+    aiSummary: fit?.summary || r.ai_summary || undefined,
     cuisine: r.cuisine ?? (r.type === "restaurant" ? cuisineFrom(r.fsq_categories) : undefined),
     dressCode: r.dress_code ?? undefined,
     doorPolicy: r.door_policy ?? undefined,
@@ -373,8 +514,9 @@ function toVenue(r: VenueRow): Venue {
     websiteGone: r.website_url ? dead.has(r.website_url) : undefined,
     instagramHandle: instagramHandle(r.instagram_handle),
     menuUrl: r.menu_url?.startsWith("http") ? working(r.menu_url) : undefined,
+    fit,
     ai,
-    description: r.description ?? r.ai_summary ?? describeFromCategories(r),
+    description: r.description ?? (fit?.summary || r.ai_summary) ?? describeFromCategories(r),
     rating: r.rating ?? undefined,
     verified: r.verified,
     source: r.source,
@@ -398,6 +540,7 @@ function rooftopEvidence(r: VenueRow): boolean {
   if (r.vibe_tags.includes("-views")) return false; // blocked by hand
   return (
     r.vibe_tags.includes("views") ||
+    (usingFit() && ["rooftop", "upper-floor"].includes(fits.get(r.slug)?.fit.setting ?? "")) ||
     r.ai_setting === "rooftop" ||
     (r.ai_setting === "upper-floor" && (r.ai_tags ?? []).includes("views")) ||
     r.fsq_categories.some((c) => /roof/i.test(c)) ||

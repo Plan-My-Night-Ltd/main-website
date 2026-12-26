@@ -20,6 +20,7 @@ import {
   type Stop,
 } from "@/lib/plan/answers";
 import { hasLiveMusic, liveMusicStop, shortlist, stopCell, type Curated, type ShortlistEntry } from "@/lib/plan/build";
+import { usingFit } from "@/lib/plan/fit";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
 import { serviceSupabase } from "@/lib/supabase/service";
 import { listAreas, planCandidates } from "@/lib/venues";
@@ -37,8 +38,9 @@ type Row = { status: "pending" | "done" | "failed"; result: Curated | null; upda
 // Bump the version when what Claude is shown or told changes, so older stored picks
 // aren't reused. v3: the musts from docs/recommendations/LEARNINGS.md (QA round 1).
 // v5: live music as a must, no notes to self in reasons (L-014).
-const curationKey = (a: Answers) => `v5|${searchKey(a)}`;
-const lastCurationKey = (a: Answers) => `v4|${searchKey(a)}`;
+// The 0 to 3 scores (VENUE_SCORES=on, L-015) give a different shortlist, so they keep their own picks.
+const curationKey = (a: Answers) => `${usingFit() ? "v6" : "v5"}|${searchKey(a)}`;
+const lastCurationKey = (a: Answers) => `${usingFit() ? "v5" : "v4"}|${searchKey(a)}`;
 
 const pendingFreshMs = 25_000; // a "pending" row older than this is a crashed run
 const failedRetryMs = 10 * 60_000;

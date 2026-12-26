@@ -167,6 +167,19 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Checks:** `vibe asked for`, `swaps within a walk`, `swaps aren't chains`, cases `qa2-*`.
 - **Status:** Fixed 26 Dec (79% → see scoreboard). Still open: whether there's live music on that night (L-005), and few live venues open late, so a Covent Garden night can still get O'Neill's.
 
+### L-015 Scores against each answer, instead of yes/no tags (on trial)
+- **Idea:** Claude scores every venue 0 to 3 on each answer in the form, with evidence and confidence, so a perfect date spot outranks a passable one. Venues with no Foursquare keywords (1,251) are read from their own home page.
+- **How:** `npm run score:venues` (`scripts/score-venues.mts`, fields in `src/lib/plan/fit.ts`). Scores stay in `scripts/.venue-scores/` and, once `20261226000000_venue_fit.sql` is applied, the `venue_fit` table. The live tags and engine don't read them.
+- **Bar:** the December trial's 32 founder checks, now written down in `tag-checks.json`. Opus 5.5's yes/no tags pass 28.
+- **Trial (26 Dec, Sonnet 5.6, low effort, the same 63 venues):** 27 of 32, for $0.165. It misses the same four as Opus (The Social R&B, The Coburg Bar bookable, The Williams chain, The Porterhouse live music) plus Bar Remo, scored 2 for chilled.
+- **Cost correction:** the December trial cost about $0.15, not $0.45. `tag-venues.mts` prices cached instructions at the full rate.
+- **Against the keyword tags:** on the same 32 checks the keyword tags get 15 right, 9 wrong and can't answer 8. The checks come partly from complaints about those tags, so they're harder on them than a random sample.
+- **Full run (26 Dec):** 2,858 of 2,860 venues for $7.33 in all; two had no valid answer. Confidence: 682 high, 1,328 medium, 848 low. 9 venues score 2 or more on both chilled and buzzy.
+- **In the engine:** only with `VENUE_SCORES=on`; unset, plans are exactly as before. `fitPoints()` in `fit.ts` scores what was asked at each stop, `bestByFit()` in `venues.ts` replaces the SQL shortlist, and `fit-corrections.ts` holds what people found out, over the scores.
+- **Learnt while connecting it:** a 1 ("would do") must cost points, or a venue wins on other answers; live music that was asked for comes before the 7.2 kind of bar (a Mayfair tea lounge beat Ain't Nothin' But). 17 venues in our data are members' clubs, guests' lounges and the like (`notForGuests`); the tags still offer them.
+- **Eval:** 202/239 (85%) against 210/241 (87%) with the tags. Not a pass: the full-run step asked for no drop. Several checks read our own tags, so the blind test decides.
+- **Status:** Waiting for the founder's blind test: `npm run compare:plans`, briefs in `cases.json` and `blind-briefs.json`. Of 20 briefs, 3 give the same night both ways and qa1-t5 was given away in conversation, so 16 count: switch over only if the scores win at least 12 (the agreed 70%) and no must is broken.
+
 ## Venue corrections from testing
 
 What testers found out about real venues. Apply these as hand-set values (and blocked tags once L-004 allows it).

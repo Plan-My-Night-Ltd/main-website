@@ -12,6 +12,8 @@
     "eval:plans": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/eval-recommendations.mts",
     "check:links": "UV_THREADPOOL_SIZE=48 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/check-links.mts",
     "fetch:instagram": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/fetch-instagram.mts",
+    "compare:plans": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/compare-plans.mts",
+    "score:venues": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/score-venues.mts",
     "tag:venues": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/tag-venues.mts"
   },
   "dependencies": {

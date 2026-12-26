@@ -14,6 +14,7 @@ import {
   type Stop,
 } from "@/lib/plan/answers";
 import { isHighStreetChain } from "@/lib/plan/chains";
+import { fitPoints } from "@/lib/plan/fit";
 import { holidayOn } from "@/lib/plan/holidays";
 import { guestIntro, guestReason } from "@/lib/plan/reasons";
 import type { Area, Venue, VenueType } from "@/lib/types";
@@ -304,11 +305,18 @@ export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | 
   const wanted = wantedTags(answers);
   const implied = impliedTags(answers);
   let s = 0;
-  s += 3 * venue.vibeTags.filter((t) => wanted.includes(t)).length;
-  s += 2 * venue.vibeTags.filter((t) => implied.includes(t)).length;
-  s += judgementScore(venue, stop, answers);
   const music = wantedMusic(answers, stop);
-  if (music) {
+  if (venue.fit) {
+    // Scored against each answer (L-015), so tags and music aren't counted again.
+    s += fitPoints(venue.fit, stop, answers);
+    if (answers.partySize > venue.fit.largest_group) s -= 4;
+    if (venue.fit.bookings === "walk-in" && answers.partySize >= bigGroup && stop !== "club") s -= 3;
+  } else {
+    s += 3 * venue.vibeTags.filter((t) => wanted.includes(t)).length;
+    s += 2 * venue.vibeTags.filter((t) => implied.includes(t)).length;
+    s += judgementScore(venue, stop, answers);
+  }
+  if (music && !venue.fit) {
     if (venue.musicTags.includes(music)) s += 8;
     else if (stop === "club") s -= 6;
   }
@@ -401,6 +409,7 @@ function rankForStop(
   const pattern = stop === "dinner" ? cuisinePattern(answers) : null;
   const centre = areas.find((a) => a.slug === answers.area);
   const cell = stopCell(stop, answers);
+  const asksLive = liveMusicStop(answers) === stop;
   const types = stopTypes(stop, answers);
 
   const rank = (wide: boolean): Ranked[] => {
@@ -421,7 +430,7 @@ function rankForStop(
         const arrive = at ?? roundUpToQuarter(earliest + (travel?.minutes ?? 0));
         // A booking they've moved stays, even at a time our hours say is tight.
         const closes = closingTimeIfOpen(v, weekday, arrive, minStay) ?? (at !== undefined && v.slug === keep ? arrive + minStay : null);
-        const s = closes === null ? 0 : score(v, stop, answers, prev, { weekday, arrive, tonight, centre }) + (cell?.fits(v, closes) ? 5 : 0);
+        const s = closes === null ? 0 : score(v, stop, answers, prev, { weekday, arrive, tonight, centre }) + (cell?.fits(v, closes) && !(v.fit && asksLive) ? 5 : 0);
         return { v, travel, arrive, closes, s };
       })
       .filter((c): c is Ranked => c.closes !== null)
@@ -444,7 +453,8 @@ function rankForStop(
     // The kind of venue energy and budget call for (spec 7.2), after a rooftop they asked for. Only that kind when
     // there's enough of it for a pick and two alternatives; otherwise that kind first, then the rest (a club when no
     // late DJ bar is open), so a swap is always on offer.
-    if (cell) {
+    // With the 0 to 3 scores, live music they asked for comes before the kind of bar (L-015).
+    if (cell && !(asksLive && ranked.some((c) => c.v.fit && hasLiveMusic(c.v)))) {
       const fit = (c: Ranked) => c.v.slug === keep || cell.fits(c.v, c.closes);
       const fits = ranked.filter(fit);
       const typed = ranked.filter((c) => c.v.slug === keep || cell.types.includes(c.v.type));
