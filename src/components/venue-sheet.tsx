@@ -8,6 +8,7 @@ import { stopBooking } from "@/lib/booking/links";
 import { areaName } from "@/lib/data/areas";
 import { instagramUrl } from "@/lib/instagram";
 import { hoursLine, priceLine, venueTypeLabel, weekdayNames } from "@/lib/format";
+import { holidayOn } from "@/lib/plan/holidays";
 import { venueTagLabels } from "@/lib/plan/venue-tags";
 import type { OutboundClick } from "@/lib/tracking";
 import type { Venue } from "@/lib/types";
@@ -29,12 +30,16 @@ export type SheetVenue = {
   status?: { kind: "booked" | "walk-in"; text: string } | null;
   /** The booking link was opened (for "Did you book it?" on return). */
   onBook?: () => void;
+  /** When they arrive, in minutes on the night, to open the booking page at that time. */
+  arrive?: number;
 };
 
 export function VenueSheet({
   open,
   onClose,
   weekday,
+  date,
+  partySize,
   wantedTags,
   click,
   heart,
@@ -42,6 +47,8 @@ export function VenueSheet({
   open: SheetVenue | null;
   onClose: () => void;
   weekday: number;
+  date: string; // the night, YYYY-MM-DD
+  partySize: number;
   wantedTags: string[];
   click: Omit<OutboundClick, "venueSlug" | "kind" | "platform">; // the plan's details for tracking taps
   heart?: (venue: Venue) => ReactNode;
@@ -91,7 +98,8 @@ export function VenueSheet({
     setDrag(0);
   }
 
-  const booking = stopBooking(venue);
+  const booking = stopBooking(venue, open?.arrive === undefined ? undefined : { date, arrive: open.arrive, partySize });
+  const holiday = holidayOn(date);
   const status = open?.status;
   const small = "inline-flex min-h-10 items-center rounded-full border border-white/35 px-4 text-sm text-white transition-colors hover:border-white";
   const tags = venueTagLabels(venue, wantedTags, 6);
@@ -171,8 +179,11 @@ export function VenueSheet({
           </Section>
 
           {/* 6. Opening hours: the night of the plan only. */}
-          <Section title={`Open on ${weekdayNames[weekday]}`}>
+          <Section title={holiday ? `Usual ${weekdayNames[weekday]} hours` : `Open on ${weekdayNames[weekday]}`}>
             <p className="font-light text-white/90">{venue.hours.length ? hoursLine(venue.hours, weekday) : "Hours not confirmed"}</p>
+            {holiday && (
+              <p className="mt-1 text-sm text-ash">These may not apply on {holiday.name}. Check with {venue.name} before you go.</p>
+            )}
           </Section>
 
           {/* 7. Address: opens maps. */}

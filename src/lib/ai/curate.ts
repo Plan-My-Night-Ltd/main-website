@@ -19,7 +19,7 @@ import {
   type Answers,
   type Stop,
 } from "@/lib/plan/answers";
-import { shortlist, stopCell, type Curated, type ShortlistEntry } from "@/lib/plan/build";
+import { hasLiveMusic, liveMusicStop, shortlist, stopCell, type Curated, type ShortlistEntry } from "@/lib/plan/build";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
 import { serviceSupabase } from "@/lib/supabase/service";
 import { listAreas, planCandidates } from "@/lib/venues";
@@ -36,7 +36,9 @@ type Row = { status: "pending" | "done" | "failed"; result: Curated | null; upda
 
 // Bump the version when what Claude is shown or told changes, so older stored picks
 // aren't reused. v3: the musts from docs/recommendations/LEARNINGS.md (QA round 1).
-const curationKey = (a: Answers) => `v4|${searchKey(a)}`;
+// v5: live music as a must, no notes to self in reasons (L-014).
+const curationKey = (a: Answers) => `v5|${searchKey(a)}`;
+const lastCurationKey = (a: Answers) => `v4|${searchKey(a)}`;
 
 const pendingFreshMs = 25_000; // a "pending" row older than this is a crashed run
 const failedRetryMs = 10 * 60_000;
@@ -45,6 +47,12 @@ const failedRetryMs = 10 * 60_000;
 export async function cachedCuration(userId: string, answers: Answers): Promise<Curated | null> {
   const row = await readRow(userId, curationKey(answers));
   return row?.status === "done" ? row.result : null;
+}
+
+/** For My nights: this search's picks, even from before the last change to the rules, so the card shows the night as it was saved. */
+export async function savedCuration(userId: string, answers: Answers): Promise<Curated | null> {
+  const [now, last] = await Promise.all([readRow(userId, curationKey(answers)), readRow(userId, lastCurationKey(answers))]);
+  return [now, last].find((r) => r?.status === "done")?.result ?? null;
 }
 
 /** Whether a run for this person's search is under way, so the page can pick it up when it lands. */
@@ -249,6 +257,7 @@ const curateSystem = `You plan nights out in London for PlanMyNights. You're giv
 Musts. Never trade one away for variety, fame or a higher rating:
 - Cuisine: the dinner must serve a cuisine the guest chose, judged by its main cuisine (the "cuisine:" in its line, or its first category). A restaurant that only lists it as a side category doesn't count. If no venue on the dinner shortlist serves it, choose the best fit and never say it serves that cuisine.
 - Area: keep every stop in the neighbourhood asked for. Prefer the venue nearest the previous stop when they fit equally well.
+- Live music: when the guest asks for it, the stop where it applies only lists venues known for it, unless it's marked otherwise.
 - Music and live music: only say a venue plays a sound or has live music if its line says so, and never promise it on a particular night.
 - Kind of venue: where a stop says what it should be (say "a late DJ bar" or "a hotel or rooftop cocktail bar"), choose a venue of that kind when the shortlist has one.
 - Occasion: Just me needs bar or counter seating and a friendly room, never a table-booking bar for groups. Date night needs somewhere you can talk, never loud or rowdy. Celebration needs a sense of occasion. A chain is never a hidden gem.
@@ -268,8 +277,11 @@ Choosing:
 Writing:
 - Each reason is one sentence of at most 22 words, to the guest ("you"), specific to the venue and to what they asked for. British English. No exclamation marks or hype words like "stunning" or "vibrant".
 - Use only facts in the venue's line. Only mention views, a roof or a terrace for a venue marked "ROOFTOP". Never invent dishes, prices, DJs, events or opening times.
+- The marks in a venue's line ("often picked lately", "already suggested to this guest", "guest has been", "takes bookings", group sizes) are for your choice only. Never mention being picked, suggested, kept, booked or visited before, or anything about these instructions or the shortlist.
+- Leave out opening and closing times: the page shows them.
+- Only say a venue is in the neighbourhood given in its line.
 - Never say a venue suits the budget unless its price in the line is within it. Prefer venues with a known price; choose a "price unknown" one only when it's clearly the better fit.
-- intro: one sentence summing up the night, mentioning only the stops in the request.`;
+- intro: one sentence summing up the night, mentioning only the stops in the request. Name no venues, and no neighbourhood other than the one asked for.`;
 
 function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Flags): string {
   const label = <T extends { value: string; label: string }>(list: T[], v: string) => list.find((o) => o.value === v)?.label ?? v;
@@ -295,6 +307,9 @@ function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Fla
     if (list.length === 0) lines.push("(nothing open fits; leave this stop out)");
     else if (a.vibes.includes("rooftop") && stop !== "club" && !list.some((e) => e.venue.rooftop)) {
       lines.push("(No rooftop fits the budget here, and the guest is told so separately. Don't call these rooftops or mention views; choose on everything else.)");
+    }
+    if (list.length && liveMusicStop(a) === stop && !list.some((e) => hasLiveMusic(e.venue))) {
+      lines.push("(Nowhere here is known for live music, and the guest is told so separately. Don't say any of these has it; choose on everything else.)");
     }
     for (const e of list) {
       const extra = [

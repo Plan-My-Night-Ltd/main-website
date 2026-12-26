@@ -24,6 +24,7 @@ import {
 } from "@/lib/plan/answers";
 import { buildPlan, fitsAfter, type Curated, type Plan } from "@/lib/plan/build";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
+import { holidayOn } from "@/lib/plan/holidays";
 import { serviceSupabase } from "@/lib/supabase/service";
 import { findVenuesByName, getArea, getVenue, listAreas, planCandidates } from "@/lib/venues";
 
@@ -125,7 +126,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
             properties: {
               stop: { type: "string", enum: [...stopEnum] },
               slug: { type: "string" },
-              reason: { type: "string", description: "One sentence, at most 25 words, to the guest." },
+              reason: { type: "string", description: "One sentence, at most 25 words, to the guest, on what makes this venue right for the night. Never about the change, the booking or keeping it." },
             },
             required: ["stop", "slug", "reason"],
             additionalProperties: false,
@@ -166,7 +167,7 @@ Rules:
 - Don't write anything before or between tool calls, and never describe how the tools work. Write your reply once, at the end.
 - update_plan's reply is your whole answer for that turn: one short sentence on what changed, e.g. "Done: cheaper bars, same area." Don't describe the venues; the page shows them. Nothing more is written after update_plan.
 - If they ask for something outside planning a night out in London, steer back politely.
-- Stops marked BOOKED are booked by the guest. Keep them when changing the rest of the night: pin each with a pick (its slug and a short reason). Only replace a booked stop if they ask to change that stop; the page then asks them to confirm before it changes.
+- Stops marked BOOKED are booked by the guest. Keep them when changing the rest of the night: pin each with a pick (its slug, and a reason about the venue itself, as on the plan now; never "kept" or "booked"). Only replace a booked stop if they ask to change that stop; the page then asks them to confirm before it changes.
 
 Area slugs: ${areas}. Budget levels run 1 to 4; what they mean in pounds depends on the kind of night (shown in the plan).`;
 }
@@ -182,6 +183,7 @@ function describeAnswers(a: Answers): string {
     `Budget level ${a.budget}: ${budgetBand(a).label} per person for the night. Energy: ${label(energyOptions, a.energy)}. Vibe: ${a.vibes.map((v) => label(vibeOptions, v)).join(", ") || "none"}.`,
     a.stops.includes("dinner") ? `Cuisine: ${cuisineLabel(a)}.` : "",
     a.energy === "dancing" ? `Music: ${label(musicOptions, a.music)}.` : "",
+    holidayOn(a.date) ? `The night is ${holidayOn(a.date)!.name}: the opening hours we hold are usual hours and may not apply. Say so if they ask about hours.` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -369,7 +371,7 @@ class Session {
       for (const s of this.shown.stops) {
         if (!s.venue || repick.has(s.stop) || !next.stops.includes(s.stop)) continue;
         swaps[s.stop] = s.venue.slug;
-        const reason = s.reason ?? oldCuration?.reasons?.[s.venue.slug];
+        const reason = oldCuration?.reasons?.[s.venue.slug];
         if (reason) keptReasons[s.venue.slug] = reason;
       }
       const needsNewPicks = next.stops.some((stop) => !swaps[stop]);
@@ -388,9 +390,12 @@ class Session {
       const v = await getVenue(slug);
       if (v) candidates.push(v);
     }
-    if (picks.length) {
+    // A venue that's staying keeps the reason it had: what Claude writes when pinning it is
+    // about the change ("kept as it is"), not the venue.
+    const newPicks = picks.filter((p) => this.shown.stops.find((s) => s.stop === p.stop)?.venue?.slug !== p.slug);
+    if (newPicks.length) {
       await saveCuration(this.userId, pinned, {
-        reasons: Object.fromEntries(picks.map((p) => [p.slug, p.reason.replace(/\s+/g, " ").trim().slice(0, 300)])),
+        reasons: Object.fromEntries(newPicks.map((p) => [p.slug, p.reason.replace(/\s+/g, " ").trim().slice(0, 300)])),
       });
     }
     const curated: Curated | null = await cachedCuration(this.userId, pinned);

@@ -1,11 +1,12 @@
 import { cache } from "react";
 import { isBookingPlatform } from "@/lib/booking/platforms";
 import { areas } from "@/lib/data/areas";
+import { deadLinks } from "@/lib/data/dead-links";
 import { sampleVenues } from "@/lib/data/sample-venues";
 import { weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
 import { cuisinePattern, impliedTags, maxHopKm, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
-import { rooftopStop, stopTypes, wideAreaKm } from "@/lib/plan/build";
+import { hasLiveMusic, liveMusicStop, rooftopStop, stopTypes, wideAreaKm } from "@/lib/plan/build";
 import { authConfigured } from "@/lib/supabase/env";
 import { publicSupabase } from "@/lib/supabase/public";
 import type { Area, Venue, VenueJudgement, VenueType } from "@/lib/types";
@@ -230,6 +231,8 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
     // Rooftops are few, so a "Rooftop" night fetches every one for the stop it applies
     // to, rather than hoping they make the scored top 100; build.ts then offers only rooftops.
     rooftopStop(answers) ? rooftopVenues(answers, [rooftopStop(answers)!].filter((s) => !only || only.includes(s))) : [],
+    // The same for live music (L-014).
+    liveMusicStop(answers) ? liveMusicVenues(answers, [liveMusicStop(answers)!].filter((s) => !only || only.includes(s))) : [],
     // The guest's swaps (from the page or the chat) may be outside the scored list.
     swapVenues(answers, lists.flat()),
   ]);
@@ -266,6 +269,27 @@ async function rooftopVenues(answers: Answers, stops: Stop[]): Promise<Venue[]> 
     .overrideTypes<VenueRow[], { merge: false }>();
   if (error) fail("rooftop venues", error);
   return data.map(toVenue).filter((v) => v.rooftop);
+}
+
+/** Every published venue for these stops that's known for live music. */
+async function liveMusicVenues(answers: Answers, stops: Stop[]): Promise<Venue[]> {
+  const types = [...new Set(stops.flatMap((s) => stopTypes(s, answers)))];
+  if (types.length === 0) return [];
+  const { data, error } = await db()
+    .from("venues")
+    .select(`${await listColumns()}, venue_hours (weekday, opens, closes)`)
+    .eq("published", true)
+    .in("type", types)
+    .or(
+      [
+        ...["vibe_tags", "auto_vibe_tags", "ai_tags"].map((c) => `${c}.cs.{live-music}`),
+        ...["music_tags", "auto_music_tags", "ai_music_tags"].map((c) => `${c}.cs.{live-jazz}`),
+      ].join(","),
+    )
+    .limit(500)
+    .overrideTypes<VenueRow[], { merge: false }>();
+  if (error) fail("live music venues", error);
+  return data.map(toVenue).filter(hasLiveMusic); // a tag Claude replaced or a hand blocked no longer counts
 }
 
 async function swapVenues(answers: Answers, have: Venue[]): Promise<Venue[]> {
@@ -308,6 +332,10 @@ function judgement(r: VenueRow): VenueJudgement | undefined {
   };
 }
 
+const dead = new Set(deadLinks);
+/** The link, unless it's missing or known to lead nowhere (npm run check:links). */
+const working = (link: string | null | undefined) => (link && !dead.has(link) ? link : undefined);
+
 function toVenue(r: VenueRow): Venue {
   const aiTagged = r.ai_tagged_at != null;
   const ai = aiTagged ? judgement(r) : undefined;
@@ -337,13 +365,14 @@ function toVenue(r: VenueRow): Venue {
     cuisine: r.cuisine ?? (r.type === "restaurant" ? cuisineFrom(r.fsq_categories) : undefined),
     dressCode: r.dress_code ?? undefined,
     doorPolicy: r.door_policy ?? undefined,
-    bookingUrl: r.booking_url ?? undefined,
+    bookingUrl: working(r.booking_url),
     bookingPlatform: isBookingPlatform(r.booking_platform) ? r.booking_platform : undefined,
     acceptsReservations: r.accepts_reservations ?? undefined,
     popularTimes: r.popular_times ?? undefined,
-    websiteUrl: r.website_url ?? undefined,
+    websiteUrl: working(r.website_url),
+    websiteGone: r.website_url ? dead.has(r.website_url) : undefined,
     instagramHandle: instagramHandle(r.instagram_handle),
-    menuUrl: r.menu_url?.startsWith("http") ? r.menu_url : undefined,
+    menuUrl: r.menu_url?.startsWith("http") ? working(r.menu_url) : undefined,
     ai,
     description: r.description ?? r.ai_summary ?? describeFromCategories(r),
     rating: r.rating ?? undefined,

@@ -27,6 +27,7 @@ import {
   type Cuisine,
   type Kind,
 } from "@/lib/plan/answers";
+import { holidayOn } from "@/lib/plan/holidays";
 import { loaderLines } from "@/lib/plan/loader-lines";
 import { useUser } from "@/lib/supabase/use-user";
 
@@ -232,6 +233,11 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
                 className="border-0 border-b border-white/30 bg-transparent px-0 py-1.5 text-white focus:border-white focus:outline-none"
               />
             </label>
+            {a.date && holidayOn(a.date) && (
+              <p role="status" className="mt-4 max-w-md text-sm leading-relaxed text-white/85">
+                {holidayOn(a.date)!.line}
+              </p>
+            )}
             <SubQuestion title="What time would you like to start?">
               <Choices>
                 {startTimes.map((t) => (

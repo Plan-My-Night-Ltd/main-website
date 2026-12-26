@@ -1,9 +1,39 @@
 import type { BookingPlatform } from "@/lib/booking/platforms";
+import { clock } from "@/lib/format";
 import type { Venue } from "@/lib/types";
 
-// Where the booking button goes: the venue's own booking page as it is. Nothing is
-// filled in and nothing is looked up for the guest (no scraping of booking platforms);
-// they pick the time and table on the platform itself.
+// Where the booking button goes: the venue's own booking page, opened on the night's
+// date, time and party size where the platform reads them from the link (D-07). Nothing
+// is looked up for the guest (no scraping of booking platforms).
+
+/** The night a booking is for. `arrive` is minutes from midnight on `date`; it can pass 1440. */
+export type BookingNight = { date: string; arrive: number; partySize: number };
+
+// What each platform's booking page reads from its address. SevenRooms and OpenTable
+// were checked on real venues on 26 Dec 2026. The rest (ResDiary, TheFork,
+// DesignMyNight, Google's own reserve links) open as they are.
+const prefill: Partial<Record<BookingPlatform, { host: RegExp; params: (date: string, time: string, people: string) => Record<string, string> }>> = {
+  sevenrooms: { host: /(^|\.)sevenrooms\.com$/, params: (date, time, people) => ({ date, party_size: people, start_time: time }) },
+  opentable: { host: /(^|\.)opentable\.(co\.uk|com|ie)$/, params: (date, time, people) => ({ covers: people, dateTime: `${date}T${time}` }) },
+  resy: { host: /(^|\.)resy\.com$/, params: (date, _time, people) => ({ date, seats: people }) },
+};
+
+/** A booking link with the night filled in, or unchanged when its page can't read one. */
+export function prefilled(bookingUrl: string, platform: BookingPlatform | undefined, night: BookingNight | undefined): string {
+  const rule = platform && prefill[platform];
+  if (!rule || !night) return bookingUrl;
+  try {
+    const url = new URL(bookingUrl);
+    if (!rule.host.test(url.hostname)) return bookingUrl; // e.g. Google's "Reserve a table" page
+    const day = new Date(`${night.date}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + Math.floor(night.arrive / 1440)); // after midnight is the next day
+    const params = rule.params(day.toISOString().slice(0, 10), clock(night.arrive), String(night.partySize));
+    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+    return url.toString();
+  } catch {
+    return bookingUrl;
+  }
+}
 
 export type BookingTarget = {
   href: string;
@@ -40,13 +70,13 @@ export function bookingTarget(venue: Venue): BookingTarget {
  *   card    the button on the stop card: "Book a table" or "Get tickets"
  *   sheet   the main button in the venue pop-up: "Check availability" or "Tickets on their website"
  */
-export function stopBooking(venue: Venue): (BookingTarget & { card: string; sheet: string }) | null {
+export function stopBooking(venue: Venue, night?: BookingNight): (BookingTarget & { card: string; sheet: string }) | null {
   const club = venue.type === "club";
   const href =
     venue.bookingUrl ?? (club || (venue.type === "restaurant" && venue.acceptsReservations === true) ? venue.websiteUrl : undefined);
   if (!href) return null;
   return {
-    href,
+    href: venue.bookingUrl ? prefilled(venue.bookingUrl, venue.bookingPlatform, night) : href,
     label: club ? "Get tickets" : "Book a table",
     card: club ? "Get tickets" : "Book a table",
     sheet: club ? "Tickets on their website" : "Check availability",

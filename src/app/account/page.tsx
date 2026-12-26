@@ -12,7 +12,11 @@ import { button } from "@/components/ui";
 import { contactEmail } from "@/lib/contact";
 import { launchAreaSlugs } from "@/lib/data/areas";
 import { londonToday, longDate, venueTypeLabel } from "@/lib/format";
-import { decodeAnswers, type Answers, type Stop } from "@/lib/plan/answers";
+import { savedCuration } from "@/lib/ai/curate";
+import { stopBooking } from "@/lib/booking/links";
+import { decodeAnswers, encodeAnswers, type Answers } from "@/lib/plan/answers";
+import { withBookings, type NightBooking } from "@/lib/plan/bookings";
+import { holidayOn } from "@/lib/plan/holidays";
 import { buildPlan, type Plan } from "@/lib/plan/build";
 import { shapeLabel, whereLabel } from "@/lib/plan/describe";
 import { photo, type Photo } from "@/lib/photos";
@@ -27,7 +31,6 @@ export const metadata: Metadata = {
 
 type SavedPlan = { id: string; plan_key: string; answers: Answers; night_date: string; area: string; updated_at: string };
 type Visit = { venue_slug: string; visited_on: string };
-type Booking = { venue_slug: string; night_date: string; stop: Stop | null };
 type Place = { slug: string; date: string; booked: boolean };
 
 function daysBetween(from: string, to: string): number {
@@ -77,7 +80,7 @@ export default async function AccountPage(props: PageProps<"/account">) {
       .limit(50)
       .returns<SavedPlan[]>(),
     supabase.from("visits").select("venue_slug, visited_on").returns<Visit[]>(),
-    supabase.from("bookings").select("venue_slug, night_date, stop").returns<Booking[]>(),
+    supabase.from("bookings").select("venue_slug, night_date, stop, plan_key").returns<NightBooking[]>(),
   ]);
 
   const today = londonToday();
@@ -106,7 +109,7 @@ export default async function AccountPage(props: PageProps<"/account">) {
 
   const [venueList, nextPlan] = await Promise.all([
     getVenuesBySlugs([...new Set([...places.keys(), ...(bookings ?? []).map((b) => b.venue_slug)])]),
-    next ? safeBuild(next) : null,
+    next ? safeBuild(next, user.id, bookings ?? []) : null,
   ]);
   const venues = new Map(venueList.map((v) => [v.slug, v]));
   const bookedByNight = new Map<string, string[]>();
@@ -227,12 +230,13 @@ export default async function AccountPage(props: PageProps<"/account">) {
 }
 
 // The next night is rebuilt from its saved answers so it shows the venues as they
-// are now. If that fails (say, the venue list is briefly unavailable), the
+// are now: the same venues, Claude's picks and moved booking times as the plan page. If that fails (say, the venue list is briefly unavailable), the
 // dashboard still loads and the night appears in the list instead.
-async function safeBuild(saved: SavedPlan): Promise<Plan | null> {
+async function safeBuild(saved: SavedPlan, userId: string, bookings: NightBooking[]): Promise<Plan | null> {
   try {
-    const answers = decodeAnswers(saved.plan_key) ?? saved.answers;
-    const plan = buildPlan(answers, await planCandidates(answers), listAreas(), londonToday());
+    const answers = withBookings(decodeAnswers(saved.plan_key) ?? saved.answers, bookings);
+    const [candidates, curated] = await Promise.all([planCandidates(answers), savedCuration(userId, answers)]);
+    const plan = buildPlan(answers, candidates, listAreas(), londonToday(), curated ?? undefined);
     return plan.stops.some((s) => s.venue) ? plan : null;
   } catch {
     return null;
@@ -241,7 +245,11 @@ async function safeBuild(saved: SavedPlan): Promise<Plan | null> {
 
 function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPlan; plan: Plan; booked: Set<string> }) {
   const venueStops = plan.stops.filter((s) => s.venue);
-  const bookedCount = venueStops.filter((s) => booked.has(s.venue!.slug)).length;
+  // Sorted, as on the plan (spec 13.2): booked, or a walk-in with nothing to book.
+  const sortedCount = venueStops.filter((s) => booked.has(s.venue!.slug) || !stopBooking(s.venue!)).length;
+  const holiday = holidayOn(saved.night_date);
+  // Opens exactly the night shown here.
+  const planKey = encodeAnswers({ ...plan.answers, swaps: Object.fromEntries(venueStops.map((s) => [s.stop, s.venue!.slug])) });
   const p = areaPhoto(saved.area);
   return (
     <section aria-labelledby="next-night" className="mt-8 overflow-hidden border border-line bg-raised">
@@ -268,13 +276,19 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
                 <Tick />
                 Booked
               </p>
+            ) : !stopBooking(s.venue!) ? (
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-white/85">
+                <Tick />
+                Walk-in
+              </p>
             ) : null
           }
         />
+        {holiday && <p className="mt-5 text-sm leading-relaxed text-white/80">{holiday.line}</p>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-4 sm:px-8">
-        <BookedMeter booked={bookedCount} total={venueStops.length} />
-        <Link href={`/plan/${saved.plan_key}`} className={button.ghost}>
+        <SortedMeter sorted={sortedCount} total={venueStops.length} />
+        <Link href={`/plan/${planKey}`} className={button.ghost}>
           Open plan
         </Link>
       </div>
@@ -282,17 +296,17 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
   );
 }
 
-// One short bar per venue, filled in once it's booked.
-function BookedMeter({ booked, total }: { booked: number; total: number }) {
+// One short bar per venue, gold once it's sorted, in the plan page's own words.
+function SortedMeter({ sorted, total }: { sorted: number; total: number }) {
   return (
     <div className="flex items-center gap-3">
       <span className="flex gap-1" aria-hidden>
         {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={`h-1 w-5 rounded-full ${i < booked ? "bg-white" : "bg-white/20"}`} />
+          <span key={i} className={`h-1 w-5 rounded-full ${i < sorted ? "bg-gold" : "bg-white/20"}`} />
         ))}
       </span>
       <span className="text-sm text-ash">
-        {booked === 0 ? "Nothing booked yet" : booked === total ? "All booked" : `${booked} of ${total} booked`}
+        {sorted === total ? "All set" : `${sorted} of ${total} sorted`}
       </span>
     </div>
   );

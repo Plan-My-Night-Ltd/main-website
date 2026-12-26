@@ -144,30 +144,30 @@ export const budgetOptions: { value: Answers["budget"]; label: string; hint: str
 
 export type BudgetBand = { value: Answers["budget"]; label: string; hint: string };
 
-// Per person for the whole night. Descriptions say what kind of place, never which one.
+// Per person for the whole night (spec screen 5). Descriptions say what kind of place, never which one.
 export const budgetBands: Record<Kind, BudgetBand[]> = {
   dinner: [
-    { value: 1, label: "Under £30", hint: "Pizza, noodle bars, small plates and good casual spots" },
-    { value: 2, label: "£30 to £60", hint: "Neighbourhood favourites and buzzy brasseries" },
-    { value: 3, label: "£60 to £100", hint: "Destination restaurants and chef-led menus" },
-    { value: 4, label: "£100 and up", hint: "Fine dining, tasting menus and the grand rooms" },
+    { value: 1, label: "Up to £40", hint: "Pizza, noodle bars, small plates and good casual spots" },
+    { value: 2, label: "£40 to £80", hint: "Neighbourhood favourites and buzzy brasseries" },
+    { value: 3, label: "£80 to £150", hint: "Destination restaurants and chef-led menus" },
+    { value: 4, label: "£150 and up", hint: "Fine dining, tasting menus and the grand rooms" },
   ],
   drinks: [
-    { value: 1, label: "Under £25", hint: "Pubs, craft beer and easy-going bars" },
-    { value: 2, label: "£25 to £50", hint: "Proper cocktail bars and wine bars" },
-    { value: 3, label: "£50 to £90", hint: "Hotel bars, speakeasies and rooftops" },
-    { value: 4, label: "£90 and up", hint: "Champagne bars and the smartest lounges in town" },
+    { value: 1, label: "Up to £40", hint: "Pubs, craft beer and easy-going bars" },
+    { value: 2, label: "£40 to £80", hint: "Proper cocktail bars and wine bars" },
+    { value: 3, label: "£80 to £150", hint: "Hotel bars, speakeasies and rooftops" },
+    { value: 4, label: "£150 and up", hint: "Champagne bars and the smartest lounges in town" },
   ],
   "dinner-drinks": [
-    { value: 1, label: "Under £50", hint: "A casual dinner, then a pub or an easy bar" },
-    { value: 2, label: "£50 to £100", hint: "A good restaurant and a proper cocktail bar" },
-    { value: 3, label: "£100 to £175", hint: "A destination dinner, then a hotel bar or speakeasy" },
-    { value: 4, label: "£175 and up", hint: "Fine dining and the smartest bars in town" },
+    { value: 1, label: "Up to £60", hint: "A casual dinner, then a pub or an easy bar" },
+    { value: 2, label: "£60 to £120", hint: "A good restaurant and a proper cocktail bar" },
+    { value: 3, label: "£120 to £200", hint: "A destination dinner, then a hotel bar or speakeasy" },
+    { value: 4, label: "£200 and up", hint: "Fine dining and the smartest bars in town" },
   ],
   full: [
-    { value: 1, label: "Under £70", hint: "Casual food, lively bars and clubs with cheap entry" },
-    { value: 2, label: "£70 to £140", hint: "A good dinner, cocktail bars, then a popular club" },
-    { value: 3, label: "£140 to £250", hint: "A destination dinner, smart bars and a well-known club" },
+    { value: 1, label: "Up to £75", hint: "Casual food, lively bars and clubs with cheap entry" },
+    { value: 2, label: "£75 to £150", hint: "A good dinner, cocktail bars, then a popular club" },
+    { value: 3, label: "£150 to £250", hint: "A destination dinner, smart bars and a well-known club" },
     { value: 4, label: "£250 and up", hint: "Top tables, hotel bars and VIP-style clubs" },
   ],
 };
@@ -224,10 +224,13 @@ export function impliedTags(a: Answers): string[] {
   return groupTags[a.group];
 }
 
-/** The venue music tag to look for, or null for any. Live music counts on any night that asked for it. */
+/**
+ * The venue music tag to look for, or null for any. A night that asked for live music
+ * wants it at the drinks stop, even when they'll dance to something else later (L-014).
+ */
 export function wantedMusic(a: Answers, stop: Stop): string | null {
   if (stop === "dinner") return null;
-  if (a.vibes.includes("live-music") && a.energy !== "dancing") return "live-jazz";
+  if (a.vibes.includes("live-music") && (stop === "drinks" || a.energy !== "dancing")) return "live-jazz";
   return musicTag[a.music];
 }
 

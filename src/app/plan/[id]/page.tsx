@@ -15,7 +15,8 @@ import { aiConfigured } from "@/lib/ai/config";
 import { curateNight, curationPending, sharedCuration } from "@/lib/ai/curate";
 import { clock, friendlyTime, londonToday, longDate } from "@/lib/format";
 import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers } from "@/lib/plan/answers";
-import { buildPlan, type Curated, type PlannedStop } from "@/lib/plan/build";
+import { withBookings, type NightBooking } from "@/lib/plan/bookings";
+import { buildPlan, reasonShown, type Curated, type PlannedStop } from "@/lib/plan/build";
 import { nightBlurb, searchKey, shapeLabel, whereLabel } from "@/lib/plan/describe";
 import { isSharedLink, sharePath } from "@/lib/plan/share";
 import { photo, type Photo } from "@/lib/photos";
@@ -45,15 +46,16 @@ export async function generateMetadata(props: PageProps<"/plan/[id]">): Promise<
 async function planViewer(answers: Answers) {
   const supabase = await serverSupabase();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!supabase || !user) return { user: null, booked: new Set<string>(), favourites: [] as string[] };
+  if (!supabase || !user) return { user: null, booked: new Set<string>(), bookings: [] as NightBooking[], favourites: [] as string[] };
   const [{ data: bookings }, { data: favourites }] = await Promise.all([
-    supabase.from("bookings").select("venue_slug").eq("night_date", answers.date).returns<{ venue_slug: string }[]>(),
+    supabase.from("bookings").select("venue_slug, night_date, stop, plan_key").eq("night_date", answers.date).returns<NightBooking[]>(),
     // Empty (not an error) until the favourites migration is applied.
     supabase.from("favourites").select("venue_slug").returns<{ venue_slug: string }[]>(),
   ]);
   return {
     user,
     booked: new Set((bookings ?? []).map((b) => b.venue_slug)),
+    bookings: bookings ?? [],
     favourites: (favourites ?? []).map((f) => f.venue_slug),
   };
 }
@@ -73,10 +75,12 @@ type Supabase = Awaited<ReturnType<typeof serverSupabase>>;
 
 export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   const [{ id }, query] = await Promise.all([props.params, props.searchParams]);
-  const answers = decodeAnswers(id);
-  if (!answers) notFound();
+  const asked = decodeAnswers(id);
+  if (!asked) notFound();
 
-  const [candidates, viewer] = await Promise.all([planCandidates(answers), planViewer(answers)]);
+  const viewer = await planViewer(asked);
+  const answers = withBookings(asked, viewer.bookings); // a booked venue stays put
+  const candidates = await planCandidates(answers);
   const sharedLink = isSharedLink(id, query.s);
   // Opened from the Control Center to see someone else's plan: don't save it to the admin's own account.
   const adminView = query.admin === "1" && isAdminEmail(viewer.user?.email);
@@ -149,7 +153,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
       const options = s.venue ? [s.venue, ...s.alternatives].map(toClient) : [];
       const reasons: Record<string, string> = {};
       for (const v of options) {
-        const reason = v.slug === s.venue?.slug ? s.reason : (curated?.reasons?.[v.slug] ?? v.description);
+        const reason = v.slug === s.venue?.slug ? s.reason : (reasonShown(curated?.reasons?.[v.slug], answers, listAreas(), v) ?? v.description);
         if (reason) reasons[v.slug] = reason;
       }
       return {
@@ -179,6 +183,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
           {stillCurating && <CurationWatcher planKey={id} />}
           <PlanItinerary
             blurb={plan.intro ?? nightBlurb(answers)}
+            plainBlurb={nightBlurb(answers)}
             admin={adminView}
             top={
               friendOnShare && (

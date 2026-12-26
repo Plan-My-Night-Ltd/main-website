@@ -13,6 +13,9 @@ import {
   type Energy,
   type Stop,
 } from "@/lib/plan/answers";
+import { isHighStreetChain } from "@/lib/plan/chains";
+import { holidayOn } from "@/lib/plan/holidays";
+import { guestIntro, guestReason } from "@/lib/plan/reasons";
 import type { Area, Venue, VenueType } from "@/lib/types";
 
 // The matching engine: hard filters, tag scoring, then itinerary timing. Runs on the
@@ -129,6 +132,7 @@ const clubsFillFrom = toMinutes("22:30");
 // fits there, a stop may come from up to wideAreaKm away, with a note saying so.
 export const areaRadiusKm = 1.3;
 export const wideAreaKm = 1.8;
+const startsTried = 15; // first stops weighed up when the area is a whole part of town
 const alternativesShown = 4; // swipe through the top pick and up to four more (spec 8.2)
 
 export type Travel = {
@@ -221,6 +225,17 @@ export function rooftopStop(answers: Answers): Stop | null {
   return answers.stops.includes("drinks") ? "drinks" : answers.stops.includes("dinner") ? "dinner" : null;
 }
 
+/** Which stop a Live music answer applies to (L-014): drinks when the night has them, else dinner. */
+export function liveMusicStop(answers: Answers): Stop | null {
+  if (!answers.vibes.includes("live-music")) return null;
+  return answers.stops.includes("drinks") ? "drinks" : answers.stops.includes("dinner") ? "dinner" : null;
+}
+
+/** Known for live music. Never a promise for one night: we don't hold line-ups (L-005). */
+export function hasLiveMusic(venue: Venue): boolean {
+  return venue.vibeTags.includes("live-music") || venue.musicTags.includes("live-jazz");
+}
+
 /**
  * A restaurant's main cuisine (L-001): hand-set, else Claude's judgement of the menu
  * (venues.ts only passes that on when nothing is hand-set), else its first Foursquare
@@ -281,7 +296,7 @@ function judgementScore(venue: Venue, stop: Stop, answers: Answers): number {
   }
   if (j.maxGroup && answers.partySize > j.maxGroup) s -= 4;
   if (j.bookings === "walk-in" && answers.partySize >= bigGroup && stop !== "club") s -= 3;
-  if (answers.vibes.includes("hidden") && j.chain) s -= 6;
+  if (answers.vibes.includes("hidden") && j.chain && !isHighStreetChain(venue.name)) s -= 6;
   return s;
 }
 
@@ -306,6 +321,9 @@ export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | 
   // Nearer the heart of the neighbourhood ranks higher (by distance; area labels can be wrong).
   if (when.centre) s += 3 - 3 * distanceKm(venue, when.centre);
   if (venue.verified) s += 2;
+  // A high-street chain only when there's little better, or money's tight (L-014).
+  if (isHighStreetChain(venue.name)) s -= answers.vibes.includes("hidden") ? 6 : answers.budget === 1 ? 1 : 4;
+  if (venue.websiteGone) s -= 4; // it may have closed
   if (venue.rating !== undefined) s += 1.5 * (venue.rating - 7.5);
   if (prev) s -= (answers.transport === "walk" ? 3 : answers.transport === "tube" ? 1.5 : 0.5) * distanceKm(prev, venue);
   s += bookingScore(venue, stop, answers, when);
@@ -331,12 +349,14 @@ function reasonFor(venue: Venue, stop: Stop, answers: Answers, closes: number, t
   const parts: string[] = [];
   if (vibeLabels.length) parts.push(capitalise([...new Set(vibeLabels)].slice(0, 2).join(" and ")));
   const music = wantedMusic(answers, stop);
-  if (music && venue.musicTags.includes(music)) parts.push("plays what you asked for");
+  if (music && music !== "live-jazz" && venue.musicTags.includes(music)) parts.push("plays what you asked for");
   if (stop === "dinner" && matchesCuisine(venue, cuisinePattern(answers)) && venue.cuisine)
     parts.push(`${venue.cuisine.toLowerCase()} as you asked`);
   if (venue.rating !== undefined && venue.rating >= 8.5) parts.push(`rated ${venue.rating.toFixed(1)} out of 10 on Foursquare`);
   if (travel) parts.push(travelPhrase(travel));
-  parts.push(`open until ${friendlyTime(clock(closes))}`);
+  if (!parts.length && holidayOn(answers.date)) parts.push(venue.description.replace(/\.$/, ""));
+  // On a holiday the usual hours aren't a promise; the plan's notice covers them.
+  if (!holidayOn(answers.date)) parts.push(`open until ${friendlyTime(clock(closes))}`);
   return capitalise(parts.join(", ")) + ".";
 }
 
@@ -373,6 +393,7 @@ function rankForStop(
   tonight: boolean,
   keep?: string,
   anyPrice = false,
+  at?: number, // the arrival time, when the guest moved this booking (spec 13.6)
 ): Ranked[] {
   const hop = maxHopKm[answers.transport];
   const order = stopOrder.filter((s) => answers.stops.includes(s));
@@ -397,8 +418,9 @@ function rankForStop(
       )
       .map((v) => {
         const travel: Travel | undefined = prev ? estimateTravel(prev, v, answers.transport) : undefined;
-        const arrive = roundUpToQuarter(earliest + (travel?.minutes ?? 0));
-        const closes = closingTimeIfOpen(v, weekday, arrive, minStay);
+        const arrive = at ?? roundUpToQuarter(earliest + (travel?.minutes ?? 0));
+        // A booking they've moved stays, even at a time our hours say is tight.
+        const closes = closingTimeIfOpen(v, weekday, arrive, minStay) ?? (at !== undefined && v.slug === keep ? arrive + minStay : null);
         const s = closes === null ? 0 : score(v, stop, answers, prev, { weekday, arrive, tonight, centre }) + (cell?.fits(v, closes) ? 5 : 0);
         return { v, travel, arrive, closes, s };
       })
@@ -413,6 +435,11 @@ function rankForStop(
     if (rooftopStop(answers) === stop) {
       const roofs = ranked.filter((c) => c.v.rooftop || c.v.slug === keep);
       if (roofs.some((c) => c.v.rooftop)) ranked = roofs;
+    }
+    // Live music means somewhere known for it at its one stop (L-014), when any fits.
+    if (liveMusicStop(answers) === stop) {
+      const live = ranked.filter((c) => c.v.slug === keep || hasLiveMusic(c.v));
+      if (live.some((c) => hasLiveMusic(c.v))) ranked = live;
     }
     // The kind of venue energy and budget call for (spec 7.2), after a rooftop they asked for. Only that kind when
     // there's enough of it for a pick and two alternatives; otherwise that kind first, then the rest (a club when no
@@ -433,7 +460,9 @@ function rankForStop(
 
   // Nothing (or not the cuisine asked for) right in the area: look a little wider, unless
   // they're walking, when the night stays put. buildPlan() says so in a note either way.
-  const complete = (list: Ranked[]) => list.some((c) => c.v.slug !== keep && (!pattern || matchesCuisine(c.v, pattern)));
+  const wantsLive = liveMusicStop(answers) === stop;
+  const complete = (list: Ranked[]) =>
+    list.some((c) => c.v.slug !== keep && (!pattern || matchesCuisine(c.v, pattern)) && (!wantsLive || hasLiveMusic(c.v)));
   const strict = rank(false);
   if (complete(strict) || (answers.transport === "walk" && strict.length > 0)) return strict;
   const wide = rank(true);
@@ -478,11 +507,29 @@ function cuisineNote(stop: Stop, answers: Answers, venue: Venue): PlannedStop["n
   };
 }
 
+/** They asked for live music and nowhere known for it fits this stop (L-014): say so, never pretend. */
+function liveMusicNote(stop: Stop, answers: Answers, venue: Venue): PlannedStop["note"] {
+  if (liveMusicStop(answers) !== stop || hasLiveMusic(venue)) return undefined;
+  const noun = stop === "dinner" ? "a restaurant" : "a bar";
+  return { line: `We couldn't find ${noun} known for live music near here that fits your night, so this is the best fit without it.` };
+}
+
 /** The pick is just outside the chosen neighbourhood, because nothing fitted inside it (L-002). */
 function areaNote(answers: Answers, areas: Area[], venue: Venue): PlannedStop["note"] {
   const area = areas.find((a) => a.slug === answers.area);
   if (!area || inChosenArea(venue, answers, areas)) return undefined;
   return { line: `Nothing that fits was open right in ${area.name} then, so this one is just outside.` };
+}
+
+/** A time the guest moved a booking to, as minutes on the night: well before the start means after midnight. */
+function movedTo(hhmm: string, start: number): number {
+  const at = toMinutes(hhmm);
+  return at < start - 120 ? at + 1440 : at;
+}
+
+/** The stop before ends in time to get to a booking that was moved. */
+function leaveInTime(before: { arrive: number; leave: number }, arrive: number, travelMinutes: number): number {
+  return Math.max(before.arrive + 30, Math.min(before.leave, arrive - travelMinutes));
 }
 
 export type TimedStop = {
@@ -518,10 +565,9 @@ export function retime(answers: Answers, chosen: { stop: Stop; venue: Venue | nu
     const booked = answers.times?.[stop];
     let arrive = roundUpToQuarter(earliest + (travel?.minutes ?? 0));
     if (booked) {
-      const at = toMinutes(booked);
-      arrive = at < start - 120 ? at + 1440 : at;
+      arrive = movedTo(booked, start);
       const before = out.findLast((t): t is TimedStop => t !== null);
-      if (before && !before.untilLate) before.leave = Math.max(before.arrive + 30, Math.min(before.leave, arrive - (travel?.minutes ?? 0)));
+      if (before && !before.untilLate) before.leave = leaveInTime(before, arrive, travel?.minutes ?? 0);
     }
     const next = chosen[i + 1]?.stop;
     const minStay = minOpenAfterArrival(stop, answers.partySize, next);
@@ -567,6 +613,72 @@ export function fitsAfter(
 }
 
 /**
+ * The first stop when the guest chose a whole part of town ("Central London"), not one
+ * neighbourhood: of the best matches, the one with the best night around it (L-014).
+ * Taking the top dinner alone can strand the night somewhere with no bar or club within
+ * reach that has what they asked for.
+ */
+function bestStart(
+  ranked: Ranked[],
+  order: Stop[],
+  answers: Answers,
+  venues: Venue[],
+  areas: Area[],
+  weekday: number,
+  tonight: boolean,
+): Ranked | undefined {
+  let best: { c: Ranked; total: number } | undefined;
+  for (const c of ranked.slice(0, startsTried)) {
+    let total = c.s;
+    let prev = c.v;
+    let clockNow = stopEnd(order[0], c.arrive, c.closes, order[1], answers.partySize).leave;
+    for (const [i, stop] of order.entries()) {
+      if (i === 0) continue;
+      const earliest = stop === "club" ? Math.max(clockNow, clubsFillFrom) : clockNow;
+      const next = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight, answers.swaps?.[stop]);
+      const top = next.find((n) => n.v.slug === answers.swaps?.[stop]) ?? next[0];
+      if (!top) {
+        total -= 20;
+        continue;
+      }
+      total += top.s + Math.min(next.length - 1, 2); // and somewhere to swap to
+      if (liveMusicStop(answers) === stop && !hasLiveMusic(top.v)) total -= 10;
+      if (rooftopStop(answers) === stop && !top.v.rooftop) total -= 10;
+      prev = top.v;
+      clockNow = stopEnd(stop, top.arrive, top.closes, order[i + 1], answers.partySize).leave;
+    }
+    if (!best || total > best.total) best = { c, total };
+  }
+  return best?.c;
+}
+
+/** What a line about these venues may say: the guest's area and the venues' own, and live music only if it's there. */
+function factsFor(answers: Answers, areas: Area[], venues: Venue[]) {
+  return { areas, allowedAreas: [answers.area, ...venues.map((v) => v.areaSlug)], liveMusic: venues.some(hasLiveMusic) };
+}
+
+/** Claude's line on why a venue suits the night, checked before anyone reads it (reasons.ts). */
+export function reasonShown(text: string | undefined, answers: Answers, areas: Area[], venue: Venue): string | undefined {
+  return guestReason(text, factsFor(answers, areas, [venue]));
+}
+
+/**
+ * The swaps to offer at each stop (L-014): within reach of the stops either side, and of
+ * the pick itself when they're walking or chose a whole part of town, so a swap never
+ * moves the night across London. High-street chains go last unless money's tight.
+ */
+function swapsFor(picks: { ranked: Ranked[]; pick: Ranked; preferred: Ranked[] }[], i: number, answers: Answers, areas: Area[]): Venue[] {
+  const { ranked, pick, preferred } = picks[i];
+  const reach = maxHopKm[answers.transport];
+  const oneArea = areas.some((a) => a.slug === answers.area);
+  const anchors = [picks[i - 1]?.pick.v, picks[i + 1]?.pick.v, answers.transport === "walk" || !oneArea ? pick.v : undefined];
+  const near = (v: Venue) => anchors.every((a) => !a || distanceKm(a, v) <= Math.max(reach, distanceKm(a, pick.v)));
+  const list = [...new Set([...preferred, ...ranked])].filter((c) => c !== pick && near(c.v)).map((c) => c.v);
+  const ordered = answers.budget === 1 ? list : [...list.filter((v) => !isHighStreetChain(v.name)), ...list.filter((v) => isHighStreetChain(v.name))];
+  return ordered.slice(0, alternativesShown);
+}
+
+/**
  * `today` (YYYY-MM-DD in London) turns on the "tonight" signals; leave it out to ignore them.
  * `curated` is Claude's choice: its picks win over the scored order when they fit (the
  * guest's own swaps win over both), and its reasons replace the generated ones.
@@ -574,17 +686,27 @@ export function fitsAfter(
 export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], today?: string, curated?: Curated): Plan {
   const weekday = weekdayOf(answers.date);
   const tonight = answers.date === today;
+  const holiday = holidayOn(answers.date);
+  const start = toMinutes(answers.start);
   const stops: PlannedStop[] = [];
+  const picks: { ranked: Ranked[]; pick: Ranked; preferred: Ranked[] }[] = [];
   let prev: Venue | null = null;
   let clockNow = toMinutes(answers.start);
 
   const order = stopOrder.filter((s) => answers.stops.includes(s));
   for (const [i, stop] of order.entries()) {
     const earliest = stop === "club" ? Math.max(clockNow, clubsFillFrom) : clockNow;
-    const ranked = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight, answers.swaps?.[stop]);
+    const moved = answers.times?.[stop];
+    const at = moved ? movedTo(moved, start) : undefined;
+    const ranked = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight, answers.swaps?.[stop], false, at);
 
     const bySlug = (slug?: string) => (slug ? ranked.find((c) => c.v.slug === slug) : undefined);
-    const pick = bySlug(answers.swaps?.[stop]) ?? bySlug(curated?.picks?.[stop]) ?? ranked[0];
+    const wholePartOfTown = i === 0 && order.length > 1 && !areas.some((a) => a.slug === answers.area);
+    const pick =
+      bySlug(answers.swaps?.[stop]) ??
+      bySlug(curated?.picks?.[stop]) ??
+      (wholePartOfTown ? bestStart(ranked, order, answers, venues, areas, weekday, tonight) : undefined) ??
+      ranked[0];
 
     if (!pick) {
       stops.push({ stop, arrive: earliest, venue: null, alternatives: [] });
@@ -592,9 +714,12 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
     }
 
     const { leave, untilLate } = stopEnd(stop, pick.arrive, pick.closes, order[i + 1], answers.partySize);
-    const aiReason = curated?.reasons?.[pick.v.slug];
-    const aiAlternatives = (curated?.alternatives?.[stop] ?? []).map(bySlug).filter((c): c is Ranked => Boolean(c) && c !== pick);
-    const alternatives = [...new Set([...aiAlternatives, ...ranked.filter((c) => c !== pick)])].slice(0, alternativesShown);
+    if (at !== undefined) {
+      const before = stops.findLast((s) => s.venue && s.leave !== undefined && !s.untilLate);
+      if (before) before.leave = leaveInTime({ arrive: before.arrive, leave: before.leave! }, pick.arrive, pick.travel?.minutes ?? 0);
+    }
+    const aiReason = reasonShown(curated?.reasons?.[pick.v.slug], answers, areas, pick.v);
+    picks.push({ ranked, pick, preferred: (curated?.alternatives?.[stop] ?? []).map(bySlug).filter((c): c is Ranked => Boolean(c)) });
     stops.push({
       stop,
       arrive: pick.arrive,
@@ -604,19 +729,28 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
       closes: pick.closes,
       travel: pick.travel,
       reason: aiReason
-        ? `${aiReason.replace(/\s*$/, "")} Open until ${friendlyTime(clock(pick.closes))}.`
+        ? holiday
+          ? aiReason
+          : `${aiReason} Open until ${friendlyTime(clock(pick.closes))}.`
         : reasonFor(pick.v, stop, answers, pick.closes, pick.travel),
-      alternatives: alternatives.map((c) => c.v),
+      alternatives: [], // filled in below, once the stops either side are known
       note:
         cuisineNote(stop, answers, pick.v) ??
         rooftopNote(stop, answers, venues, areas, prev, earliest, weekday, tonight, ranked) ??
+        liveMusicNote(stop, answers, pick.v) ??
         areaNote(answers, areas, pick.v),
     });
     prev = pick.v;
     clockNow = leave;
   }
 
-  return { answers, weekday, stops, intro: curated?.intro };
+  const filled = stops.filter((s) => s.venue);
+  for (const [i, s] of filled.entries()) s.alternatives = swapsFor(picks, i, answers, areas);
+
+  // Claude's summary describes the venues it picked: gone once any of them has changed.
+  const asPicked = filled.every((s) => !curated?.picks?.[s.stop] || curated.picks[s.stop] === s.venue!.slug);
+  const intro = asPicked ? guestIntro(curated?.intro, factsFor(answers, areas, filled.map((s) => s.venue!))) : undefined;
+  return { answers, weekday, stops, intro };
 }
 
 // ---------- The shortlist Claude chooses from ----------
@@ -665,7 +799,10 @@ export function shortlist(
     const stop = planned.stop;
     // No previous stop, so this is everything in the chosen area; buildPlan() later
     // passes over a pick that turns out too far from the stop before.
-    const ranked = rankForStop(stop, answers, venues, areas, null, planned.arrive, weekday, answers.date === today);
+    // Walking around a whole part of town, it's everything a short walk from the scored
+    // night's stop, so Claude can't pick dinner in Victoria and a bar in Soho (L-014).
+    const around = answers.transport === "walk" && !areas.some((a) => a.slug === answers.area) ? planned.venue : null;
+    const ranked = rankForStop(stop, answers, venues, areas, around, planned.arrive, weekday, answers.date === today, undefined, false, planned.arrive);
     const head = ranked.slice(0, top);
     const rest = ranked.slice(top, top + pool);
     for (let i = rest.length - 1; i > 0; i--) {

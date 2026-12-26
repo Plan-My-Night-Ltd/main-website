@@ -376,6 +376,66 @@
         "energy": "pub"
       },
       "notes": "From the spec 7.2 energy x budget grid. Passes when every drinks or late stop is the kind of venue the grid names (the 'right kind of venue (7.2)' check)."
+    },
+    {
+      "id": "qa2-live-walk",
+      "round": "Founder's live-site test, 22 Dec 2026",
+      "brief": "Friends, Central London, full night, live music, on foot, ££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "20:00",
+        "area": "region:central",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [
+          "italian"
+        ],
+        "music": "rnb-hiphop",
+        "vibes": [
+          "live-music"
+        ],
+        "kind": "full",
+        "budget": 2,
+        "energy": "dancing"
+      },
+      "avoid": {
+        "drinks": [
+          "Blame Gloria",
+          "Freud"
+        ]
+      },
+      "notes": "Drinks were picked with no live music (L-014), and swaps were a Tube ride away on a walking night. The original was for 25 Dec; an ordinary Friday here, so opening hours don't cloud it."
+    },
+    {
+      "id": "qa2-live-cg",
+      "round": "Founder's live-site test, 22 Dec 2026",
+      "brief": "Friends, Covent Garden, dinner and drinks, live music, on foot, ££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "20:00",
+        "area": "covent-garden",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [
+          "italian"
+        ],
+        "music": "any",
+        "vibes": [
+          "live-music"
+        ],
+        "kind": "dinner-drinks",
+        "budget": 2,
+        "energy": "buzzy"
+      },
+      "avoid": {
+        "drinks": [
+          "Blame Gloria",
+          "Freud"
+        ]
+      },
+      "notes": "The same ask in one neighbourhood and without dancing."
     }
   ]
 }

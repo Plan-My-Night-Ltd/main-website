@@ -30,6 +30,8 @@ const scoreboardFile = new URL("../docs/recommendations/scoreboard.md", import.m
 const nearKm = 1.2;
 const maxLegMinutes = { walk: 10, tube: 15, cab: 15 };
 const minDrinksBeforeDancing = 90;
+const maxSwapKm = 1; // from the stops either side and the pick itself, on a walking night
+const chain = /^(ask italian|all bar one|be at one|bella italia|bill'?s|c[oô]te|franco manca|o['’]?neill|pizza ?express|prezzo|simmons|slug|wagamama|zizzi)/i;
 
 type Case = {
   id: string;
@@ -119,6 +121,14 @@ for (const c of cases) {
       if (a.transport === "cab") checks.push(["travel shown as chosen", s.travel.mode === "cab", s.travel.mode]);
     }
     checks.push(["2+ alternatives", s.alternatives.length >= 2, String(s.alternatives.length)]);
+    // The swaps on the page (the first two): a walk stays a walk, and no high-street chains unless money's tight (L-014).
+    const swaps = s.alternatives.slice(0, 2);
+    if (a.transport === "walk" && swaps.length) {
+      const around = [v, plan.stops[i - 1]?.venue, plan.stops[i + 1]?.venue].filter((x) => x != null);
+      const furthest = Math.max(...swaps.flatMap((x) => around.map((y) => distanceKm(x, y))));
+      checks.push(["swaps within a walk", furthest <= maxSwapKm, `${furthest.toFixed(1)} km`]);
+    }
+    if (a.budget > 1 && swaps.length) checks.push(["swaps aren't chains", !swaps.some((x) => chain.test(x.name)), swaps.map((x) => x.name).join(", ")]);
     // Spec 7.2: the kind of venue the budget and energy call for at this stop.
     const cell = stopCell(s.stop, a);
     if (cell) checks.push([`right kind of venue (7.2)`, cell.fits(v, s.closes ?? 0), `wanted ${cell.label}`]);

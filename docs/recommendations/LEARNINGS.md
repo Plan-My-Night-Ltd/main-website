@@ -2,7 +2,7 @@
 
 This file is the memory of the recommendation engine. Every round of testing adds to it, and every change to the engine, the venue tags or Claude's prompts should start here. The aim is simple: **the night we plan must match what the guest answered in the form.**
 
-Last updated: 15 Dec 2026, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
+Last updated: 26 Dec 2026, after the founder's live-site test of 22 Dec (L-014). Before that, 15 Dec, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
 
 ## The loop
 
@@ -41,7 +41,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 | Energy | Chilled = conversation level. Pub = a proper pub. Dancing = a DJ or dance floor at the late stop. | | Tags only. ~ |
 | Vibe: Rooftop | A rooftop at the stop where it makes sense (drinks, if the night has drinks). | | ✓ The drinks stop, or dinner on a dinner-only night, after cuisine. |
 | Vibe: Hidden gem | Never a chain or a famous name. | | Tag only; chains aren't known. ✗ |
-| Vibe: Live music | Live music **on that night**. | | Any venue tagged live music, from keywords. ✗ |
+| Vibe: Live music | Live music **on that night**. | | A must at one stop, for venues known for it (L-014). Which nights isn't known. ~ |
 | Vibe: Aesthetic | A design-led room. | | Tag only, and "glamorous" also counts. ~ |
 | Cuisine | The dinner's **main** cuisine is one asked for. If none is nearby, widen the area or say so. Never claim a cuisine the venue doesn't serve. | | ✓ A must on the main cuisine; a note when none fits. Limited by data: missing venues and 190 restaurants with no specific cuisine. |
 | Music | The club plays that music **that night**. | Alternatives for the late stop. | 21 of 120 clubs have any music tag. ✗ |
@@ -155,6 +155,18 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Checks:** `right kind of venue (7.2)`, and the four `grid-*` cases in `cases.json`.
 - **Status:** Engine done 15 Dec (`stopCell()` and `stopTypes()` in `build.ts`). Each drinks and late stop gets a cell from energy and budget (tier 1 = £, 2 = ££, 3 = £££ and ££££), with the venue types it may be and a test for "fits". When three or more venues fit, only those are offered; otherwise the ones that fit come first and the rest follow, so a swap is always on offer. A Dancing night with a club stop gets a buzzy bar for drinks. Claude is told the kind for each stop (curation key `v4`). The eval scores 13 of 15 stops right. The two misses are Test 8 in Brixton, where we hold no late DJ bar or lively bar within walking distance (L-009). Still open: "late" means open past 1am by our hours; `late_licence_until` would be better (spec 7.5).
 
+### L-014 Live music, swaps and what we say must hold for the whole night
+- **Evidence (22 Dec, Central London on foot, dinner then live music then R&B):** Blame Gloria, then Freud, picked for live music, and neither has any. The blurb put a Covent Garden bar in Soho. Swaps were in Marylebone and Fitzrovia, one of them ASK Italian. Reasons read "Your booked Italian dinner, kept as it is" and "though it was already suggested to you". Sway Bar's site is a 404.
+- **Root causes:**
+  1. On a Dancing night `wantedMusic()` looked for the dance music at the drinks stop too, so live music was worth only 3 points.
+  2. With a whole part of town, dinner was picked on its own, then the rest had to fit around it (the engine's own pick was Victoria, with no live music or club in reach).
+  3. Swaps were ranked against the stop before only, never the stop after or the pick itself.
+  4. When the chat pinned a booked venue, its note about the pin was saved as the reason, and the shortlist's private marks were repeated to guests.
+- **Rule:** Live music is a must at the drinks stop (dinner if there are no drinks), after rooftop; if nowhere fits, say so. Over a whole part of town, choose the first stop by the night around it. A swap is within reach of the stops either side. High-street chains come last unless the budget is £. Nothing Claude writes reaches a guest unchecked: `src/lib/plan/reasons.ts` drops notes to itself, wrong neighbourhoods and unbacked live-music claims.
+- **Fix:** `liveMusicStop()`, `bestStart()` and `swapsFor()` in `build.ts`, `chains.ts`, `reasons.ts`, prompts in `curate.ts` (key `v5`) and `chat.ts`. Dead links: `npm run check:links` after each import rewrites `src/lib/data/dead-links.ts`; those links are hidden and the venue ranks lower, as it may have closed.
+- **Checks:** `vibe asked for`, `swaps within a walk`, `swaps aren't chains`, cases `qa2-*`.
+- **Status:** Fixed 26 Dec (79% → see scoreboard). Still open: whether there's live music on that night (L-005), and few live venues open late, so a Covent Garden night can still get O'Neill's.
+
 ## Venue corrections from testing
 
 What testers found out about real venues. Apply these as hand-set values (and blocked tags once L-004 allows it).
@@ -174,6 +186,8 @@ What testers found out about real venues. Apply these as hand-set values (and bl
 | Ain't Nothin' But | Live blues every night, bar seating: solo-friendly. | QA1 T5 |
 | The Williams Ale & Cider House | Part of a chain: not a hidden gem. | QA1 T6 |
 | GŌNG Bar (the Shard) | London Bridge. Rooftop and aesthetic, but not for a Marylebone night. | QA1 T7 |
+| Blame Gloria, Freud | No live music. Both in Covent Garden, not Soho. | Live test, 22 Dec |
+| Sway Bar | Website is a 404: check it's still open. | Live test, 22 Dec |
 | Phonox | House and techno, not chart and party. | QA1 T8 |
 | **To add** | Bocca di Lupo (Soho, Italian), Aqua Kyoto (Regent St, Japanese), Gunpowder Spitalfields (Indian), Orrery (Marylebone, French), Arepa & Co (Market Row, Brixton), Dogstar (Coldharbour Lane, Brixton, chart and party). | QA1 |
 

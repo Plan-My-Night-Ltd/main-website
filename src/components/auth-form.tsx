@@ -44,6 +44,8 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(initialError ? errorText[initialError] : null);
   const [checkEmail, setCheckEmail] = useState<string | null>(null);
+  const [existing, setExisting] = useState(false); // signed up with an email that has an account
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null); // signed in before confirming
   // Sign-up consent (UK GDPR): 18 or over, and the privacy policy. It gates Google and
   // Apple as well as email, and /auth/callback records it (consent=1).
   const [agreed, setAgreed] = useState(false);
@@ -118,6 +120,8 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
     const password = String(form.get("password"));
     setBusy(true);
     setError(null);
+    setExisting(false);
+    setUnconfirmed(null);
     try {
       await emailSignIn(email, password, String(form.get("name") || "").trim());
     } catch {
@@ -133,8 +137,10 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
+        const notConfirmed = error.message.toLowerCase().includes("confirm");
+        if (notConfirmed) setUnconfirmed(email);
         setError(
-          error.message.toLowerCase().includes("confirm")
+          notConfirmed
             ? "Confirm your email first. We sent you a link when you signed up."
             : "That email and password don't match. Check them, or reset your password.",
         );
@@ -161,6 +167,11 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
     }
     if (data.session) {
       await goOn();
+    } else if (data.user?.identities?.length === 0) {
+      // Supabase's answer when the email already has an account: it sends nothing, so
+      // "Check your email" would leave them waiting for a message that never comes.
+      setExisting(true);
+      setBusy(false);
     } else {
       setCheckEmail(email);
       setBusy(false);
@@ -174,6 +185,15 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
         <p className="mt-2 text-ash">
           We sent a link to {checkEmail}. Open it on this device to confirm your account and sign in.
         </p>
+        <p className="mt-2 text-ash">Not there after a few minutes? Look in your junk folder, especially with Hotmail or Outlook.</p>
+        <ResendLink email={checkEmail} redirectTo={callback(next)} />
+        <button
+          type="button"
+          onClick={() => setCheckEmail(null)}
+          className="mt-4 block text-sm text-ash underline underline-offset-4 hover:text-white"
+        >
+          Use a different email, or Google
+        </button>
       </div>
     );
   }
@@ -260,6 +280,16 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
             {error}
           </p>
         )}
+        {unconfirmed && <ResendLink email={unconfirmed} redirectTo={callback(next)} />}
+        {existing && (
+          <p className="text-sm text-danger" role="alert">
+            You already have an account with this email. Choose &ldquo;Sign in&rdquo; below, or{" "}
+            <Link href="/forgot-password" className="text-white underline underline-offset-4">
+              reset your password
+            </Link>
+            . If you used Google before, continue with Google.
+          </p>
+        )}
         <button type="submit" disabled={busy} className={`${button.ghost} w-full`}>
           {preparing ? "Building your night…" : busy ? "One moment…" : mode === "login" ? "Sign in" : "Create account"}
         </button>
@@ -272,6 +302,8 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
             type="button"
             onClick={() => {
               setError(null);
+              setExisting(false);
+              setUnconfirmed(null);
               onSwitchMode(mode === "login" ? "signup" : "login");
             }}
             className="text-white underline underline-offset-4"
@@ -298,6 +330,39 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
         </p>
       )}
     </div>
+  );
+}
+
+/** Sends the confirmation email again, for one that never arrived. */
+function ResendLink({ email, redirectTo }: { email: string; redirectTo: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  async function resend() {
+    setState("sending");
+    try {
+      const result = await browserSupabase()?.auth.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } });
+      setState(result && !result.error ? "sent" : "failed");
+    } catch {
+      setState("failed");
+    }
+  }
+  return (
+    <p className="mt-4 text-sm text-ash" role="status">
+      {state === "sent" ? (
+        `Sent again to ${email}.`
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={resend}
+            disabled={state === "sending"}
+            className="text-white underline underline-offset-4 disabled:opacity-50"
+          >
+            {state === "sending" ? "Sending…" : "Send the email again"}
+          </button>
+          {state === "failed" && " That didn't send. Wait a minute and try again, or continue with Google."}
+        </>
+      )}
+    </p>
   );
 }
 

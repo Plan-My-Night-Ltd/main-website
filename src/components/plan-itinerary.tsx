@@ -19,7 +19,8 @@ import { clock, friendlyTime, longDate, nightTotalLine, weekdayNames, weekdayOf 
 import { encodeAnswers, impliedTags, stopLabel, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
 import { publishPlan, takeUpdate } from "@/lib/plan/handoff";
 import { browserSupabase } from "@/lib/supabase/client";
-import { retime, type TimedStop } from "@/lib/plan/build";
+import { hasLiveMusic, liveMusicStop, retime, type TimedStop } from "@/lib/plan/build";
+import { holidayOn } from "@/lib/plan/holidays";
 import { googleCalendarUrl, nightEvent, outlookCalendarUrl, type CalendarStop } from "@/lib/plan/calendar";
 import type { Venue } from "@/lib/types";
 
@@ -68,6 +69,7 @@ type PlanState = {
   timed: (TimedStop | null)[];
   key: string; // the plan's key once the guest has settled on their choice
   answers: Answers; // with the chosen venues pinned
+  saved: { key: string; answers: Answers }; // for My nights: the venues pinned from the start
   sharePath: string;
   isFavourite: (slug: string) => boolean;
   toggleFavourite: (slug: string) => void;
@@ -111,6 +113,9 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
     [timedAnswers, chosen],
   );
   const pinnedKey = useMemo(() => encodeAnswers(pinned), [pinned]);
+  // What's saved to My nights always names the venues, so the card there and the plan
+  // show the same night whatever changes in our data or Claude's picks later.
+  const [opened] = useState(() => ({ key: pinnedKey, answers: pinned }));
 
   // Nothing changes until the guest has swapped or moved a time; after that, wait for them to settle.
   const swiped = Object.keys(selected).length > 0 || times !== init.answers.times;
@@ -240,6 +245,7 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
     timed,
     key,
     answers: settled?.answers ?? init.answers,
+    saved: settled ?? opened,
     sharePath,
     isFavourite,
     toggleFavourite,
@@ -262,8 +268,8 @@ export function PlanShareButton({ className, label }: { className?: string; labe
 
 /** Keeps the night in the guest's account as they change it. */
 export function PlanSaver() {
-  const { key, init, answers } = usePlan();
-  return <SavePlan planKey={key} searchKey={init.searchKey} answers={answers} />;
+  const { saved, init } = usePlan();
+  return <SavePlan planKey={saved.key} searchKey={init.searchKey} answers={saved.answers} />;
 }
 
 /**
@@ -272,9 +278,23 @@ export function PlanSaver() {
  * personalised line under the heading; `top` sits under "Saved to My nights" (e.g. Join
  * this night) and `bottom` closes the page (the footer note).
  */
-export function PlanItinerary({ blurb, top, bottom, admin }: { blurb?: string; top?: ReactNode; bottom?: ReactNode; admin?: boolean }) {
+export function PlanItinerary({
+  blurb: openingBlurb,
+  plainBlurb,
+  top,
+  bottom,
+  admin,
+}: {
+  blurb?: string;
+  plainBlurb?: string; // once they've swapped a venue, a line that's still true
+  top?: ReactNode;
+  bottom?: ReactNode;
+  admin?: boolean;
+}) {
   const plan = usePlan();
   const { init, chosen, timed, selected, select, key, allSet } = plan;
+  const blurb = Object.values(selected).some((i) => i > 0) ? plainBlurb : openingBlurb;
+  const holiday = holidayOn(init.answers.date);
   const [sheet, setSheet] = useState<SheetVenue | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const [swapping, setSwapping] = useState<Stop | null>(null);
@@ -339,6 +359,7 @@ export function PlanItinerary({ blurb, top, bottom, admin }: { blurb?: string; t
           : status === "walk-in"
             ? { kind: "walk-in", text: walkInText }
             : null,
+      arrive: t?.arrive,
       onBook: () => asking.opened(stop, venue),
     });
   };
@@ -372,6 +393,12 @@ export function PlanItinerary({ blurb, top, bottom, admin }: { blurb?: string; t
           {admin ? <p className="text-sm text-white/70">Viewing as admin. This plan isn&apos;t saved to your account.</p> : <PlanSaver />}
         </div>
         {top}
+        {holiday && (
+          <div role="note" className="mt-6 max-w-xl rounded-2xl border border-white/40 px-5 py-4">
+            <p className="text-sm">This night is {holiday.name}</p>
+            <p className="mt-1 text-sm leading-relaxed text-white/80">{holiday.line}</p>
+          </div>
+        )}
         {allSet ? <AllSetActions /> : filled.length > 0 && <Progress />}
       </header>
 
@@ -393,7 +420,7 @@ export function PlanItinerary({ blurb, top, bottom, admin }: { blurb?: string; t
             ) : (
               <span />
             );
-          const booking = venue ? stopBooking(venue) : null;
+          const booking = venue ? stopBooking(venue, t ? { date: init.answers.date, arrive: t.arrive, partySize: init.answers.partySize } : undefined) : null;
           return (
             <li key={s.stop}>
               {t?.travel && <TravelLink travel={t.travel} />}
@@ -525,6 +552,9 @@ export function PlanItinerary({ blurb, top, bottom, admin }: { blurb?: string; t
                   <p className="mt-3 text-sm text-danger">{venue.name} isn&apos;t open long enough at this time. Swap it for another.</p>
                 )}
                 {venue && s.stop === "club" && <p className="mt-3 text-sm text-ash">Music can vary by night.</p>}
+                {venue && s.stop === liveMusicStop(init.answers) && hasLiveMusic(venue) && (
+                  <p className="mt-3 text-sm text-ash">Known for live music. Check who&apos;s on that night before you go.</p>
+                )}
               </section>
             </li>
           );
@@ -545,6 +575,8 @@ export function PlanItinerary({ blurb, top, bottom, admin }: { blurb?: string; t
         open={sheet}
         onClose={closeSheet}
         weekday={init.weekday}
+        date={init.answers.date}
+        partySize={init.answers.partySize}
         wantedTags={tags}
         click={{ source: "plan", nightDate: init.answers.date, partySize: init.answers.partySize, planKey: key }}
         heart={(v) => heart(v, "lg")}
