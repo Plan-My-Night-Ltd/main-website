@@ -125,7 +125,6 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
   const planKey = useRef(id);
   const scroller = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const input = useRef<HTMLTextAreaElement>(null);
 
   // A new search (back on the questionnaire) starts a new conversation.
   const [prevId, setPrevId] = useState(id);
@@ -150,14 +149,13 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   }, [messages, status, open, pending]);
 
-  // Opening it never brings up a phone's keyboard: the box is focused only where
-  // there's a mouse or trackpad. Elsewhere the panel takes focus, for screen readers.
+  // Opening it never focuses the text box, on any device, so a keyboard never pops up
+  // (spec 12.8, D-46). The panel takes focus instead, for screen readers.
   // On a phone the page underneath can't scroll, so a swipe inside the chat never
   // pulls the page down to refresh.
   useEffect(() => {
     if (!open) return;
-    if (window.matchMedia("(pointer: fine)").matches) input.current?.focus();
-    else panel.current?.focus({ preventScroll: true });
+    panel.current?.focus({ preventScroll: true });
     const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("keydown", onKey);
     const phone = window.matchMedia("(max-width: 639px)").matches;
@@ -475,7 +473,6 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
           </label>
           <textarea
             id="plan-chat-input"
-            ref={input}
             rows={1}
             maxLength={1000}
             value={draft}
