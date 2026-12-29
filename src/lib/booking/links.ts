@@ -1,5 +1,6 @@
 import type { BookingPlatform } from "@/lib/booking/platforms";
-import { clock } from "@/lib/format";
+import { clock, friendlyTime } from "@/lib/format";
+import type { Answers, Stop } from "@/lib/plan/answers";
 import type { Venue } from "@/lib/types";
 
 // Where the booking button goes: the venue's own booking page, opened on the night's
@@ -42,6 +43,9 @@ export type BookingTarget = {
   platform?: BookingPlatform;
 };
 
+const mapsSearch = (venue: Venue) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address || "London"}`)}`;
+
 /** Booking page if known, else the venue's website, else Google Maps. */
 export function bookingTarget(venue: Venue): BookingTarget {
   const tickets = venue.type === "club";
@@ -57,40 +61,78 @@ export function bookingTarget(venue: Venue): BookingTarget {
     return { href: venue.websiteUrl, label, kind: "website" };
   }
   return {
-    href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.address || "London"}`)}`,
+    href: mapsSearch(venue),
     label: "Find on Google Maps",
     kind: "maps",
   };
 }
 
 /**
- * How a stop on the plan is booked (spec 13.4), or null for a walk-in: a venue with no
- * booking link, which counts as sorted straight away. A club with only a website still
- * sells tickets there; a restaurant that says it takes bookings is booked on its website.
- *   card    the button on the stop card: "Book a table" or "Get tickets"
- *   sheet   the main button in the venue pop-up: "Check availability" or "Tickets on their website"
+ * What we know about booking somewhere (D-57). "walk-in" only when we know it takes no
+ * bookings: Google says so, or Claude read it on their website and nothing says otherwise.
+ * No link is not the same as no bookings, so everywhere else is "takes-bookings" or "unknown".
  */
-export function stopBooking(venue: Venue, night?: BookingNight): (BookingTarget & { card: string; sheet: string }) | null {
+export function bookingsAt(venue: Venue): "takes-bookings" | "walk-in" | "unknown" {
+  const judged = venue.ai?.bookings;
+  if (venue.acceptsReservations === false && (judged !== "bookable" || !venue.bookingUrl)) return "walk-in";
+  if (venue.bookingUrl || venue.acceptsReservations || judged === "bookable") return "takes-bookings";
+  if (judged === "walk-in" || (venue.verified && venue.type !== "club")) return "walk-in"; // a checked venue would have its link
+  return "unknown";
+}
+
+/** A stop that needs no booking: a known walk-in, or one the guest says they'll walk in to. */
+export function isWalkIn(venue: Venue, stop: Stop, answers: Pick<Answers, "walkIns">): boolean {
+  return answers.walkIns?.[stop] === venue.slug || bookingsAt(venue) === "walk-in";
+}
+
+export type StopBooking = Omit<BookingTarget, "kind"> & {
+  kind: BookingTarget["kind"] | "phone";
+  card: string; // the button on the stop card
+  sheet: string; // the main button in the venue pop-up
+  sure: boolean; // false when we don't know whether they take bookings
+};
+
+/**
+ * How a stop on the plan is booked (spec 13.4, D-57), or null for a known walk-in, which
+ * counts as sorted straight away. With no booking link it's their website, then their
+ * phone number, then their Google Maps listing, which has the number. A club's website
+ * sells its tickets.
+ */
+export function stopBooking(venue: Venue, night?: BookingNight): StopBooking | null {
+  const known = bookingsAt(venue);
+  if (known === "walk-in") return null;
   const club = venue.type === "club";
-  const href =
-    venue.bookingUrl ?? (club || (venue.type === "restaurant" && venue.acceptsReservations === true) ? venue.websiteUrl : undefined);
-  if (!href) return null;
-  return {
-    href: venue.bookingUrl ? prefilled(venue.bookingUrl, venue.bookingPlatform, night) : href,
-    label: club ? "Get tickets" : "Book a table",
-    card: club ? "Get tickets" : "Book a table",
-    sheet: club ? "Tickets on their website" : "Check availability",
-    kind: venue.bookingUrl ? "book" : "website",
-    platform: venue.bookingUrl ? venue.bookingPlatform : undefined,
-  };
+  const sure = known === "takes-bookings";
+  const to = (href: string, kind: StopBooking["kind"], card: string, sheet = card): StopBooking => ({ href, kind, label: card, card, sheet, sure });
+  if (venue.bookingUrl) {
+    const href = prefilled(venue.bookingUrl, venue.bookingPlatform, night);
+    return { ...to(href, "book", club ? "Get tickets" : "Book a table", club ? "Tickets on their website" : "Check availability"), platform: venue.bookingPlatform };
+  }
+  if (venue.websiteUrl) {
+    if (club) return to(venue.websiteUrl, "website", "Get tickets", "Tickets on their website");
+    return to(venue.websiteUrl, "website", sure ? "Book on their website" : "Check their website");
+  }
+  if (venue.phone) return to(`tel:${venue.phone.replace(/[^+\d]/g, "")}`, "phone", sure ? "Call to book" : "Call to check");
+  return to(mapsSearch(venue), "maps", sure ? "Find their number" : "Look them up");
 }
 
 /** "Book ahead", "Walk-ins only", or nothing when we don't know. */
 export function bookingFact(venue: Venue): string | undefined {
-  if (venue.type === "club") return venue.bookingUrl ? "Book ahead" : venue.verified ? "Walk-ins only" : undefined;
-  if (venue.acceptsReservations === false) return "Walk-ins only";
-  if (venue.bookingUrl || venue.acceptsReservations) return "Book ahead";
-  return venue.verified ? "Walk-ins only" : undefined;
+  const known = bookingsAt(venue);
+  return known === "walk-in" ? "Walk-ins only" : known === "takes-bookings" ? "Book ahead" : undefined;
+}
+
+const busyFrom = 70; // Google's busyness, out of 100
+const eveningHours = Array.from({ length: 12 }, (_, i) => 17 + i); // 5pm to 4am
+
+/**
+ * A tip for a walk-in when Google has its usual busy times (D-55): "Busy after 10pm,
+ * arrive early". About the busy spell they'd be there for; nothing when there isn't one.
+ */
+export function walkInTip(venue: Venue, weekday: number, arrive: number, leave: number): string | undefined {
+  const busy = eveningHours.find((h) => (h + 1) * 60 > arrive && h * 60 < leave && (usualBusyness(venue, weekday, h * 60) ?? 0) >= busyFrom);
+  if (busy === undefined) return undefined;
+  return busy * 60 <= arrive ? `Usually busy at ${friendlyTime(clock(arrive))}, arrive early` : `Busy after ${friendlyTime(clock(busy * 60))}, arrive early`;
 }
 
 /** Google's usual busyness (0 to 100) at a time on the night, or undefined if Google has none. */

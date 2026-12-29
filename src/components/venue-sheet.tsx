@@ -146,7 +146,7 @@ export function VenueSheet({
           </svg>
         </button>
 
-        <div className="overflow-y-auto overscroll-contain px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-8">
+        <div className="overflow-y-auto overscroll-contain px-6 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pb-8">
           {/* 1. The venue's Google photo, with its credit. */}
           <VenuePhoto key={venue.slug} slug={venue.slug} variant="sheet" />
 
@@ -222,13 +222,16 @@ export function VenueSheet({
               <OutboundLink
                 href={booking.href}
                 className={`${button.light} w-full`}
-                click={track(booking.kind, booking.platform)}
+                click={booking.kind === "phone" ? undefined : track(booking.kind, booking.platform)}
                 onOpen={open?.onBook}
               >
                 {booking.sheet}
-                <span className="sr-only"> for {venue.name} (opens in a new tab)</span>
+                <span className="sr-only"> for {venue.name}{booking.kind === "phone" ? "" : " (opens in a new tab)"}</span>
               </OutboundLink>
             ) : null}
+            {!status && booking && !booking.sure && (
+              <p className="mt-3 text-center text-sm text-ash">We don&apos;t know if they take bookings, so check before you go.</p>
+            )}
           </div>
         </div>
       </div>

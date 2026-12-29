@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Questionnaire, type DateOption } from "@/components/questionnaire";
 import { formAreaSlugs } from "@/lib/data/areas";
 import { decodeAnswers, type Answers } from "@/lib/plan/answers";
+import { anyStartLeft, londonNow, type Now } from "@/lib/plan/past";
 import { getArea } from "@/lib/venues";
 
 export const metadata: Metadata = {
@@ -10,17 +11,12 @@ export const metadata: Metadata = {
 };
 
 // Dates are worked out in London time on the server so "Tonight" is right for the city, not the browser.
-function londonToday(): Date {
-  const iso = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
-  return new Date(`${iso}T00:00:00Z`);
-}
-
 function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-function dateOptions(): DateOption[] {
-  const today = londonToday();
+function dateOptions(now: Now): DateOption[] {
+  const today = new Date(`${now.date}T00:00:00Z`);
   const addDays = (n: number) => new Date(today.getTime() + n * 86_400_000);
   const dow = today.getUTCDay(); // 0 = Sunday
   const options: DateOption[] = [
@@ -42,10 +38,10 @@ export default async function PlanPage(props: PageProps<"/plan">) {
   const edit = typeof params.edit === "string" ? decodeAnswers(params.edit) : null;
   const areaParam = typeof params.area === "string" && getArea(params.area) ? params.area : undefined;
 
-  const options = dateOptions();
-  // "Plan again" from a past night keeps the answers but not the date that's gone.
-  const repeat: Partial<Answers> | null = edit && edit.date < options[0].value ? { ...edit, date: undefined } : edit;
-  if (repeat && repeat.date === undefined) delete repeat.date;
+  const now = londonNow();
+  // "Plan again" on a past night keeps the answers and picks no date (D-51). The form
+  // drops a start time that has gone by itself.
+  const repeat: Partial<Answers> | null = edit && !anyStartLeft(edit.date, now) ? { ...edit, date: undefined } : edit;
 
   // Eight popular Zone 1 areas, plus the one they came from (an area page, or a plan
   // being changed) when it isn't one of them.
@@ -55,9 +51,10 @@ export default async function PlanPage(props: PageProps<"/plan">) {
 
   return (
     <Questionnaire
-      dateOptions={options}
+      dateOptions={dateOptions(now)}
+      now={now}
       areas={ordered.map(({ slug, name }) => ({ slug, name }))}
-      initial={repeat ? { ...repeat, swaps: undefined } : areaParam ? { area: areaParam } : {}}
+      initial={repeat ? { ...repeat, swaps: undefined, times: undefined, walkIns: undefined } : areaParam ? { area: areaParam } : {}}
     />
   );
 }

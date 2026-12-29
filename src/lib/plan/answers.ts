@@ -1,3 +1,5 @@
+import { nightMinutes } from "@/lib/format";
+
 // What the questionnaire collects, and how it travels in the shareable URL.
 // /plan/[id] carries the answers in the id. Links made before the December 2026
 // questionnaire are still read: decodeAnswers() translates them.
@@ -5,9 +7,9 @@
 export type Stop = "dinner" | "drinks" | "club";
 export type Group = "date" | "friends" | "celebration" | "work" | "solo";
 export type Transport = "walk" | "tube" | "cab";
-export type Kind = "dinner" | "drinks" | "dinner-drinks" | "full";
+export type Kind = "dinner" | "drinks" | "dinner-drinks" | "drinks-dancing" | "full";
 export type Energy = "chilled" | "buzzy" | "pub" | "dancing";
-export type Vibe = "aesthetic" | "hidden" | "rooftop" | "live-music";
+export type Vibe = "aesthetic" | "hidden" | "rooftop" | "live-music" | "lgbtq";
 export type Music = "chart-party" | "rnb-hiphop" | "house-electronic" | "any";
 export type Cuisine =
   | "any"
@@ -32,14 +34,15 @@ export type Answers = {
   group: Group;
   partySize: number;
   kind: Kind;
-  stops: Stop[]; // follows from kind; kept so reports and older code can read it
+  stops: Stop[]; // follows from kind and start; kept so reports and older code can read it
   budget: 1 | 2 | 3 | 4; // per person for the whole night; what each level means depends on kind
   energy: Energy;
   vibes: Vibe[];
   cuisines: Cuisine[]; // up to three; empty means "Anything good". Only asked when dinner is part of the night
-  music: Music; // only asked when energy is "dancing"
+  music: Music; // only asked when they'll be dancing (needsMusic)
   swaps?: Partial<Record<Stop, string>>; // stop -> venue slug the guest (or the chat) picked instead
-  times?: Partial<Record<Stop, string>>; // stop -> HH:MM, a booking moved to another time (spec 13.6)
+  times?: Partial<Record<Stop, string>>; // stop -> HH:MM, the time a stop is booked for (spec 13.6, D-50)
+  walkIns?: Partial<Record<Stop, string>>; // stop -> venue slug the guest says they'll walk in to (D-57)
 };
 
 export const stopOrder: Stop[] = ["dinner", "drinks", "club"];
@@ -72,13 +75,15 @@ export const kindOptions: { value: Kind; label: string; hint: string; stops: Sto
   { value: "dinner", label: "Just dinner", hint: "One great table", stops: ["dinner"] },
   { value: "drinks", label: "Drinks only", hint: "A bar worth the trip", stops: ["drinks"] },
   { value: "dinner-drinks", label: "Dinner and drinks", hint: "Dinner, then a bar nearby", stops: ["dinner", "drinks"] },
+  { value: "drinks-dancing", label: "Drinks and dancing", hint: "A bar, then a dance floor", stops: ["drinks", "club"] },
   { value: "full", label: "Full night out", hint: "Dinner, drinks, then dancing", stops: ["dinner", "drinks", "club"] },
 ];
 
+// Quietest first (D-52).
 export const energyOptions: { value: Energy; label: string; hint: string }[] = [
   { value: "chilled", label: "Chilled", hint: "Easy conversation" },
-  { value: "buzzy", label: "Buzzy", hint: "A room with some noise" },
   { value: "pub", label: "Pub", hint: "Pints and proper pubs" },
+  { value: "buzzy", label: "Buzzy", hint: "A room with some noise" },
   { value: "dancing", label: "Dancing", hint: "A DJ and a dance floor" },
 ];
 
@@ -88,11 +93,15 @@ const energyByKind: Record<Kind, Energy[]> = {
   dinner: ["chilled", "buzzy"],
   drinks: ["chilled", "buzzy", "pub", "dancing"],
   "dinner-drinks": ["chilled", "buzzy", "pub"],
+  "drinks-dancing": ["chilled", "buzzy", "pub", "dancing"],
   full: ["chilled", "buzzy", "pub", "dancing"],
 };
 
-export function energyOptionsFor(kind: Kind | undefined) {
-  return kind ? energyOptions.filter((e) => energyByKind[kind].includes(e.value)) : energyOptions;
+/** The energies to offer. A night that's only a club has one, so the form doesn't ask. */
+export function energyOptionsFor(kind: Kind | undefined, start?: string) {
+  if (!kind) return energyOptions;
+  if (stopsFor(kind, start).every((s) => s === "club")) return energyOptions.filter((e) => e.value === "dancing");
+  return energyOptions.filter((e) => energyByKind[kind].includes(e.value));
 }
 
 /** The energy to use when the kind of night no longer offers the one chosen. */
@@ -109,6 +118,7 @@ export const vibeOptions: { value: Vibe; label: string }[] = [
   { value: "hidden", label: "Hidden gem" },
   { value: "rooftop", label: "Rooftop" },
   { value: "live-music", label: "Live music" },
+  { value: "lgbtq", label: "LGBTQ+" },
 ];
 
 export const musicOptions: { value: Music; label: string }[] = [
@@ -164,6 +174,12 @@ export const budgetBands: Record<Kind, BudgetBand[]> = {
     { value: 3, label: "£120 to £200", hint: "A destination dinner, then a hotel bar or speakeasy" },
     { value: 4, label: "£200 and up", hint: "Fine dining and the smartest bars in town" },
   ],
+  "drinks-dancing": [
+    { value: 1, label: "Up to £40", hint: "Easy-going bars and late DJ bars with cheap entry" },
+    { value: 2, label: "£40 to £80", hint: "Cocktail bars, then a popular club" },
+    { value: 3, label: "£80 to £150", hint: "Smart bars and a well-known club" },
+    { value: 4, label: "£150 and up", hint: "Hotel bars and VIP-style clubs" },
+  ],
   full: [
     { value: 1, label: "Up to £75", hint: "Casual food, lively bars and clubs with cheap entry" },
     { value: 2, label: "£75 to £150", hint: "A good dinner, cocktail bars, then a popular club" },
@@ -176,18 +192,43 @@ export function budgetBand(a: Pick<Answers, "kind" | "budget">): BudgetBand {
   return budgetBands[a.kind].find((b) => b.value === a.budget) ?? budgetBands[a.kind][1];
 }
 
-export function stopsFor(kind: Kind): Stop[] {
+const isLate = (start: string) => nightMinutes(start) >= 23 * 60;
+const isMidnight = (start: string) => nightMinutes(start) >= 24 * 60;
+
+// Drinks and dancing from midnight has no bar first, so its hints don't promise one.
+const midnightHints: Record<number, string> = {
+  1: "Late DJ bars and clubs with cheap entry",
+  2: "A popular club",
+  3: "A well-known club",
+  4: "A VIP-style club",
+};
+export function budgetBandsFor(kind: Kind, start?: string): BudgetBand[] {
+  if (kind !== "drinks-dancing" || !start || !isMidnight(start)) return budgetBands[kind];
+  return budgetBands[kind].map((b) => ({ ...b, hint: midnightHints[b.value] }));
+}
+
+/** Drinks and dancing from midnight goes straight to the club: for people who just want to dance (D-53). */
+export function stopsFor(kind: Kind, start?: string): Stop[] {
+  if (kind === "drinks-dancing" && start && isMidnight(start)) return ["club"];
   return kindOptions.find((k) => k.value === kind)?.stops ?? ["dinner", "drinks"];
 }
 
+/** The kinds of night to offer. From 11pm the kitchens have closed, so none with dinner. */
+export function kindOptionsFor(start: string | undefined) {
+  if (!start || !isLate(start)) return kindOptions;
+  return kindOptions
+    .filter((k) => !k.stops.includes("dinner"))
+    .map((k) => (k.value === "drinks-dancing" && isMidnight(start) ? { ...k, hint: "Straight to the dance floor" } : k));
+}
+
 export const needsCuisine = (a: Partial<Answers>) => a.kind !== undefined && stopsFor(a.kind).includes("dinner");
-export const needsMusic = (a: Partial<Answers>) => a.energy === "dancing";
+export const needsMusic = (a: Partial<Answers>) => a.energy === "dancing" || a.kind === "drinks-dancing";
 
 // ---------- What the answers mean for venues ----------
 
 // Venue tags (hand-set, rule-inferred, or from Claude) that each answer looks for.
 // Venue vocabulary: romantic, buzzy, relaxed, rowdy, classic, glamorous, hidden, views,
-// aesthetic, dancing, live-music, groups. Music: house-techno, hiphop-rnb, live-jazz, pop-throwbacks.
+// aesthetic, dancing, live-music, groups, lgbtq. Music: house-techno, hiphop-rnb, live-jazz, pop-throwbacks.
 const energyTags: Record<Energy, string[]> = {
   chilled: ["relaxed"],
   buzzy: ["buzzy"],
@@ -199,6 +240,7 @@ const vibeTags: Record<Vibe, string[]> = {
   hidden: ["hidden"],
   rooftop: ["views"],
   "live-music": ["live-music"],
+  lgbtq: ["lgbtq"],
 };
 const groupTags: Record<Group, string[]> = {
   date: ["romantic"],
@@ -301,10 +343,12 @@ export function normalizeAnswers(raw: unknown): Answers | null {
         : stops.includes("drinks")
           ? "dinner-drinks"
           : "dinner"
-      : "drinks";
+      : stops.includes("club")
+        ? "drinks-dancing"
+        : "drinks";
   } else {
     kind = oneOf(kindOptions.map((k) => k.value), r.kind, "dinner-drinks");
-    stops = stopsFor(kind);
+    stops = stopsFor(kind, r.start);
   }
 
   const oldVibes = Array.isArray(r.vibes) ? (r.vibes as unknown[]).map(String) : [];
@@ -318,7 +362,9 @@ export function normalizeAnswers(raw: unknown): Answers | null {
           : oldVibes.includes("classic")
             ? "pub"
             : "chilled"
-      : oneOf(energyOptions.map((e) => e.value), r.energy, "buzzy"),
+      : stops.every((s) => s === "club")
+        ? "dancing"
+        : oneOf(energyOptions.map((e) => e.value), r.energy, "buzzy"),
   );
 
   const legacyVibe: Record<string, Vibe> = { hidden: "hidden", views: "rooftop", glamorous: "aesthetic" };
@@ -341,23 +387,17 @@ export function normalizeAnswers(raw: unknown): Answers | null {
   const group = oneOf(groupOptions.map((g) => g.value), r.group, "friends");
   const partySize = group === "solo" ? 1 : Math.min(Math.max(Math.round(Number(r.partySize)) || 2, 2), maxPartySize);
 
-  const swaps =
-    r.swaps && typeof r.swaps === "object"
+  const perStop = (value: unknown, pattern: RegExp): Partial<Record<Stop, string>> | undefined =>
+    value && typeof value === "object"
       ? Object.fromEntries(
-          Object.entries(r.swaps as Record<string, unknown>).filter(
-            ([k, v]) => stops.includes(k as Stop) && typeof v === "string" && /^[a-z0-9-]{1,120}$/.test(v),
+          Object.entries(value as Record<string, unknown>).filter(
+            ([k, v]) => stops.includes(k as Stop) && typeof v === "string" && pattern.test(v),
           ),
         )
       : undefined;
-
-  const times =
-    r.times && typeof r.times === "object"
-      ? Object.fromEntries(
-          Object.entries(r.times as Record<string, unknown>).filter(
-            ([k, v]) => stops.includes(k as Stop) && typeof v === "string" && /^\d{2}:\d{2}$/.test(v),
-          ),
-        )
-      : undefined;
+  const swaps = perStop(r.swaps, /^[a-z0-9-]{1,120}$/);
+  const times = perStop(r.times, /^([01]\d|2[0-3]):[0-5]\d$/);
+  const walkIns = perStop(r.walkIns, /^[a-z0-9-]{1,120}$/);
 
   return {
     date: r.date,
@@ -372,8 +412,9 @@ export function normalizeAnswers(raw: unknown): Answers | null {
     energy,
     vibes: (vibes as Vibe[]).slice(0, maxVibes),
     cuisines,
-    music: energy === "dancing" || legacy ? music : "any",
+    music: energy === "dancing" || kind === "drinks-dancing" || legacy ? music : "any",
     ...(swaps && Object.keys(swaps).length ? { swaps } : {}),
     ...(times && Object.keys(times).length ? { times } : {}),
+    ...(walkIns && Object.keys(walkIns).length ? { walkIns } : {}),
   };
 }

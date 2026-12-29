@@ -17,9 +17,9 @@ export function shapeLabel(stops: Stop[]): string {
   return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : (words[0] ?? "");
 }
 
-/** Identifies a search regardless of later venue swaps or booking times, so they update one saved row. */
+/** Identifies a search regardless of later venue swaps, booking times or walk-ins, so they update one saved row. */
 export function searchKey(a: Answers): string {
-  return JSON.stringify({ ...a, swaps: undefined, times: undefined });
+  return JSON.stringify({ ...a, swaps: undefined, times: undefined, walkIns: undefined });
 }
 
 const energyWords: Record<Answers["energy"], string> = {

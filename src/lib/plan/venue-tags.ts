@@ -2,9 +2,10 @@ import type { Venue } from "@/lib/types";
 
 // The venue tags as guests see them on the plan's tiles and the venue pop-up.
 // Engine vocabulary: romantic, buzzy, relaxed, rowdy, classic, glamorous, hidden,
-// views, aesthetic, dancing, live-music, groups.
+// views, aesthetic, dancing, live-music, groups, lgbtq.
 
 const labels: Record<string, string> = {
+  lgbtq: "LGBTQ+",
   hidden: "Hidden gem",
   aesthetic: "Aesthetic",
   "live-music": "Live music",
@@ -22,7 +23,8 @@ const labels: Record<string, string> = {
  */
 export function venueTagLabels(venue: Pick<Venue, "vibeTags" | "rooftop">, wanted: string[] = [], max = 3): string[] {
   const tags = [...venue.vibeTags].sort((a, b) => Number(wanted.includes(b)) - Number(wanted.includes(a)));
-  const out = venue.rooftop ? ["Rooftop"] : [];
+  // Always said when it's true (D-58), ahead of the tags that may be cut off.
+  const out = [...(venue.vibeTags.includes("lgbtq") ? [labels.lgbtq] : []), ...(venue.rooftop ? ["Rooftop"] : [])];
   for (const t of tags) if (labels[t] && !out.includes(labels[t])) out.push(labels[t]);
   return out.slice(0, max);
 }

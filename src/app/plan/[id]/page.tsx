@@ -12,12 +12,14 @@ import { isAdminEmail } from "@/lib/admin";
 import { authErrorFrom } from "@/lib/auth-errors";
 import { CurationWatcher } from "@/components/curation-watcher";
 import { aiConfigured } from "@/lib/ai/config";
-import { curateNight, curationPending, sharedCuration } from "@/lib/ai/curate";
+import { curateNight, curationPending, savedCuration, sharedCuration } from "@/lib/ai/curate";
 import { clock, friendlyTime, londonToday, longDate } from "@/lib/format";
 import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers } from "@/lib/plan/answers";
 import { withBookings, type NightBooking } from "@/lib/plan/bookings";
 import { buildPlan, reasonShown, type Curated, type PlannedStop } from "@/lib/plan/build";
 import { nightBlurb, searchKey, shapeLabel, whereLabel } from "@/lib/plan/describe";
+import { nightOver, startPassed } from "@/lib/plan/past";
+import { bookingsAt } from "@/lib/booking/links";
 import { isSharedLink, sharePath } from "@/lib/plan/share";
 import { photo, type Photo } from "@/lib/photos";
 import { authConfigured } from "@/lib/supabase/env";
@@ -60,6 +62,18 @@ async function planViewer(answers: Answers) {
   };
 }
 
+/** Whether this night is already in the person's My nights: they can open it whenever, even once it has been. */
+async function hasSaved(answers: Answers): Promise<boolean> {
+  const supabase = await serverSupabase();
+  if (!supabase) return false;
+  const { data } = await supabase.from("saved_plans").select("plan_key").eq("night_date", answers.date).returns<{ plan_key: string }[]>();
+  const key = searchKey(answers);
+  return (data ?? []).some((p) => {
+    const saved = decodeAnswers(p.plan_key);
+    return saved !== null && searchKey(saved) === key;
+  });
+}
+
 /**
  * After the page has gone out: an account made in the last half hour, from a shared
  * plan. The client is made during the render, since cookies can't be read in after().
@@ -79,20 +93,26 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   if (!asked) notFound();
 
   const viewer = await planViewer(asked);
-  const answers = withBookings(asked, viewer.bookings); // a booked venue stays put
-  const candidates = await planCandidates(answers);
   const sharedLink = isSharedLink(id, query.s);
   // Opened from the Control Center to see someone else's plan: don't save it to the admin's own account.
   const adminView = query.admin === "1" && isAdminEmail(viewer.user?.email);
+  // No plans in the past (D-51). A night that has started still opens for whoever saved
+  // it, and for friends on a shared link until the night is over.
+  const over = nightOver(asked.date);
+  if (startPassed(asked) && !adminView && !(sharedLink && !over) && !(viewer.user && (await hasSaved(asked)))) {
+    return <TimePassed editHref={`/plan?edit=${id}`} />;
+  }
+  const answers = withBookings(asked, viewer.bookings); // a booked venue stays put
+  const candidates = await planCandidates(answers);
 
   // Claude's picks, for signed-in people only. Usually already stored by the time
   // they get here (sign-up and "Show my night" start it). A run already under way
   // isn't waited for: the scored plan shows now and CurationWatcher swaps Claude's
   // picks in when they land. A search nobody has started yet waits up to 2.5s.
-  // Friends on a shared link and the admin get stored reasons only, never a new AI call.
+  // Friends on a shared link, the admin and past nights get stored reasons only, never a new AI call.
   const curated: Curated | null =
     viewer.user && !adminView
-      ? await curateNight(viewer.user.id, answers, 2500, 0)
+      ? await (over ? savedCuration(viewer.user.id, answers) : curateNight(viewer.user.id, answers, 2500, 0))
       : sharedLink || adminView
         ? await sharedCuration(answers)
         : null;
@@ -141,7 +161,14 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   }
 
   // Everything the swipeable itinerary needs, venues trimmed to what the page shows.
-  const toClient = (v: Venue): Venue => ({ ...v, popularTimes: undefined, tastes: undefined, categories: undefined });
+  // Busy times only for walk-ins (the tip on the card), and only for this night.
+  const nightDays = [plan.weekday, (plan.weekday + 1) % 7];
+  const toClient = (v: Venue): Venue => ({
+    ...v,
+    popularTimes: bookingsAt(v) === "walk-in" ? v.popularTimes?.map((day, i) => (nightDays.includes(i) ? day : [])) : undefined,
+    tastes: undefined,
+    categories: undefined,
+  });
   const init: PlanInit = {
     planKey: id,
     shareToken: sharedLink && typeof query.s === "string" ? query.s : undefined,
@@ -166,13 +193,15 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
     booked: [...viewer.booked],
     favourites: viewer.favourites,
     signedIn: Boolean(viewer.user),
-    chat: aiConfigured && Boolean(viewer.user) && !adminView,
+    chat: aiConfigured && Boolean(viewer.user) && !adminView && !over,
+    over,
   };
 
   return (
     <PlanStateProvider
       // Claude's picks landing (CurationWatcher) changes the tiles: start again from them.
-      key={filledStops.map((s) => s.venue!.slug).join("|")}
+      // The same for a new start or booking time from the chat, which keeps the venues.
+      key={[...filledStops.map((s) => s.venue!.slug), answers.start, JSON.stringify(answers.times ?? {})].join("|")}
       init={init}
     >
       <PlanReady />
@@ -217,6 +246,22 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
         )}
       </div>
     </PlanStateProvider>
+  );
+}
+
+// Instead of a plan for a time that has gone (D-51), from an old link or a form left open.
+function TimePassed({ editHref }: { editHref: string }) {
+  return (
+    <>
+      <PlanReady />
+      <div className="mx-auto max-w-3xl px-4 pt-16 pb-24 sm:px-8 sm:pt-24 sm:pb-32">
+        <h1 className="text-title font-light">That time has passed. Pick a new time.</h1>
+        <p className="mt-4 max-w-md text-ash">We&apos;ve kept your other answers, so it only takes a moment.</p>
+        <Link href={editHref} className={`${button.light} mt-8`}>
+          Pick a new time
+        </Link>
+      </div>
+    </>
   );
 }
 

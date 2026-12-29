@@ -436,6 +436,68 @@
         ]
       },
       "notes": "The same ask in one neighbourhood and without dancing."
+    },
+    {
+      "id": "d58-lgbtq-soho",
+      "round": "Owner's adjustments D-50 to D-59, 29 Dec 2026",
+      "brief": "Friends, Soho, drinks and dancing, LGBTQ+, on foot, ££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "20:00",
+        "area": "soho",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [
+          "lgbtq"
+        ],
+        "kind": "drinks-dancing",
+        "budget": 2,
+        "energy": "dancing",
+        "music": "any"
+      },
+      "notes": "D-58: LGBTQ+ venues are suggested when they're asked for."
+    },
+    {
+      "id": "d53-club-11pm",
+      "round": "Owner's adjustments D-50 to D-59, 29 Dec 2026",
+      "brief": "Friends, Soho, drinks and dancing from 11pm, £££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "23:00",
+        "area": "soho",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [],
+        "kind": "drinks-dancing",
+        "budget": 3,
+        "energy": "dancing",
+        "music": "any"
+      },
+      "notes": "D-53: a late start gets a short bar stop, then the club."
+    },
+    {
+      "id": "d53-club-midnight",
+      "round": "Owner's adjustments D-50 to D-59, 29 Dec 2026",
+      "brief": "Friends, Shoreditch, straight to a club at midnight, ££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "00:00",
+        "area": "shoreditch",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [],
+        "kind": "drinks-dancing",
+        "budget": 2,
+        "energy": "dancing",
+        "music": "any"
+      },
+      "notes": "D-53: midnight goes straight to the dance floor."
     }
   ]
 }

@@ -13,6 +13,12 @@ export function toMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
+/** A time on the night, in minutes: before 6am belongs to the end of it ("00:30" -> 1470). */
+export function nightMinutes(hhmm: string): number {
+  const m = toMinutes(hhmm);
+  return m < 360 ? m + 1440 : m;
+}
+
 /** 1290 -> "21:30"; minutes past midnight wrap (1530 -> "01:30"). */
 export function clock(minutes: number): string {
   const m = ((minutes % 1440) + 1440) % 1440;

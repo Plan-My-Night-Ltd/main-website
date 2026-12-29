@@ -15,7 +15,7 @@ export function OutboundLink({
   onOpen,
 }: {
   href: string;
-  click: OutboundClick;
+  click?: OutboundClick; // left out for a phone number: nothing to count
   className?: string;
   children: ReactNode;
   /** Return true to handle the tap here instead (nothing opens, nothing is counted). */
@@ -25,7 +25,10 @@ export function OutboundLink({
 }) {
   const lastSent = useRef(0);
 
+  const calls = href.startsWith("tel:");
+
   function send() {
+    if (!click) return;
     const now = Date.now();
     if (now - lastSent.current < 1500) return; // a double tap is one visit
     lastSent.current = now;
@@ -40,7 +43,7 @@ export function OutboundLink({
   return (
     <a
       href={href}
-      target="_blank"
+      target={calls ? undefined : "_blank"}
       rel="noopener noreferrer"
       className={className}
       onClick={(e) => {

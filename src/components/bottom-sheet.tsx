@@ -78,7 +78,7 @@ export function BottomSheet({ label, onClose, children }: { label: string; onClo
             <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.4" />
           </svg>
         </button>
-        <div className="overflow-y-auto overscroll-contain px-6 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-8">
+        <div className="overflow-y-auto overscroll-contain px-6 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pb-8">
           {children}
         </div>
       </div>

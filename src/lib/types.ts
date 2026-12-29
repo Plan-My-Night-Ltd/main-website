@@ -62,6 +62,7 @@ export type Venue = {
   acceptsReservations?: boolean; // from Google Maps; undefined when unknown
   popularTimes?: (number | null)[][]; // Google's usual busyness: [weekday 0 = Monday][hour] = 0 to 100
   websiteUrl?: string; // from Foursquare
+  phone?: string; // from Foursquare, for places with no link to book on
   instagramHandle?: string; // without the @; from Foursquare's social media, or set by hand
   menuUrl?: string; // from Foursquare's menu field
   websiteGone?: boolean; // its website is a dead link (data/dead-links.ts): it may have closed

@@ -18,7 +18,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { cuisinePattern, normalizeAnswers, stopLabel, wantedMusic, type Answers, type Stop } from "@/lib/plan/answers";
-import { buildPlan, distanceKm, mainCuisine, shortlist, stopCell, type PlannedStop } from "@/lib/plan/build";
+import { buildPlan, distanceKm, isLgbtq, mainCuisine, shortlist, stopCell, wantsLgbtq, type PlannedStop } from "@/lib/plan/build";
 import type { Area, Venue } from "@/lib/types";
 import { findVenuesByName, listAreas, planCandidates, usingSampleData } from "@/lib/venues";
 
@@ -30,6 +30,7 @@ const scoreboardFile = new URL("../docs/recommendations/scoreboard.md", import.m
 const nearKm = 1.2;
 const maxLegMinutes = { walk: 10, tube: 15, cab: 15 };
 const minDrinksBeforeDancing = 90;
+const minLateDrinks = 60; // from 11pm the bar is a quick stop on the way to the club (D-53)
 const maxSwapKm = 1; // from the stops either side and the pick itself, on a walking night
 const chain = /^(ask italian|all bar one|be at one|bella italia|bill'?s|c[oô]te|franco manca|o['’]?neill|pizza ?express|prezzo|simmons|slug|wagamama|zizzi)/i;
 
@@ -86,13 +87,25 @@ function vibeOk(a: Answers, stops: PlannedStop[]): [string, boolean][] {
   return out;
 }
 
+// Each case's venues, fetched five cases at a time: the reads are most of the run.
+const pools = new Map<string, Venue[]>();
+const queue = [...cases];
+await Promise.all(
+  Array.from({ length: 5 }, async () => {
+    for (let c = queue.shift(); c; c = queue.shift()) {
+      const a = normalizeAnswers(c.answers);
+      if (a) pools.set(c.id, await planCandidates(a));
+    }
+  }),
+);
+
 const lines: string[] = [];
 const say = (s = "") => lines.push(s);
 
 for (const c of cases) {
   const a = normalizeAnswers(c.answers);
   if (!a) throw new Error(`${c.id}: answers don't parse`);
-  const venues = await planCandidates(a);
+  const venues = pools.get(c.id)!;
   const plan = buildPlan(a, venues, areas);
   const lists = shortlist(a, venues, areas, `eval:${c.id}`, { top: 8, explore: 6 });
   const pattern = cuisinePattern(a);
@@ -132,6 +145,9 @@ for (const c of cases) {
     // Spec 7.2: the kind of venue the budget and energy call for at this stop.
     const cell = stopCell(s.stop, a);
     if (cell) checks.push([`right kind of venue (7.2)`, cell.fits(v, s.closes ?? 0), `wanted ${cell.label}`]);
+    // LGBTQ+ venues when they're asked for, and never by default, swaps included (D-58).
+    if (wantsLgbtq(a, s.stop)) checks.push(["vibe: LGBTQ+", isLgbtq(v), v.name]);
+    else checks.push(["LGBTQ+ only when asked", ![v, ...s.alternatives].some(isLgbtq), [v, ...s.alternatives].filter(isLgbtq).map((x) => x.name).join(", ")]);
     const avoid = c.avoid?.[s.stop];
     if (avoid?.length) checks.push(["not a rejected pick", !sameName(v, avoid), v.name]);
     const better = c.better?.[s.stop];
@@ -140,7 +156,7 @@ for (const c of cases) {
       checks.push(["founder's pick offered", offered, better.join(", ")]);
     }
     if (s.stop === "drinks" && plan.stops[i + 1]?.stop === "club" && s.leave !== undefined) {
-      checks.push(["drinks before dancing", s.leave - s.arrive >= minDrinksBeforeDancing, `${s.leave - s.arrive} min`]);
+      checks.push(["drinks before dancing", s.leave - s.arrive >= (s.arrive >= 23 * 60 ? minLateDrinks : minDrinksBeforeDancing), `${s.leave - s.arrive} min`]);
     }
     // What Claude gets to choose from.
     const list = lists.get(s.stop) ?? [];

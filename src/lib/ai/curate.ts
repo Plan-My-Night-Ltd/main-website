@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { after } from "next/server";
 import { anthropic, curateModel, recordUsage, underDailyCap } from "@/lib/ai/config";
 import { timeText, venueLine } from "@/lib/ai/venue-text";
-import { londonToday, longDate } from "@/lib/format";
+import { londonToday, longDate, nightMinutes } from "@/lib/format";
 import {
   budgetBand,
   cuisineLabel,
@@ -38,9 +38,10 @@ type Row = { status: "pending" | "done" | "failed"; result: Curated | null; upda
 // Bump the version when what Claude is shown or told changes, so older stored picks
 // aren't reused. v3: the musts from docs/recommendations/LEARNINGS.md (QA round 1).
 // v5: live music as a must, no notes to self in reasons (L-014).
+// v7: LGBTQ+ only when asked for, Drinks and dancing, late starts (L-016).
 // The 0 to 3 scores (L-015) give a different shortlist, so they keep their own picks.
-const curationKey = (a: Answers) => `${usingFit() ? "v6" : "v5"}|${searchKey(a)}`;
-const lastCurationKey = (a: Answers) => `${usingFit() ? "v5" : "v4"}|${searchKey(a)}`;
+const curationKey = (a: Answers) => `${usingFit() ? "v7" : "v7t"}|${searchKey(a)}`;
+const lastCurationKey = (a: Answers) => `${usingFit() ? "v6" : "v5"}|${searchKey(a)}`;
 
 const pendingFreshMs = 25_000; // a "pending" row older than this is a crashed run
 const failedRetryMs = 10 * 60_000;
@@ -260,6 +261,7 @@ Musts. Never trade one away for variety, fame or a higher rating:
 - Cuisine: the dinner must serve a cuisine the guest chose, judged by its main cuisine (the "cuisine:" in its line, or its first category). A restaurant that only lists it as a side category doesn't count. If no venue on the dinner shortlist serves it, choose the best fit and never say it serves that cuisine.
 - Area: keep every stop in the neighbourhood asked for. Prefer the venue nearest the previous stop when they fit equally well.
 - Live music: when the guest asks for it, the stop where it applies only lists venues known for it, unless it's marked otherwise.
+- LGBTQ+: when the guest asks for it, choose a venue tagged lgbtq wherever the shortlist has one. When they don't, never mention it.
 - Music and live music: only say a venue plays a sound or has live music if its line says so, and never promise it on a particular night.
 - Kind of venue: where a stop says what it should be (say "a late DJ bar" or "a hotel or rooftop cocktail bar"), choose a venue of that kind when the shortlist has one.
 - Occasion: Just me needs bar or counter seating and a friendly room, never a table-booking bar for groups. Date night needs somewhere you can talk, never loud or rowdy. Celebration needs a sense of occasion. A chain is never a hidden gem.
@@ -289,7 +291,7 @@ function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Fla
   const label = <T extends { value: string; label: string }>(list: T[], v: string) => list.find((o) => o.value === v)?.label ?? v;
   const band = budgetBand(a);
   const lines = [
-    `The night: ${longDate(a.date)}, starting ${timeText(Number(a.start.slice(0, 2)) * 60 + Number(a.start.slice(3)))}, in ${a.area === "anywhere" ? "whichever part of London suits best" : whereLabel(a.area)}.`,
+    `The night: ${longDate(a.date)}, starting ${timeText(nightMinutes(a.start))}, in ${a.area === "anywhere" ? "whichever part of London suits best" : whereLabel(a.area)}.`,
     `Getting around: ${label(transportOptions, a.transport).toLowerCase()}.`,
     `Who's coming: ${label(groupOptions, a.group)}, ${a.partySize} ${a.partySize === 1 ? "person" : "people"}.`,
     `Kind of night: ${label(kindOptions, a.kind)}.`,

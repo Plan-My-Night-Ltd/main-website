@@ -35,6 +35,7 @@ type Place = {
   website?: string;
   social_media?: { instagram?: string };
   menu?: string;
+  tel?: string;
   date_closed?: string;
 };
 
@@ -43,7 +44,7 @@ type Found = { place: Place; types: VenueType[] };
 const FSQ_SEARCH = "https://places-api.foursquare.com/places/search";
 const FSQ_VERSION = "2025-06-17";
 const USD_PER_CALL = 18.75 / 1000; // Premium tier, first 100,000 calls a month
-const FIELDS = "fsq_place_id,name,categories,location,latitude,longitude,hours,price,rating,tastes,website,social_media,menu,date_closed";
+const FIELDS = "fsq_place_id,name,categories,location,latitude,longitude,hours,price,rating,tastes,website,social_media,menu,tel,date_closed";
 const CATEGORY: Record<VenueType, string> = {
   restaurant: "4d4b7105d754a06374d81259",
   bar: "4bf58dd8d48988d116941735",
@@ -251,7 +252,7 @@ const skipped: Record<string, number> = {};
 function toRow({
   place: p,
   types,
-}: Found): { row: Row; hours: ReturnType<typeof periods>; closed: boolean; instagram?: string; menu?: string } | null {
+}: Found): { row: Row; hours: ReturnType<typeof periods>; closed: boolean; instagram?: string; menu?: string; phone?: string } | null {
   if (p.latitude === undefined || p.longitude === undefined) return null;
   const categories = (p.categories ?? []).map((c) => c.name);
   const primary = categories[0] ?? "";
@@ -300,6 +301,7 @@ function toRow({
     closed: Boolean(p.date_closed),
     instagram: instagramHandle(p.social_media?.instagram),
     menu: p.menu && /^https?:\/\//.test(p.menu) ? p.menu : undefined,
+    phone: p.tel?.trim() || undefined,
   };
 }
 
@@ -479,6 +481,19 @@ if (menuColumn.error?.code === "42703") {
   }
 }
 
+// Phone numbers (D-57), once 20261229000000_venue_phone.sql is applied, on the same terms.
+let phones = 0;
+if ((await db.from("venues").select("phone").limit(1)).error?.code === "42703") {
+  console.warn("Phone numbers skipped: apply supabase/migrations/20261229000000_venue_phone.sql first.");
+} else {
+  for (const batch of chunks(mapped.filter((m) => m.phone && !byFsq.get(m.row.fsq_id)?.verified), 20)) {
+    const results = await Promise.all(batch.map((m) => db.from("venues").update({ phone: m.phone }).eq("fsq_id", m.row.fsq_id)));
+    const failed = results.find((r) => r.error)?.error;
+    if (failed) throw new Error(`Saving phone numbers: ${failed.message}`);
+    phones += batch.length;
+  }
+}
+
 // Venues missing from three runs in a row have closed or dropped well down the
 // ratings. Only venues inside the boxes searched this run are judged, and only after a full run.
 let stale = 0;
@@ -503,5 +518,5 @@ if (complete && !args.from) {
 
 console.log(
   `\nDatabase: ${inserted} added, ${updated} refreshed, ${verifiedTouched} checked venues refreshed, ` +
-    `${unpublished} closed and ${stale} stale venues unpublished, ${handles} Instagram accounts added, ${menus} menu links saved.`,
+    `${unpublished} closed and ${stale} stale venues unpublished, ${handles} Instagram accounts added, ${menus} menu links and ${phones} phone numbers saved.`,
 );

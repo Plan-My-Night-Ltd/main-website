@@ -1,12 +1,13 @@
 import { cache } from "react";
 import { isBookingPlatform } from "@/lib/booking/platforms";
 import { areas } from "@/lib/data/areas";
+import { closedVenues } from "@/lib/data/closed-venues";
 import { deadLinks } from "@/lib/data/dead-links";
 import { sampleVenues } from "@/lib/data/sample-venues";
-import { weekdayOf } from "@/lib/format";
+import { londonToday, weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
 import { cuisinePattern, impliedTags, maxHopKm, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
-import { distanceKm, hasLiveMusic, liveMusicStop, rooftopStop, stopTypes, wideAreaKm } from "@/lib/plan/build";
+import { distanceKm, hasLiveMusic, isLgbtq, liveMusicStop, rooftopStop, stopTypes, wantsLgbtq, wideAreaKm } from "@/lib/plan/build";
 import { fitPoints, judgementFromFit, tagsFromFit, usingFit, type VenueFit } from "@/lib/plan/fit";
 import { fitCorrections, notForGuests } from "@/lib/data/fit-corrections";
 import { serviceSupabase } from "@/lib/supabase/service";
@@ -37,6 +38,7 @@ const optionalColumns = [
   "ai_price_band", // 20261205000000_ai_price.sql
   "ai_cuisine, ai_chain, ai_solo_friendly, ai_celebration, ai_energy, ai_max_group, ai_bookings", // 20261215000100_ai_venue_details.sql
   "menu_url", // 20261216000000_menu_url.sql
+  "phone", // 20261229000000_venue_phone.sql
 ];
 
 /** The list columns, plus each optional group whose migration is applied. */
@@ -125,6 +127,7 @@ function bestByFit(stop: Stop, type: VenueType, answers: Answers, limit: number)
   const reach = wideAreaKm + maxHopKm[answers.transport];
   return [...fits.values()]
     .filter((v) => {
+      if (!wantsLgbtq(answers, stop) && lgbtqWords.test(v.fsq_categories.join(" "))) return false;
       const band = v.price_band ?? (v.fit.price || null);
       if (v.type !== type || (band !== null && (band > answers.budget || band < answers.budget - 1))) return false;
       if (centre) return distanceKm(v, centre) <= reach;
@@ -199,6 +202,7 @@ type VenueRow = {
   ai_max_group?: number | null;
   ai_bookings?: string | null;
   menu_url?: string | null;
+  phone?: string | null;
   dress_code: string | null;
   door_policy: string | null;
   booking_url: string | null;
@@ -232,7 +236,7 @@ export const getVenue = cache(async (slug: string): Promise<Venue | undefined> =
     .eq("slug", slug)
     .maybeSingle<VenueRow>();
   if (error) fail("venue", error);
-  return data ? toVenue(data) : undefined;
+  return data && !closedVenues.has(data.slug) ? toVenue(data) : undefined;
 });
 
 export async function getVenuesBySlugs(slugs: string[]): Promise<Venue[]> {
@@ -260,7 +264,7 @@ export async function venuesInArea(areaSlug: string, perType = 12): Promise<Venu
         .limit(perType)
         .overrideTypes<VenueRow[], { merge: false }>();
       if (error) fail("venues", error);
-      return data.map(toVenue);
+      return data.filter((r) => !closedVenues.has(r.slug)).map(toVenue);
     }),
   );
   return lists.flat();
@@ -295,11 +299,19 @@ export async function findVenuesByName(query: string, limit = 5): Promise<Venue[
     .limit(limit)
     .overrideTypes<VenueRow[], { merge: false }>();
   if (error) fail("venues", error);
-  return data.map(toVenue);
+  return data.filter((r) => !closedVenues.has(r.slug)).map(toVenue);
 }
 
-/** Shortlist for buildPlan: the best venues for each stop out of everything in the database. */
+/**
+ * Shortlist for buildPlan: the best venues for each stop out of everything in the database.
+ * A venue that has closed is never in it, except on a past night, which stays as it was.
+ */
 export async function planCandidates(answers: Answers, only?: Stop[]): Promise<Venue[]> {
+  const found = await everyCandidate(answers, only);
+  return answers.date < londonToday() ? found : found.filter((v) => !closedVenues.has(v.slug));
+}
+
+async function everyCandidate(answers: Answers, only?: Stop[]): Promise<Venue[]> {
   if (usingSampleData) return sampleVenues;
   const weekday = weekdayOf(answers.date);
   const centre = getArea(answers.area);
@@ -324,6 +336,8 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
       rooftopStop(answers) ? rooftopVenues(answers, [rooftopStop(answers)!].filter((s) => !only || only.includes(s))) : [],
       // The same for live music (L-014).
       liveMusicStop(answers) ? liveMusicVenues(answers, [liveMusicStop(answers)!].filter((s) => !only || only.includes(s))) : [],
+      // And for LGBTQ+ venues (D-58).
+      lgbtqVenues(answers.stops.filter((s) => (!only || only.includes(s)) && wantsLgbtq(answers, s))),
     ]);
   const wantedStops = answers.stops.filter((s) => !only || only.includes(s));
 
@@ -431,6 +445,20 @@ async function liveMusicVenues(answers: Answers, stops: Stop[]): Promise<Venue[]
   return uniqueVenues([...data.map(toVenue), ...scored]).filter(hasLiveMusic); // a tag Claude replaced or a hand blocked no longer counts
 }
 
+/** Every published LGBTQ+ venue, for the stops that asked for one. */
+async function lgbtqVenues(stops: Stop[]): Promise<Venue[]> {
+  if (stops.length === 0) return [];
+  const { data, error } = await db()
+    .from("venues")
+    .select(`${await listColumns()}, venue_hours (weekday, opens, closes)`)
+    .eq("published", true)
+    .or('vibe_tags.cs.{lgbtq},fsq_categories.ov.{"Gay Bar"},fsq_tastes.ov.{"gay bars","gay club","queer pub"}')
+    .limit(500)
+    .overrideTypes<VenueRow[], { merge: false }>();
+  if (error) fail("LGBTQ+ venues", error);
+  return data.map(toVenue).filter(isLgbtq);
+}
+
 async function swapVenues(answers: Answers, have: Venue[]): Promise<Venue[]> {
   const missing = Object.values(answers.swaps ?? {}).filter((slug): slug is string => Boolean(slug) && !have.some((v) => v.slug === slug));
   if (missing.length === 0) return [];
@@ -471,6 +499,14 @@ function judgement(r: VenueRow): VenueJudgement | undefined {
   };
 }
 
+const lgbtqWords = /\bgay\b|\blgbt|\bqueer\b|\blesbian\b/i;
+
+/** Foursquare's category or taste says so, or someone tagged it by hand ("lgbtq" in vibe_tags; "-lgbtq" blocks it). */
+function lgbtqEvidence(r: VenueRow): boolean {
+  if (r.vibe_tags.includes("-lgbtq")) return false;
+  return r.vibe_tags.includes("lgbtq") || [...r.fsq_categories, ...(r.fsq_tastes ?? [])].some((c) => lgbtqWords.test(c));
+}
+
 const dead = new Set(deadLinks);
 /** The link, unless it's missing or known to lead nowhere (npm run check:links). */
 const working = (link: string | null | undefined) => (link && !dead.has(link) ? link : undefined);
@@ -496,7 +532,11 @@ function toVenue(r: VenueRow): Venue {
     pricePerHeadGbp: r.price_per_head_gbp ?? undefined,
     // "views" only counts with real evidence of a rooftop or high floor; Foursquare's
     // "scenic views" taste alone tagged pubs and cafés with no view at all.
-    vibeTags: [...vibes.filter((t) => t !== "views"), ...(rooftopEvidence(r) ? ["views"] : [])],
+    vibeTags: [
+      ...vibes.filter((t) => t !== "views" && t !== "lgbtq"),
+      ...(rooftopEvidence(r) ? ["views"] : []),
+      ...(lgbtqEvidence(r) ? ["lgbtq"] : []),
+    ],
     rooftop: rooftopEvidence(r),
     musicTags: tagsOf(r.music_tags, r.auto_music_tags, fromFit?.music ?? r.ai_music_tags, Boolean(fit) || aiTagged),
     categories: r.fsq_categories,
@@ -508,9 +548,11 @@ function toVenue(r: VenueRow): Venue {
     doorPolicy: r.door_policy ?? undefined,
     bookingUrl: working(r.booking_url),
     bookingPlatform: isBookingPlatform(r.booking_platform) ? r.booking_platform : undefined,
-    acceptsReservations: r.accepts_reservations ?? undefined,
+    // A walk-in someone has checked beats what Google says (L-008).
+    acceptsReservations: fitCorrections[r.slug]?.bookings === "walk-in" ? false : (r.accepts_reservations ?? undefined),
     popularTimes: r.popular_times ?? undefined,
     websiteUrl: working(r.website_url),
+    phone: r.phone ?? undefined,
     websiteGone: r.website_url ? dead.has(r.website_url) : undefined,
     instagramHandle: instagramHandle(r.instagram_handle),
     menuUrl: r.menu_url?.startsWith("http") ? working(r.menu_url) : undefined,

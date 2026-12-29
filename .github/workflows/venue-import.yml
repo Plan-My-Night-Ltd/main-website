@@ -5,6 +5,10 @@
 #
 # Needs these repository secrets (Settings > Secrets and variables > Actions):
 # FOURSQUARE_API_KEY, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+#
+# Then every venue is looked up on Google Maps and the ones that have closed for good are
+# taken off the site (scripts/check-closed.mts, D-56). That needs one more secret, and is
+# skipped without it: GOOGLE_MAPS_API_KEY, for a key with "Places API (New)" and billing on.
 
 name: Monthly venue import
 
@@ -19,6 +23,8 @@ jobs:
   import:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,5 +35,10 @@ jobs:
       - run: npm run import:venues -- --areas all
         env:
           FOURSQUARE_API_KEY: ${{ secrets.FOURSQUARE_API_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - if: env.GOOGLE_MAPS_API_KEY != ''
+        run: npm run check:closed -- --apply
+        env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

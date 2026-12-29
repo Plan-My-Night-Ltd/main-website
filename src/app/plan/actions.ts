@@ -3,9 +3,11 @@
 import { cachedCuration, curateNight, curationPending } from "@/lib/ai/curate";
 import { decodeAnswers, type Stop } from "@/lib/plan/answers";
 import { searchKey } from "@/lib/plan/describe";
+import { startPassed } from "@/lib/plan/past";
 import { isSharedLink, sharePath } from "@/lib/plan/share";
 import { authConfigured } from "@/lib/supabase/env";
 import { serverSupabase } from "@/lib/supabase/server";
+import { serviceSupabase } from "@/lib/supabase/service";
 
 // How long sign-in (or "Show my night") waits for Claude before moving on. If Claude
 // is slower, the plan opens with the scored picks and swaps Claude's in when they land
@@ -19,7 +21,7 @@ const prepareWaitMs = 3500;
  */
 export async function prepareNight(planKey: string): Promise<boolean> {
   const answers = decodeAnswers(planKey);
-  if (!answers) return false;
+  if (!answers || startPassed(answers)) return false; // the page asks for a new time instead (D-51)
   const supabase = await serverSupabase();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
   if (!user) return false;
@@ -31,7 +33,8 @@ export type BookingInput = { venueSlug: string; nightDate: string; stop: Stop; p
 const stops: Stop[] = ["dinner", "drinks", "club"];
 
 /**
- * Marks (or unmarks) a venue as booked for a night. Returns whether it worked.
+ * Marks (or unmarks) a venue as booked for a night. Returns whether it worked. The plan
+ * key carries the time it's booked for, so marking it again with a new key moves it (D-50).
  * Nothing is revalidated: that would re-render the plan page around the guest (spec
  * 12.2). My nights reads bookings fresh each time it opens.
  */
@@ -43,21 +46,28 @@ export async function setBooked(input: BookingInput, booked: boolean): Promise<b
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.nightDate) || !input.venueSlug || !stops.includes(input.stop)) return false;
 
   // Row level security limits both of these to the signed-in person's own bookings.
-  const { error } = booked
-    ? await supabase.from("bookings").upsert(
-        {
-          user_id: data.user.id,
-          venue_slug: input.venueSlug,
-          night_date: input.nightDate,
-          stop: input.stop,
-          party_size: Math.min(Math.max(Math.round(input.partySize) || 1, 1), 50),
-          plan_key: input.planKey,
-        },
-        { onConflict: "user_id,venue_slug,night_date" },
-      )
-    : await supabase.from("bookings").delete().eq("venue_slug", input.venueSlug).eq("night_date", input.nightDate);
-
-  return !error;
+  if (!booked) {
+    const { error } = await supabase.from("bookings").delete().eq("venue_slug", input.venueSlug).eq("night_date", input.nightDate);
+    return !error;
+  }
+  const details = {
+    stop: input.stop,
+    party_size: Math.min(Math.max(Math.round(input.partySize) || 1, 1), 50),
+    plan_key: input.planKey,
+  };
+  const { error } = await supabase
+    .from("bookings")
+    .insert({ user_id: data.user.id, venue_slug: input.venueSlug, night_date: input.nightDate, ...details });
+  if (error?.code !== "23505") return !error;
+  // Already booked: people can add and delete bookings but not edit them, so the server
+  // does it, for this person's own row only.
+  const { error: moved } = (await serviceSupabase()
+    ?.from("bookings")
+    .update(details)
+    .eq("user_id", data.user.id)
+    .eq("venue_slug", input.venueSlug)
+    .eq("night_date", input.nightDate)) ?? { error: true };
+  return !moved;
 }
 
 /** For the plan page while Claude is still choosing: "done" once its picks are stored. */

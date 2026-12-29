@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { chatModel, recordUsage, supportsFallbacks } from "@/lib/ai/config";
 import { cachedCuration, curateNight, saveCuration } from "@/lib/ai/curate";
 import { timeText, venueDetails, venueLine } from "@/lib/ai/venue-text";
-import { londonToday, longDate } from "@/lib/format";
+import { clock, londonToday, longDate, nightMinutes } from "@/lib/format";
 import {
   budgetBand,
   cuisineLabel,
@@ -25,6 +25,7 @@ import {
 import { buildPlan, fitsAfter, type Curated, type Plan } from "@/lib/plan/build";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
 import { holidayOn } from "@/lib/plan/holidays";
+import { hasPassed, londonNow, nightOver, startPassed } from "@/lib/plan/past";
 import { serviceSupabase } from "@/lib/supabase/service";
 import { findVenuesByName, getArea, getVenue, listAreas, planCandidates } from "@/lib/venues";
 
@@ -107,7 +108,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
           properties: {
             area: { type: "string" },
             transport: { type: "string", enum: transportOptions.map((t) => t.value) },
-            start: { type: "string", description: "HH:MM, 24-hour" },
+            start: { type: "string", description: "HH:MM, 24-hour. 00:00 is midnight at the end of the night. Never a time that has passed." },
             group: { type: "string", enum: groupOptions.map((g) => g.value) },
             partySize: { type: "integer", minimum: 1, maximum: maxPartySize },
             kind: { type: "string", enum: kindOptions.map((k) => k.value) },
@@ -117,6 +118,13 @@ const tools: Anthropic.Beta.BetaTool[] = [
             cuisines: cuisinesSchema,
             music: { type: "string", enum: musicOptions.map((m) => m.value) },
           },
+          additionalProperties: false,
+        },
+        bookingTimes: {
+          type: "object",
+          description:
+            "The time a stop is booked for, HH:MM, when the guest says they've booked or moved a booking. Keeps every venue; the rest of the night shifts to fit. Use this rather than changes.start for a booking.",
+          properties: { dinner: { type: "string" }, drinks: { type: "string" }, club: { type: "string" } },
           additionalProperties: false,
         },
         picks: {
@@ -159,13 +167,15 @@ What you can do:
 - Aim to finish in one update_plan call.
 - Answer questions about the venues using venue_details and the facts in the plan. If we don't hold a fact (a menu, an event, whether there's a DJ that night), say so plainly and suggest checking the venue's website or calling them.
 
-How to interpret requests: "lads' night", "the boys", "the girls" means friends, buzzy and lively, good for a group, usually drinks with dancing later. "Fun night out" means buzzier energy and often dancing. "Romantic", "anniversary" means a date. "Classy", "fancy", "treat" means a higher budget and an aesthetic vibe. "Cheaper" means one budget level down. A club needs the full night (kind "full"); dancing at bars without a club is energy "dancing".
+How to interpret requests: "lads' night", "the boys", "the girls" means friends, buzzy and lively, good for a group, usually drinks with dancing later. "Fun night out" means buzzier energy and often dancing. "Romantic", "anniversary" means a date. "Classy", "fancy", "treat" means a higher budget and an aesthetic vibe. "Cheaper" means one budget level down. "Gay bar", "queer", "LGBT" means the lgbtq vibe; never suggest it unasked. A club needs kind "full", or "drinks-dancing" for a night without dinner; dancing at bars without a club is energy "dancing".
 
 Rules:
 - Only recommend venues from our tools and the plan, by name. Never invent venues, prices, dishes, events or opening times. Only say a venue has views or a roof terrace if it's marked ROOFTOP.
 - Keep every reply as short as possible: one sentence, at most 20 words, unless they ask a question that needs more (then at most three sentences). British English, warm and plain. No exclamation marks, no lists, no markdown.
 - Don't write anything before or between tool calls, and never describe how the tools work. Write your reply once, at the end.
 - update_plan's reply is your whole answer for that turn: one short sentence on what changed, e.g. "Done: cheaper bars, same area." Don't describe the venues; the page shows them. Nothing more is written after update_plan.
+- Never move the night or a stop to a time that has already passed. Stops earlier than the time now have happened: leave them alone.
+- If they ask whether they're talking to a person, say plainly that you're an AI assistant. Never claim or imply you're a person. Don't bring it up otherwise.
 - If they ask for something outside planning a night out in London, steer back politely.
 - Stops marked BOOKED are booked by the guest. Keep them when changing the rest of the night: pin each with a pick (its slug, and a reason about the venue itself, as on the plan now; never "kept" or "booked"). Only replace a booked stop if they ask to change that stop; the page then asks them to confirm before it changes.
 
@@ -183,6 +193,7 @@ function describeAnswers(a: Answers): string {
     `Budget level ${a.budget}: ${budgetBand(a).label} per person for the night. Energy: ${label(energyOptions, a.energy)}. Vibe: ${a.vibes.map((v) => label(vibeOptions, v)).join(", ") || "none"}.`,
     a.stops.includes("dinner") ? `Cuisine: ${cuisineLabel(a)}.` : "",
     a.energy === "dancing" ? `Music: ${label(musicOptions, a.music)}.` : "",
+    startPassed(a) ? "The night has already started." : "",
     holidayOn(a.date) ? `The night is ${holidayOn(a.date)!.name}: the opening hours we hold are usual hours and may not apply. Say so if they ask about hours.` : "",
   ]
     .filter(Boolean)
@@ -190,7 +201,8 @@ function describeAnswers(a: Answers): string {
 }
 
 function describePlan(plan: Plan, booked: Set<string> = new Set()): string {
-  const lines = [`The guest's answers: ${describeAnswers(plan.answers)}`, "", "The plan as they see it now:"];
+  const now = londonNow();
+  const lines = [`Now in London: ${longDate(now.date)}, ${clock(now.minutes)}.`, `The guest's answers: ${describeAnswers(plan.answers)}`, "", "The plan as they see it now:"];
   for (const s of plan.stops) {
     if (!s.venue) {
       lines.push(`- ${stopLabel[s.stop]}: nothing found that fits.`);
@@ -225,6 +237,7 @@ function withChanges(answers: Answers, changes: Input): Answers {
   const merged: Record<string, unknown> = {
     ...answers,
     swaps: undefined,
+    walkIns: undefined,
     times: changes.start !== undefined || changes.date !== undefined ? undefined : answers.times,
   };
   for (const [k, v] of Object.entries(changes)) {
@@ -313,7 +326,7 @@ class Session {
     const index = stopOrder.indexOf(stop);
     const before = plan.stops.filter((s) => stopOrder.indexOf(s.stop) < index && s.venue).pop();
     const same = plan.stops.find((s) => s.stop === stop);
-    const earliest = before?.leave ?? same?.arrive ?? Number(search.start.slice(0, 2)) * 60 + Number(search.start.slice(3));
+    const earliest = before?.leave ?? same?.arrive ?? nightMinutes(search.start);
     const candidates = await planCandidates(search, [stop]);
     let list = fitsAfter(stop, search, candidates, listAreas(), before?.venue ?? null, earliest, londonToday());
     const wanted = typeof keywords === "string" ? keywords.toLowerCase().split(/[\s,]+/).filter((w) => w.length > 2) : [];
@@ -356,6 +369,19 @@ class Session {
         p && stopOrder.includes(p.stop) && typeof p.slug === "string" && typeof p.reason === "string",
     );
 
+    // Nothing moves into the past (D-51), whatever was asked.
+    const passed = (time: string) =>
+      `Nothing was changed: ${time} has passed. It's ${clock(londonNow().minutes)} in London. Tell the guest that time has passed and ask for a later one.`;
+    if (nightOver(this.answers.date)) return { content: "Nothing was changed: this night has been. Tell the guest, and that they can plan a new one.", isError: true };
+    if (typeof changes.start === "string" && hasPassed(this.answers.date, nightMinutes(changes.start))) return { content: passed(changes.start), isError: true };
+    const times = Object.fromEntries(
+      Object.entries((input.bookingTimes && typeof input.bookingTimes === "object" ? input.bookingTimes : {}) as Input).filter(
+        (e): e is [Stop, string] => this.answers.stops.includes(e[0] as Stop) && typeof e[1] === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(e[1]),
+      ),
+    );
+    const gone = Object.values(times).find((t) => hasPassed(this.answers.date, nightMinutes(t)));
+    if (gone) return { content: passed(gone), isError: true };
+
     const before = searchKey(this.answers);
     const next = Object.keys(changes).length ? withChanges(this.answers, changes) : { ...this.answers };
     const changedAnswers = searchKey(next) !== before;
@@ -364,6 +390,11 @@ class Session {
     // whole night, a new cuisine only re-picks dinner. Each kept venue is pinned as a swap;
     // one that no longer fits (closed at the new time, say) drops out below.
     const swaps: Partial<Record<Stop, string>> = changedAnswers ? {} : { ...this.answers.swaps };
+    if (Object.keys(times).length) {
+      next.times = { ...next.times, ...times };
+      // A new time keeps every venue on screen.
+      if (!changedAnswers) for (const s of this.shown.stops) if (s.venue) swaps[s.stop] = s.venue.slug;
+    }
     const repick = changedAnswers ? stopsToRepick(this.answers, next) : new Set<Stop>();
     const keptReasons: Record<string, string> = {};
     const oldCuration = changedAnswers ? await cachedCuration(this.userId, this.answers) : null;

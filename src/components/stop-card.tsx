@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { VenuePhoto } from "@/components/venue-photo";
 import { areaName } from "@/lib/data/areas";
 import { priceLine, venueTypeLabel } from "@/lib/format";
+import { isLgbtq } from "@/lib/plan/build";
 import type { Venue } from "@/lib/types";
 
 // One stop of the night as a single card (spec 13.4): the venue's photo with the heart,
@@ -43,6 +44,7 @@ export function StopCard({
           </button>
         </h3>
         <p className="mt-1.5 text-sm text-ash">{venueFacts(venue)}</p>
+        {isLgbtq(venue) && <LgbtqTag />}
         {(reason ?? venue.aiSummary) && (
           <p className="mt-3 line-clamp-2 text-[0.9375rem] leading-snug font-light text-white/85">{reason ?? venue.aiSummary}</p>
         )}
@@ -54,6 +56,11 @@ export function StopCard({
       {heart && <div className="absolute top-4 right-4 z-10">{heart}</div>}
     </div>
   );
+}
+
+/** Said on the card itself, not only in the pop-up (D-58). */
+function LgbtqTag() {
+  return <p className="mt-3 w-fit rounded-full border border-white/20 px-3 py-1 text-sm text-white/85">LGBTQ+</p>;
 }
 
 /** A gold tick with words: a stop that's sorted (spec 13.7, never colour alone). */
@@ -116,6 +123,7 @@ export function SwapTiles({
               </button>
             </h4>
             <p className="mt-1 text-sm text-ash">{venueFacts(venue)}</p>
+            {isLgbtq(venue) && <LgbtqTag />}
             {(reasons[venue.slug] ?? venue.aiSummary) && (
               <p className="mt-2 line-clamp-3 text-[0.9375rem] leading-snug font-light text-white/85">
                 {reasons[venue.slug] ?? venue.aiSummary}

@@ -22,7 +22,7 @@ import { useUser } from "@/lib/supabase/use-user";
 // the venues. Lives in the /plan layout so the conversation carries on when the chat
 // (or a swap) moves the page to a new plan id. Kept in sessionStorage for the tab.
 //
-// It opens from the "Ask AI to change your night" button at the bottom of the plan
+// It opens from the "Change your night" button at the bottom of the plan
 // (spec 13.3); there's no floating button. On a phone (spec 12.8): opening it doesn't
 // bring up the keyboard, a swipe down on its top (or on the messages, when they're
 // scrolled to the top) closes it, the page behind can't scroll or pull to refresh, and
@@ -77,15 +77,6 @@ export function useChatStarted(): boolean {
     },
     () => load().length > 0,
     () => false,
-  );
-}
-
-export function SparkIcon({ className = "size-4" }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 20 20" className={className} fill="currentColor">
-      <path d="M10 1.5c.4 3.9 2.6 6.1 6.5 6.5-3.9.4-6.1 2.6-6.5 6.5-.4-3.9-2.6-6.1-6.5-6.5 3.9-.4 6.1-2.6 6.5-6.5Z" />
-      <path d="M15.5 12.5c.2 1.8 1.2 2.8 3 3-1.8.2-2.8 1.2-3 3-.2-1.8-1.2-2.8-3-3 1.8-.2 2.8-1.2 3-3Z" opacity=".7" />
-    </svg>
   );
 }
 
@@ -380,10 +371,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
       >
         <span aria-hidden className="absolute top-2.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/25 sm:hidden" />
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-light">
-            <SparkIcon />
-            Change your night with AI
-          </h2>
+          <h2 className="text-lg font-light">What would you like to change?</h2>
           <p className="text-sm text-ash">Say what you want in your own words. The plan updates as we go.</p>
         </div>
         <button
@@ -466,7 +454,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="px-3 pt-1 pb-3">
+      <form onSubmit={onSubmit} className="px-3 pt-1 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
         <div className="flex items-end gap-2 rounded-3xl border border-white/20 bg-black/30 py-1.5 pr-1.5 pl-4 transition-colors focus-within:border-white/50">
           <label className="sr-only" htmlFor="plan-chat-input">
             Message

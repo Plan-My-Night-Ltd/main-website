@@ -1,7 +1,9 @@
 "use client";
 
-import { askChat, SparkIcon, useChatStarted } from "@/components/plan-chat";
+import { askChat, useChatStarted } from "@/components/plan-chat";
+import { nightMinutes } from "@/lib/format";
 import type { Answers, Stop } from "@/lib/plan/answers";
+import { minutesUntil } from "@/lib/plan/past";
 import type { Venue } from "@/lib/types";
 
 // The way into the chat, at the end of the plan, with example asks built from this night.
@@ -13,8 +15,10 @@ export function chatSuggestions(answers: Answers, venues: Venue[]): string[] {
   if (has("drinks")) out.push("Somewhere livelier for drinks");
   else if (has("dinner")) out.push("A different cuisine for dinner");
   if (answers.budget > 1) out.push("Make it a bit cheaper");
-  const start = Number(answers.start.slice(0, 2));
-  out.push(start >= 20 ? "Start an hour earlier" : "Start an hour later");
+  // Never an hour earlier than now (D-51), and never past midnight.
+  const start = nightMinutes(answers.start);
+  if (start >= 20 * 60 && minutesUntil(answers.date, start - 60) > 0) out.push("Start an hour earlier");
+  else if (start <= 23 * 60 && minutesUntil(answers.date, start + 60) > 0) out.push("Start an hour later");
   if (!has("club") && has("drinks")) out.push("End up dancing");
   else if (!answers.vibes.includes("rooftop")) out.push("Somewhere with a rooftop");
   const first = venues[0];
@@ -23,20 +27,19 @@ export function chatSuggestions(answers: Answers, venues: Venue[]): string[] {
 }
 
 /**
- * "Ask AI to change your night" (spec 13.3): full width at the bottom of the plan, in
+ * "Change your night" (spec 13.3, D-54): full width at the bottom of the plan, in
  * both states. It opens the chat as a sheet with chips for this night; once a
  * conversation has started it reads "Back to your chat".
  */
-export function AskAiButton({ suggestions }: { suggestions: string[] }) {
+export function ChangeNightButton({ suggestions }: { suggestions: string[] }) {
   const started = useChatStarted();
   return (
     <button
       type="button"
       onClick={() => askChat({ suggestions })}
-      className="inline-flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full bg-white px-6 text-[0.9375rem] tracking-wide text-black transition-colors hover:bg-stone"
+      className="inline-flex min-h-14 w-full items-center justify-center rounded-full bg-white px-6 text-[0.9375rem] tracking-wide text-black transition-colors hover:bg-stone"
     >
-      <SparkIcon className="size-5" />
-      {started ? "Back to your chat" : "Ask AI to change your night"}
+      {started ? "Back to your chat" : "Change your night"}
     </button>
   );
 }

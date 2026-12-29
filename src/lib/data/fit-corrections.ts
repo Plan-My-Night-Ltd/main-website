@@ -29,5 +29,7 @@ export const notForGuests = new Set([
   "the-caledonian-club",
   "the-lansdowne-club",
   "the-scotch-malt-whisky-society",
+  "18-cheryl-cole-street", // no sign that it exists
+  "teds-place", // cruising bars, like Vault 139
   "vault-139",
 ]);

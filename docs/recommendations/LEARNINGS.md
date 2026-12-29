@@ -2,7 +2,7 @@
 
 This file is the memory of the recommendation engine. Every round of testing adds to it, and every change to the engine, the venue tags or Claude's prompts should start here. The aim is simple: **the night we plan must match what the guest answered in the form.**
 
-Last updated: 26 Dec 2026, after the founder's live-site test of 22 Dec (L-014). Before that, 15 Dec, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
+Last updated: 29 Dec 2026, with the owner's adjustments D-50 to D-59 (L-008, L-016, L-017, L-018). Before that, 26 Dec, after the founder's live-site test of 22 Dec (L-014). Before that, 15 Dec, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
 
 ## The loop
 
@@ -42,6 +42,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 | Vibe: Rooftop | A rooftop at the stop where it makes sense (drinks, if the night has drinks). | | ✓ The drinks stop, or dinner on a dinner-only night, after cuisine. |
 | Vibe: Hidden gem | Never a chain or a famous name. | | Tag only; chains aren't known. ✗ |
 | Vibe: Live music | Live music **on that night**. | | A must at one stop, for venues known for it (L-014). Which nights isn't known. ~ |
+| Vibe: LGBTQ+ | An LGBTQ+ venue at the drinks and dancing stops, or a note when none fits. Never suggested when it wasn't asked for. | | ✓ (L-016) |
 | Vibe: Aesthetic | A design-led room. | | Tag only, and "glamorous" also counts. ~ |
 | Cuisine | The dinner's **main** cuisine is one asked for. If none is nearby, widen the area or say so. Never claim a cuisine the venue doesn't serve. | | ✓ A must on the main cuisine; a note when none fits. Limited by data: missing venues and 190 restaurants with no specific cuisine. |
 | Music | The club plays that music **that night**. | Alternatives for the late stop. | 21 of 120 clubs have any music tag. ✗ |
@@ -122,7 +123,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Evidence:** "Book a table" on The Coburg Bar, which takes no bookings (T3). Walking time shown although Cab was chosen (T3).
 - **Root causes:** The Coburg Bar has a `booking_url` from enrichment, and any booking URL shows "Book a table". `estimateTravel()` treats any leg under 1.2 km as a walk, by design.
 - **Rule:** Show "Walk-in only" when the venue takes no bookings, whatever links we hold. Show the mode the guest chose.
-- **Status:** Travel fixed 15 Dec: on Cab, only a hop of 300 m or less shows as a walk. Booking label still open (needs `accepts_reservations` to be right, L-004).
+- **Status:** Travel fixed 15 Dec: on Cab, only a hop of 300 m or less shows as a walk. Booking label fixed 29 Dec (D-57): "Walk-in · no booking needed" shows only when we know the venue takes no bookings (`bookingsAt()` in `src/lib/booking/links.ts`). Venues that take bookings but have no link say "Book on their website" or "Call to book". When we don't know, the card says so and the guest can choose to walk in. Only a booking or a walk-in counts as sorted. The Coburg Bar is now a walk-in.
 
 ### L-009 The right venues must be in our data
 - **Evidence:** 6 of the founder's 11 better venues aren't in our data: Bocca di Lupo, Aqua Kyoto, Gunpowder, Orrery, Arepa & Co (Brixton) and Dogstar.
@@ -179,6 +180,22 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Learnt while connecting it:** a 1 ("would do") must cost points, or a venue wins on other answers; live music that was asked for comes before the 7.2 kind of bar (a Mayfair tea lounge beat Ain't Nothin' But). 17 venues in our data are members' clubs, guests' lounges and the like (`notForGuests`); the tags still offer them.
 - **Eval:** 202/239 (85%) against 210/241 (87%) with the tags. Not a pass: the full-run step asked for no drop. Several checks read our own tags, so the blind test decides.
 - **Status:** Waiting for the founder's blind test: `npm run compare:plans`, briefs in `cases.json` and `blind-briefs.json`. Of 20 briefs, 3 give the same night both ways and qa1-t5 was given away in conversation, so 16 count: switch over only if the scores win at least 12 (the agreed 70%) and no must is broken.
+
+### L-016 LGBTQ+ venues are asked for, not assumed
+- **Evidence:** D-58: LGBTQ+ venues came up for guests who hadn't asked, with nothing on the card to say so.
+- **Rule:** Label them on the card. Suggest them only when LGBTQ+ is picked under Vibe, swaps included. When it's picked, it's a must at the bar and club stops.
+- **How:** `lgbtqEvidence` in `venues.ts` (Foursquare's Gay Bar category and Claude's notes), `isLgbtq()` and `wantsLgbtq()` in `build.ts`, a rule in Claude's prompt (key `v7`).
+- **Status:** Done 29 Dec. The eval checks every stop and swap. Limit: about 27 venues, mostly ££ and mostly in Soho, so other areas and budgets often get a note instead.
+
+### L-017 Late starts and nights that are only about dancing
+- **Rule:** Drinks and dancing is its own kind of night (D-53). From 11pm the bar is a 60-minute stop before the club; from midnight it's the club alone. No dinner is offered from 11pm. Times before 6am belong to the night before (`nightMinutes()`).
+- **Rule:** Never plan a time that has passed or is under 30 minutes away in London (D-51): `src/lib/plan/past.ts`, checked in the form, on the server, in the chat and in Modify booking.
+- **Status:** Done 29 Dec, cases `d53-club-11pm` and `d53-club-midnight`.
+
+### L-018 Closed venues
+- **Evidence:** Mister Nice (Mayfair) was still suggested after closing. Foursquare has no closing date for it, so the monthly import can't catch it.
+- **Rule:** Check closures against Google Maps, not Foursquare: `npm run check:closed` (looks only; `--apply` unpublishes). Closures a person confirms go in `src/lib/data/closed-venues.ts`, which takes effect at once.
+- **Status:** Built 29 Dec, tested on made-up results only. The full check hasn't been run: it needs billing on for the Google key (D-14), or about $14 through Apify. It then runs after each monthly import. Five are confirmed closed: Mister Nice, Botwa, Lio (listed twice) and Urban Golf. Clash Bar is shut for renovation until 2027 and still listed.
 
 ## Venue corrections from testing
 

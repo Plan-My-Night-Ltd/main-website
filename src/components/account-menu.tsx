@@ -97,7 +97,9 @@ export function AccountMenu() {
             role="dialog"
             aria-label="Your account"
             tabIndex={-1}
-            className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-raised px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-left focus:outline-none motion-safe:animate-[sheet-up_220ms_ease-out] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:bottom-auto sm:mt-3 sm:w-80 sm:border sm:pt-6 sm:pb-5 sm:motion-safe:animate-[drop-in_160ms_ease-out]"
+            // The header lifts itself above the bottom bar while this is open (site-header.tsx, D-59).
+            data-account-sheet
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto overscroll-contain border-t border-line bg-raised px-6 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-left focus:outline-none motion-safe:animate-[sheet-up_220ms_ease-out] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:bottom-auto sm:mt-3 sm:w-80 sm:border sm:pt-6 sm:pb-5 sm:motion-safe:animate-[drop-in_160ms_ease-out]"
           >
             <span className="mx-auto mb-5 block h-1 w-10 rounded-full bg-white/20 sm:hidden" aria-hidden />
 

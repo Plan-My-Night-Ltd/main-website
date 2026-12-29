@@ -8,12 +8,12 @@ import { logEvent } from "@/lib/events";
 import { usePlanLoader } from "@/components/plan-loader";
 import { button } from "@/components/ui";
 import {
-  budgetBands,
+  budgetBandsFor,
   cuisineOptions,
   encodeAnswers,
   energyOptionsFor,
   groupOptions,
-  kindOptions,
+  kindOptionsFor,
   maxCuisines,
   maxPartySize,
   maxVibes,
@@ -27,22 +27,25 @@ import {
   type Cuisine,
   type Kind,
 } from "@/lib/plan/answers";
+import { friendlyTime, nightMinutes } from "@/lib/format";
 import { holidayOn } from "@/lib/plan/holidays";
 import { loaderLines } from "@/lib/plan/loader-lines";
+import { anyStartLeft, canStart, londonNow, startPassed, startTimes, type Now } from "@/lib/plan/past";
 import { useUser } from "@/lib/supabase/use-user";
 
 export type DateOption = { value: string; label: string };
 type AreaOption = { slug: string; name: string };
 
 type Props = {
-  dateOptions: DateOption[];
+  dateOptions: DateOption[]; // Tonight first
+  now: Now; // London time when the page was made; the form keeps it ticking
   areas: AreaOption[]; // launch areas first
   initial: Partial<Answers>;
 };
 
 type StepId = "where" | "when" | "who" | "kind" | "budget" | "mood" | "details";
 
-const startTimes = ["18:00", "19:00", "19:30", "20:00", "21:00", "22:00"];
+const whenStep = 1; // where "when" comes in stepsFor()
 
 // The details step (cuisine, music) counts until we know it isn't needed, so the
 // counter never grows mid-form ("4 of 6" becoming "4 of 7", D-47).
@@ -51,20 +54,42 @@ function stepsFor(a: Partial<Answers>): StepId[] {
   return ["where", "when", "who", "kind", "budget", "mood", ...(details ? (["details"] as const) : [])];
 }
 
-export function Questionnaire({ dateOptions, areas, initial }: Props) {
+export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Props) {
   const router = useRouter();
   const user = useUser();
   const loader = usePlanLoader();
-  const [a, setA] = useState<Partial<Answers>>({
-    date: dateOptions[0].value,
-    start: "19:30",
-    partySize: 2,
-    vibes: [],
-    cuisines: [],
-    music: "any",
-    ...initial,
+  const [now, setNow] = useState(openedAt);
+  useEffect(() => {
+    const t = setInterval(() => setNow(londonNow()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const [chosen, setA] = useState<Partial<Answers>>(() => {
+    const tonight = dateOptions[0].value;
+    const date = anyStartLeft(tonight, openedAt) ? tonight : undefined;
+    return {
+      date,
+      start: ["19:30", ...startTimes].find((t) => !date || canStart(date, t, openedAt)),
+      partySize: 2,
+      vibes: [],
+      cuisines: [],
+      music: "any",
+      ...initial,
+    };
   });
   const [stepIndex, setStepIndex] = useState(0);
+  // What still holds: a time that has passed since it was picked, or a kind of night its
+  // start is too late for, counts as not answered. Once they're past the date and time
+  // screen the 30 minutes' notice is spent filling in the form, so only a start that has
+  // really gone sends them back.
+  const underWay = stepIndex > whenStep && chosen.date && chosen.start && !startPassed({ date: chosen.date, start: chosen.start }, now);
+  const date = chosen.date && (underWay || anyStartLeft(chosen.date, now)) ? chosen.date : undefined;
+  const start = chosen.start && (underWay || !date || canStart(date, chosen.start, now)) ? chosen.start : undefined;
+  const kinds = kindOptionsFor(start);
+  const kind = kinds.some((k) => k.value === chosen.kind) ? chosen.kind : undefined;
+  const energies = energyOptionsFor(kind, start);
+  const a: Partial<Answers> = { ...chosen, date, start, kind, energy: energies.length === 1 ? energies[0].value : chosen.energy };
+  const tooLateTonight = !anyStartLeft(dateOptions[0].value, now);
+  const [passed, setPassed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   // Which limit was just hit ("vibes" or "cuisines"), to show "Pick up to two" for a moment.
   const [limitHit, setLimitHit] = useState<"vibes" | "cuisines" | null>(null);
@@ -100,7 +125,7 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
   // something different, and Dancing or Pub may not be on the list any more.
   function chooseKind(kind: Kind) {
     if (kind === a.kind) return;
-    const energyStays = a.energy && energyOptionsFor(kind).some((e) => e.value === a.energy);
+    const energyStays = a.energy && energyOptionsFor(kind, start).some((e) => e.value === a.energy);
     update({
       kind,
       budget: undefined,
@@ -126,17 +151,25 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
   }
 
   async function finish(final: Partial<Answers>) {
+    // The form was left open and the time has gone (D-51): back to the date and time.
+    if (!chosen.date || !chosen.start || startPassed({ date: chosen.date, start: chosen.start })) {
+      setNow(londonNow());
+      setPassed(true);
+      setStepIndex(whenStep);
+      window.scrollTo({ top: 0 });
+      return;
+    }
     setSubmitting(true);
-    const kind = final.kind!;
+    const kind = (final.kind ?? chosen.kind)!;
     const answers: Answers = {
-      date: final.date!,
-      start: final.start!,
+      date: chosen.date,
+      start: chosen.start,
       area: final.area ?? "anywhere",
       transport: final.transport ?? "tube",
       group: final.group!,
       partySize: final.group === "solo" ? 1 : (final.partySize ?? 2),
       kind,
-      stops: stopsFor(kind),
+      stops: stopsFor(kind, chosen.start),
       budget: final.budget!,
       energy: final.energy!,
       vibes: final.vibes ?? [],
@@ -153,6 +186,11 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
     loader?.mark(0.65);
     router.push(`/plan/${key}`);
   }
+
+  // The usual start times still to come, plus the one they came with (a chat can set 8.30pm).
+  const starts = [...new Set([...startTimes, ...(start ? [start] : [])])]
+    .filter((t) => !date || canStart(date, t, now))
+    .sort((x, y) => nightMinutes(x) - nightMinutes(y));
 
   const canContinue: Record<StepId, boolean> = {
     where: Boolean(a.area),
@@ -218,18 +256,29 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
           <Question title="Which night?">
             <Choices>
               {dateOptions.map((d) => (
-                <Chip key={d.value} selected={a.date === d.value} onClick={() => update({ date: d.value })}>
+                <Chip
+                  key={d.value}
+                  selected={a.date === d.value}
+                  disabled={!anyStartLeft(d.value, now)}
+                  onClick={() => update({ date: d.value })}
+                >
                   {d.label}
                 </Chip>
               ))}
             </Choices>
+            {((passed && !start) || tooLateTonight) && (
+              <p role="status" className="mt-4 text-sm text-white/85">
+                {tooLateTonight ? "Too late to plan tonight. Pick another night." : "That time has passed. Pick a new time."}
+              </p>
+            )}
             <label className="mt-5 flex items-center gap-3 text-sm text-ash">
               Or pick a date
               <input
                 type="date"
-                min={dateOptions[0].value}
-                value={a.date}
-                onChange={(e) => e.target.value && update({ date: e.target.value })}
+                min={now.date}
+                value={a.date ?? ""}
+                // Some phones let you pick a day before `min`, so check it here too.
+                onChange={(e) => e.target.value >= now.date && update({ date: e.target.value })}
                 className="border-0 border-b border-white/30 bg-transparent px-0 py-1.5 text-white focus:border-white focus:outline-none"
               />
             </label>
@@ -240,9 +289,9 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
             )}
             <SubQuestion title="What time would you like to start?">
               <Choices>
-                {startTimes.map((t) => (
+                {starts.map((t) => (
                   <Chip key={t} selected={a.start === t} onClick={() => update({ start: t })}>
-                    {formatStart(t)}
+                    {t === "00:00" ? "Midnight" : friendlyTime(t)}
                   </Chip>
                 ))}
               </Choices>
@@ -288,9 +337,12 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
         )}
 
         {step === "kind" && (
-          <Question title="What kind of night?">
+          <Question
+            title="What kind of night?"
+            hint={kinds.some((k) => k.stops.includes("dinner")) ? undefined : "Most kitchens have closed by then, so these nights skip dinner."}
+          >
             <Options>
-              {kindOptions.map((k) => (
+              {kinds.map((k) => (
                 <Option
                   key={k.value}
                   label={k.label}
@@ -306,7 +358,7 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
         {step === "budget" && a.kind && (
           <Question title="What would you like to spend?" hint="Per person, for the whole night.">
             <Options>
-              {budgetBands[a.kind].map((b) => (
+              {budgetBandsFor(a.kind, start).map((b) => (
                 <Option
                   key={b.value}
                   label={b.label}
@@ -321,20 +373,24 @@ export function Questionnaire({ dateOptions, areas, initial }: Props) {
 
         {step === "mood" && (
           <Question title="Set the mood">
-            <h3 className="text-xl font-light">Energy</h3>
-            <div className="mt-5 grid grid-cols-2 gap-px border-y border-line bg-line">
-              {energyOptionsFor(a.kind).map((e, i, all) => (
-                <Option
-                  key={e.value}
-                  label={e.label}
-                  hint={e.hint}
-                  selected={a.energy === e.value}
-                  // An odd one out at the end takes the full row.
-                  className={all.length % 2 === 1 && i === all.length - 1 ? "col-span-2" : ""}
-                  onClick={() => update({ energy: e.value, music: e.value === "dancing" ? a.music : "any" })}
-                />
-              ))}
-            </div>
+            {energies.length > 1 && (
+              <>
+                <h3 className="text-xl font-light">Energy</h3>
+                <div className="mt-5 grid grid-cols-2 gap-px border-y border-line bg-line">
+                  {energies.map((e, i, all) => (
+                    <Option
+                      key={e.value}
+                      label={e.label}
+                      hint={e.hint}
+                      selected={a.energy === e.value}
+                      // An odd one out at the end takes the full row.
+                      className={all.length % 2 === 1 && i === all.length - 1 ? "col-span-2" : ""}
+                      onClick={() => update({ energy: e.value, music: e.value === "dancing" ? a.music : "any" })}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
             <SubQuestion title="Vibe" hint="Optional. Pick up to two.">
               <Choices>
                 {vibeOptions.map((v) => (
@@ -432,11 +488,6 @@ function SubQuestion({ title, hint, children }: { title: string; hint?: string; 
       <div className="mt-5">{children}</div>
     </div>
   );
-}
-
-function formatStart(t: string) {
-  const [h, m] = t.split(":").map(Number);
-  return `${h > 12 ? h - 12 : h}${m ? `.${String(m).padStart(2, "0")}` : ""}pm`;
 }
 
 function Question({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {

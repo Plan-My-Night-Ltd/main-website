@@ -30,10 +30,8 @@ import {
   type BookingPlatform,
   type DetectedBooking,
 } from "../src/lib/booking/platforms.ts";
+import { km, MAX_MATCH_KM, runActor, searchFor, similarNames } from "./lib/google-maps.mts";
 
-const ACTOR = "compass~crawler-google-places";
-const APIFY = "https://api.apify.com/v2";
-const MAX_MATCH_KM = 0.15;
 const weekdayKeys = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]; // ours: 0 = Monday
 
 const { values: args } = parseArgs({
@@ -127,27 +125,6 @@ type Place = {
 
 let spentUsd = 0;
 
-async function apify(path: string, init?: RequestInit): Promise<unknown> {
-  const token = process.env.APIFY_TOKEN;
-  if (!token) throw new Error("APIFY_TOKEN isn't set.");
-  // Long runs see the odd dropped connection; retry those and Apify's 5xx/429s.
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const res = await fetch(`${APIFY}${path}`, {
-        ...init,
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init?.headers },
-      });
-      if (res.ok) return await res.json();
-      if ((res.status < 500 && res.status !== 429) || attempt >= 4) throw new Error(`Apify ${res.status} on ${path}: ${await res.text()}`);
-    } catch (e) {
-      if (attempt >= 4 || (e instanceof Error && e.message.startsWith("Apify "))) throw e;
-    }
-    await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
-  }
-}
-
-type Run = { id: string; status: string; defaultDatasetId: string; usageTotalUsd?: number; chargedEventCounts?: Record<string, number> };
-
 async function searchGoogle(searches: string[]): Promise<Place[]> {
   const input = {
     searchStringsArray: searches,
@@ -161,50 +138,13 @@ async function searchGoogle(searches: string[]): Promise<Place[]> {
     maxImages: 0,
     maxQuestions: 0,
   };
-  // maxTotalChargeUsd caps what this run can spend on the actor's paid events.
-  const capUsd = Math.max(0.5, maxUsd - spentUsd).toFixed(2);
-  let run = ((await apify(`/acts/${ACTOR}/runs?maxTotalChargeUsd=${capUsd}`, { method: "POST", body: JSON.stringify(input) })) as { data: Run }).data;
-  while (!["SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"].includes(run.status)) {
-    run = ((await apify(`/actor-runs/${run.id}?waitForFinish=60`)) as { data: Run }).data;
-  }
-  spentUsd += run.usageTotalUsd ?? 0;
-  console.log(`  Apify run ${run.id}: ${run.status}, $${(run.usageTotalUsd ?? 0).toFixed(3)}`, run.chargedEventCounts ?? "");
-  if (run.status !== "SUCCEEDED") throw new Error(`Apify run ${run.id} ended ${run.status}.`);
-  return (await apify(`/datasets/${run.defaultDatasetId}/items?clean=true`)) as Place[];
+  const capUsd = Math.max(0.5, maxUsd - spentUsd);
+  const { items, usd } = await runActor<Place>(input, capUsd);
+  spentUsd += usd;
+  return items;
 }
 
 // ---------- Matching and reading a place ----------
-
-function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const rad = Math.PI / 180;
-  const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
-}
-
-const filler = new Set(["the", "and", "restaurant", "bar", "london", "kitchen", "cafe", "club", "soho", "mayfair"]);
-function words(name: string): Set<string> {
-  return new Set(
-    name
-      .normalize("NFKD")
-      .toLowerCase()
-      .replace(/&/g, " and ")
-      .replace(/[^a-z0-9 ]+/g, " ")
-      .split(/\s+/)
-      .filter((w) => w && !filler.has(w)),
-  );
-}
-
-// Same place if most of the shorter name's words are in the other ("Dishoom" vs "Dishoom Covent Garden").
-function similarNames(a: string, b: string): boolean {
-  const [x, y] = [words(a), words(b)];
-  const [small, big] = x.size <= y.size ? [x, y] : [y, x];
-  if (small.size === 0) return a.trim().toLowerCase() === b.trim().toLowerCase();
-  return [...small].filter((w) => big.has(w)).length / small.size >= 0.6;
-}
-
-function searchFor(v: VenueRow): string {
-  return v.address ? `${v.name}, ${v.address}` : v.name;
-}
 
 function acceptsReservations(p: Place): boolean | null {
   for (const item of p.additionalInfo?.Planning ?? []) {

@@ -13,7 +13,7 @@ import { contactEmail } from "@/lib/contact";
 import { launchAreaSlugs } from "@/lib/data/areas";
 import { londonToday, longDate, venueTypeLabel } from "@/lib/format";
 import { savedCuration } from "@/lib/ai/curate";
-import { stopBooking } from "@/lib/booking/links";
+import { isWalkIn } from "@/lib/booking/links";
 import { decodeAnswers, encodeAnswers, type Answers } from "@/lib/plan/answers";
 import { withBookings, type NightBooking } from "@/lib/plan/bookings";
 import { holidayOn } from "@/lib/plan/holidays";
@@ -245,8 +245,8 @@ async function safeBuild(saved: SavedPlan, userId: string, bookings: NightBookin
 
 function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPlan; plan: Plan; booked: Set<string> }) {
   const venueStops = plan.stops.filter((s) => s.venue);
-  // Sorted, as on the plan (spec 13.2): booked, or a walk-in with nothing to book.
-  const sortedCount = venueStops.filter((s) => booked.has(s.venue!.slug) || !stopBooking(s.venue!)).length;
+  // Sorted, as on the plan (spec 13.2): booked, or a walk-in.
+  const sortedCount = venueStops.filter((s) => booked.has(s.venue!.slug) || isWalkIn(s.venue!, s.stop, plan.answers)).length;
   const holiday = holidayOn(saved.night_date);
   // Opens exactly the night shown here.
   const planKey = encodeAnswers({ ...plan.answers, swaps: Object.fromEntries(venueStops.map((s) => [s.stop, s.venue!.slug])) });
@@ -276,7 +276,7 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
                 <Tick />
                 Booked
               </p>
-            ) : !stopBooking(s.venue!) ? (
+            ) : isWalkIn(s.venue!, s.stop, plan.answers) ? (
               <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-white/85">
                 <Tick />
                 Walk-in
