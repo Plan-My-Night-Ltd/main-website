@@ -405,10 +405,10 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
         )}
 
         {step === "details" && (
-          <Question title="Nearly there">
+          <Question title="The finishing touches">
             {needsCuisine(a) && (
               <>
-                <h3 className="text-xl font-light">Any food you&apos;re after?</h3>
+                <h3 className="text-xl font-light">Food</h3>
                 <p className="mt-2 text-sm text-ash">Pick up to three.</p>
                 <div className="mt-5">
                   <Choices>
@@ -428,12 +428,12 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             )}
             {needsMusic(a) &&
               (needsCuisine(a) ? (
-                <SubQuestion title="What would you like to dance to?">
+                <SubQuestion title="Music">
                   <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
                 </SubQuestion>
               ) : (
                 <>
-                  <h3 className="text-xl font-light">What would you like to dance to?</h3>
+                  <h3 className="text-xl font-light">Music</h3>
                   <div className="mt-5">
                     <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
                   </div>
