@@ -2,7 +2,7 @@ import { num, pct } from "@/components/control-center/fmt";
 
 // Part-to-whole and per-category charts for the Control Center.
 //
-// Colours are validated against the panel colour (#121212) with the dataviz
+// Colours were validated against a #121212 panel (today's #0d142b is just as dark) with the dataviz
 // palette checker: the categorical set passes contrast, lightness, and
 // colour-blind separation for neighbouring blocks; the ordinal ramp is one blue
 // hue, darkest (closest to the panel) for the smallest category.

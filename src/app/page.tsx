@@ -68,25 +68,25 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="bg-bone text-black">
+      <section className="bg-raised">
         <div className="mx-auto grid max-w-7xl gap-14 px-4 py-24 sm:px-8 sm:py-32 lg:grid-cols-2 lg:gap-24">
           <div className="max-w-lg">
             <h2 className="text-title font-light">An evening, arranged.</h2>
-            <p className="mt-6 text-ash-deep">
+            <p className="mt-6 text-ash">
               Answer seven short questions about the night you have in mind. We choose a table for dinner, a bar for
               afterwards and somewhere to dance if you want it, all open when you&apos;ll arrive and close enough to
               walk between.
             </p>
-            <p className="mt-4 text-ash-deep">
+            <p className="mt-4 text-ash">
               Share the plan with your group, or send it to us and we&apos;ll make the bookings.
             </p>
-            <Link href="/plan" className={`${button.dark} mt-10`}>
+            <Link href="/plan" className={`${button.light} mt-10`}>
               Plan my night
             </Link>
           </div>
           <figure>
-            <figcaption className="mb-8 text-sm text-ash-deep">A Saturday in Soho for four friends</figcaption>
-            <NightLine stops={example.stops} tone="onLight" size="compact" />
+            <figcaption className="mb-8 text-sm text-ash">A Saturday in Soho for four friends</figcaption>
+            <NightLine stops={example.stops} size="compact" />
           </figure>
         </div>
       </section>
@@ -121,11 +121,11 @@ export default async function Home() {
       </section>
 
       {factsVenue && (
-        <section className="bg-white text-black">
+        <section className="bg-raised">
           <div className="mx-auto grid max-w-7xl gap-12 px-4 py-24 sm:px-8 sm:py-32 lg:grid-cols-2 lg:gap-24">
             <div className="max-w-md">
               <h2 className="text-title font-light">Know the door before you arrive.</h2>
-              <p className="mt-6 text-ash-deep">
+              <p className="mt-6 text-ash">
                 Every venue lists what a visitor needs: which station to use, what to wear, whether you&apos;ll get in,
                 what it costs and when it closes.
               </p>
@@ -135,9 +135,9 @@ export default async function Home() {
                 <Link href={`/venues/${factsVenue.slug}`} className="text-2xl font-light hover:underline">
                   {factsVenue.name}
                 </Link>
-                <span className="text-sm text-ash-deep">{getArea(factsVenue.areaSlug)?.name}</span>
+                <span className="text-sm text-ash">{getArea(factsVenue.areaSlug)?.name}</span>
               </p>
-              <VenueFacts venue={factsVenue} weekday={SATURDAY} tone="onLight" />
+              <VenueFacts venue={factsVenue} weekday={SATURDAY} />
             </div>
           </div>
         </section>
