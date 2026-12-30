@@ -14,10 +14,10 @@ export default function AccountDeletedPage() {
       <h1 className="text-title font-light">Your account is deleted.</h1>
       <p className="mt-3 text-ash">
         We&apos;ve removed your account, your saved nights and the places you&apos;ve been. Thanks for trying
-        PlanMyNights.
+        Plan My Nights.
       </p>
       <Link href="/" className={`${button.light} mt-10`}>
-        Back to PlanMyNights
+        Back to Plan My Nights
       </Link>
     </div>
   );

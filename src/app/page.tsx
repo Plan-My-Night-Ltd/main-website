@@ -8,7 +8,10 @@ import { VenueFacts } from "@/components/venue-facts";
 import { launchAreaSlugs, regionLabel } from "@/lib/data/areas";
 import { buildPlan } from "@/lib/plan/build";
 import { photo } from "@/lib/photos";
-import type { Answers } from "@/lib/plan/answers";
+import { impliedTags, wantedTags, type Answers } from "@/lib/plan/answers";
+import { venueTagLabels } from "@/lib/plan/venue-tags";
+import type { Venue } from "@/lib/types";
+import { hoursLine, priceLine, venueTypeLabel } from "@/lib/format";
 import { getArea, listAreas, planCandidates, venueCountsByArea } from "@/lib/venues";
 
 const SATURDAY = 5;
@@ -37,6 +40,10 @@ export default async function Home() {
   const example = buildPlan(exampleAnswers, candidates, listAreas());
   // The door-policy example needs a venue we've checked; the section is hidden until there is one.
   const factsVenue = example.stops.map((s) => s.venue).find((v) => v?.verified && v.dressCode && v.doorPolicy);
+  // The "Picked for you" example: the stop with the most to say about why it fits.
+  const picked = example.stops
+    .filter((s) => s.venue && s.reason)
+    .sort((a, b) => b.reason!.length - a.reason!.length)[0];
   const hero = photo("hero-street");
   const allAreas = listAreas();
   const orderedAreas = [
@@ -52,17 +59,16 @@ export default async function Home() {
         )}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/55 to-black/25" />
         <div className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-8 sm:pb-24">
-          <h1 className="max-w-4xl text-display font-light">Your London night, planned in a minute.</h1>
+          <h1 className="max-w-4xl text-display font-light text-balance">Your night, planned in a minute.</h1>
           <p className="mt-6 max-w-xl text-lg font-light text-white/80">
-            Dinner, drinks and somewhere to dance, chosen for you and arranged in order, each a short walk from the
-            last.
+            Dinner, drinks and dancing in London. The right places, in the right order, ready to book.
           </p>
           <div className="mt-10 flex flex-wrap gap-3">
             <Link href="/plan" className={button.light}>
               Plan my night
             </Link>
-            <Link href="#neighbourhoods" className={button.ghost}>
-              Browse neighbourhoods
+            <Link href="#areas" className={button.ghost}>
+              Browse areas
             </Link>
           </div>
         </div>
@@ -71,15 +77,12 @@ export default async function Home() {
       <section className="bg-raised">
         <div className="mx-auto grid max-w-7xl gap-14 px-4 py-24 sm:px-8 sm:py-32 lg:grid-cols-2 lg:gap-24">
           <div className="max-w-lg">
-            <h2 className="text-title font-light">An evening, arranged.</h2>
+            <h2 className="text-title font-light">Tell us the night you want.</h2>
             <p className="mt-6 text-ash">
-              Answer seven short questions about the night you have in mind. We choose a table for dinner, a bar for
-              afterwards and somewhere to dance if you want it, all open when you&apos;ll arrive and close enough to
-              walk between.
+              Who&apos;s coming, what you&apos;re in the mood for and what you&apos;d like to spend. We&apos;ll pick the
+              places, put them in the right order and map the route.
             </p>
-            <p className="mt-4 text-ash">
-              Share the plan with your group, or send it to us and we&apos;ll make the bookings.
-            </p>
+            <p className="mt-4 text-ash">Book each stop, then share the plan with your group.</p>
             <Link href="/plan" className={`${button.light} mt-10`}>
               Plan my night
             </Link>
@@ -91,17 +94,17 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="neighbourhoods" className="scroll-mt-4 py-24 sm:py-32">
+      <section id="areas" className="scroll-mt-4 py-24 sm:py-32">
         <AreaCarousel
-          heading={<h2 className="text-title font-light">Neighbourhoods</h2>}
+          heading={<h2 className="text-title font-light">Areas</h2>}
           intro={
             <p className="mt-4 text-ash">
-              Thirty corners of London, from Mayfair hotel bars to Dalston basements. Start with one, or let us choose.
+              Thirty areas of London, from Mayfair hotel bars to Dalston basements. Pick one, or let us choose.
             </p>
           }
           footer={
             <Link href="/areas" className="text-sm text-white/75 underline underline-offset-8 hover:text-white">
-              See all {allAreas.length} neighbourhoods
+              See all {allAreas.length} areas
             </Link>
           }
         >
@@ -124,10 +127,9 @@ export default async function Home() {
         <section className="bg-raised">
           <div className="mx-auto grid max-w-7xl gap-12 px-4 py-24 sm:px-8 sm:py-32 lg:grid-cols-2 lg:gap-24">
             <div className="max-w-md">
-              <h2 className="text-title font-light">Know the door before you arrive.</h2>
+              <h2 className="text-title font-light">Know before you go.</h2>
               <p className="mt-6 text-ash">
-                Every venue lists what a visitor needs: which station to use, what to wear, whether you&apos;ll get in,
-                what it costs and when it closes.
+                The nearest Tube, what you&apos;ll spend and when it closes. All there before you book.
               </p>
             </div>
             <div>
@@ -142,6 +144,63 @@ export default async function Home() {
           </div>
         </section>
       )}
+
+      {/* The section colours alternate, so this one is raised when the venue facts aren't shown. */}
+      <section className={factsVenue ? undefined : "bg-raised"}>
+        <div className="mx-auto grid max-w-7xl gap-14 px-4 py-24 sm:px-8 sm:py-32 lg:grid-cols-2 lg:gap-24">
+          <div className="max-w-lg">
+            <h2 className="text-title font-light">Picked for you.</h2>
+            <p className="mt-6 text-ash">
+              Every place is chosen around your group, your budget and the kind of night you&apos;re after. Tap any venue
+              on your plan to see why we picked it.
+            </p>
+          </div>
+          {picked?.venue && (
+            <VenueDetailsPreview venue={picked.venue} reason={picked.reason!} raised={Boolean(factsVenue)} />
+          )}
+        </div>
+      </section>
     </>
+  );
+}
+
+/** What opens when a guest taps a venue on their plan (venue-sheet.tsx), as a still: same order, same words. */
+function VenueDetailsPreview({ venue, reason, raised }: { venue: Venue; reason: string; raised: boolean }) {
+  const facts = [venueTypeLabel[venue.type], getArea(venue.areaSlug)?.name, priceLine(venue)].filter(Boolean).join(" · ");
+  const tags = venueTagLabels(venue, [...wantedTags(exampleAnswers), ...impliedTags(exampleAnswers)], 6);
+  const sections = [
+    ["Why we picked it", reason],
+    ["Dress code", venue.dressCode],
+    ["Open on Saturday", venue.hours.length ? hoursLine(venue.hours, SATURDAY) : undefined],
+    ["Address", venue.address],
+  ].filter((x): x is [string, string] => Boolean(x[1]));
+  return (
+    <figure>
+      <figcaption className="sr-only">An example of the details shown for each venue on a plan</figcaption>
+      <div className={`rounded-3xl border border-line px-6 pt-3 pb-8 sm:px-8 ${raised ? "bg-raised" : "bg-black"}`}>
+        <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25" />
+        <h3 className="mt-6 text-3xl leading-tight font-light">
+          <Link href={`/venues/${venue.slug}`} className="hover:underline">
+            {venue.name}
+          </Link>
+        </h3>
+        <p className="mt-2 text-ash">{facts}</p>
+        {tags.length > 0 && (
+          <ul className="mt-5 flex flex-wrap gap-1.5">
+            {tags.map((t) => (
+              <li key={t} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white/85">
+                {t}
+              </li>
+            ))}
+          </ul>
+        )}
+        {sections.map(([title, text]) => (
+          <div key={title} className="mt-7">
+            <h4 className="text-xs tracking-[0.25em] text-ash">{title.toUpperCase()}</h4>
+            <p className="mt-2 font-light text-white/90">{text}</p>
+          </div>
+        ))}
+      </div>
+    </figure>
   );
 }

@@ -16,11 +16,11 @@ const jost = Jost({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Your London night, planned in a minute | PlanMyNights",
-    template: "%s | PlanMyNights",
+    default: "Your night in London, planned in a minute | Plan My Nights",
+    template: "%s | Plan My Nights",
   },
   description:
-    "Dinner, drinks and dancing in London, arranged in order with the walk between each stop. Every venue shows the nearest Tube, dress code, door policy and how late it's open.",
+    "Dinner, drinks and dancing in London. Tell us the night you want and we'll pick the places, put them in order and give you the links to book.",
 };
 
 // Lets the page run under the iPhone home indicator; the bottom bar pads itself clear of it.

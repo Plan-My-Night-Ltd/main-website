@@ -45,10 +45,10 @@ export function AreaCarousel({ heading, intro, footer, children }: {
           {intro}
         </div>
         <div className="hidden gap-2 sm:flex">
-          <button type="button" className={arrow} onClick={() => move(-1)} disabled={atStart} aria-label="Previous neighbourhoods">
+          <button type="button" className={arrow} onClick={() => move(-1)} disabled={atStart} aria-label="Previous areas">
             <Chevron direction="left" />
           </button>
-          <button type="button" className={arrow} onClick={() => move(1)} disabled={atEnd} aria-label="More neighbourhoods">
+          <button type="button" className={arrow} onClick={() => move(1)} disabled={atEnd} aria-label="More areas">
             <Chevron direction="right" />
           </button>
         </div>

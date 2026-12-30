@@ -1,6 +1,6 @@
 import { regionLabel } from "@/lib/data/areas";
 import { activeStops, cuisineLabel, nightOrder, slotStop, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
-import { weekdayNames, weekdayOf } from "@/lib/format";
+import { nightName, weekdayNames } from "@/lib/format";
 import type { Region } from "@/lib/types";
 import { getArea } from "@/lib/venues";
 
@@ -35,11 +35,10 @@ const energyWords: Record<Answers["energy"], string> = {
 };
 
 /**
- * The line under the heading when Claude hasn't written one (spec 13.1), e.g. "You're
- * after a Friday night of Italian dinner and dancing for four, in Soho."
+ * The line under the heading when Claude hasn't written one (spec 13.1), e.g. "Italian
+ * dinner and dancing in Soho this Friday, all a short walk apart."
  */
 export function nightBlurb(a: Answers): string {
-  const day = weekdayNames[weekdayOf(a.date)];
   const parts: string[] = [];
   const stops = activeStops(a);
   if (stops.includes("dinner")) parts.push(a.cuisines.length ? `${cuisineLabel(a)} dinner` : "dinner");
@@ -48,7 +47,8 @@ export function nightBlurb(a: Answers): string {
   else if (a.energy !== "pub") parts.push(energyWords[a.energy]);
   const what = [...new Set(parts)];
   const list = what.length > 1 ? `${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}` : what[0];
-  const who = a.group === "solo" ? "on your own" : a.group === "date" ? "for two" : `for ${a.partySize}`;
-  const where = a.transport === "walk" ? `all within walking distance in ${whereLabel(a.area)}` : `in ${whereLabel(a.area)}`;
-  return `You're after a ${day} night of ${list} ${who}, ${where}.`;
+  const name = nightName(a.date);
+  const when = name === "tonight" ? name : weekdayNames.includes(name) ? `this ${name}` : `on ${name}`;
+  const walk = a.transport === "walk" && nightOrder(a).length > 1 ? ", all a short walk apart" : "";
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} in ${whereLabel(a.area)} ${when}${walk}.`;
 }

@@ -259,7 +259,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         const body = (await res.json().catch(() => null)) as {
           error?: string;
         } | null;
-        throw new Error(body?.error ?? "The chat didn't answer. Try again in a moment.");
+        throw new Error(body?.error ?? "That didn't go through. Try again in a moment.");
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -373,7 +373,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
       >
         <span aria-hidden className="absolute top-2.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/25 sm:hidden" />
         <div>
-          <h2 className="text-lg font-light">How can I help with your night?</h2>
+          <h2 className="text-lg font-light">What would you like to change?</h2>
           <p className="text-sm text-ash">Change it, add to it or ask me anything, before you go or while you&apos;re out.</p>
         </div>
         <button

@@ -12,7 +12,7 @@ export default function CreditsPage() {
     <div className="mx-auto max-w-3xl px-4 pt-16 sm:px-8 sm:pt-24">
       <h1 className="text-title font-light">Photo credits</h1>
       <p className="mt-4 text-ash">
-        Neighbourhood photographs come from Wikimedia Commons and are shown in black and white. Thank you to the
+        Area photographs come from Wikimedia Commons and are shown in black and white. Thank you to the
         photographers below.
       </p>
       <ul className="mt-10 divide-y divide-line border-y border-line text-[0.9375rem]">

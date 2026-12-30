@@ -232,7 +232,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
 
       <div className="mt-12 sm:mt-16" key={step}>
         {step === "where" && (
-          <Question title="Where in London?" hint="We'll keep the stops close together.">
+          <Question title="Where in London?" hint="Pick an area and we'll plan the night around it.">
             <Options>
               <Option
                 label="Anywhere central"
@@ -241,7 +241,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
                 onClick={() => update({ area: "region:central" })}
               />
             </Options>
-            <p className="mt-10 mb-4 text-sm text-ash">Or choose a neighbourhood</p>
+            <p className="mt-10 mb-4 text-sm text-ash">Or choose an area</p>
             <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {areas.map((ar) => (
                 <li key={ar.slug}>
@@ -268,7 +268,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             </Choices>
             {((passed && !start) || tooLateTonight) && (
               <p role="status" className="mt-4 text-sm text-white/85">
-                {tooLateTonight ? "Too late to plan tonight. Pick another night." : "That time has passed. Pick a new time."}
+                {tooLateTonight ? "Too late for tonight. Pick another night." : "That time has passed. Pick a new time."}
               </p>
             )}
             <label className="mt-5 flex items-center gap-3 text-sm text-ash">
@@ -310,7 +310,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
         )}
 
         {step === "who" && (
-          <Question title="Who's coming?">
+          <Question title="What's the occasion?">
             <Options>
               {groupOptions.map((g) => (
                 <Fragment key={g.value}>
@@ -405,10 +405,10 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
         )}
 
         {step === "details" && (
-          <Question title="A few details">
+          <Question title="The finishing touches">
             {needsCuisine(a) && (
               <>
-                <h3 className="text-xl font-light">Any food you&apos;re after?</h3>
+                <h3 className="text-xl font-light">What are you craving?</h3>
                 <p className="mt-2 text-sm text-ash">Pick up to three.</p>
                 <div className="mt-5">
                   <Choices>
@@ -428,12 +428,12 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             )}
             {needsMusic(a) &&
               (needsCuisine(a) ? (
-                <SubQuestion title="What would you like to dance to?">
+                <SubQuestion title="What gets you dancing?">
                   <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
                 </SubQuestion>
               ) : (
                 <>
-                  <h3 className="text-xl font-light">What would you like to dance to?</h3>
+                  <h3 className="text-xl font-light">What gets you dancing?</h3>
                   <div className="mt-5">
                     <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
                   </div>

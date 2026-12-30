@@ -47,11 +47,11 @@ export function SignupGate({
       >
         <p className="text-xs tracking-[0.3em] text-ash">YOUR NIGHT IS READY</p>
         <h2 id="gate-title" className="mt-3 text-title font-light">
-          {mode === "signup" ? "Create a free account to see it" : "Sign in to see your night"}
+          {mode === "signup" ? "Create a free account to see your night" : "Sign in to see your night"}
         </h2>
         {mode === "signup" && <SignInLine next={next} onSwitch={() => setMode("login")} />}
         <p id="gate-summary" className="mt-3 text-ash">
-          {summary} We&apos;ll keep it in your account, along with every night you plan after it.
+          {summary} We&apos;ll keep it for you, along with every night after it.
         </p>
 
         <AuthForm

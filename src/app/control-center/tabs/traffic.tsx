@@ -25,7 +25,7 @@ export async function TrafficTab({ supabase, since, rangeLabel }: { supabase: Su
       <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
         <Panel
           title="By booking site"
-          note="Clicks are taps from PlanMyNights. Booked is where the venue's Book button would have sent them."
+          note="Clicks are taps from Plan My Nights. Booked is where the venue's Book button would have sent them."
         >
           <Table head={["Sent to", "Clicks", "Share", "People", "Booked"]} empty={t.destinations.length === 0 && "No clicks yet."}>
             {t.destinations.map((d) => (

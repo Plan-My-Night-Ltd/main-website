@@ -21,7 +21,7 @@ export async function BookingsTab({ supabase, since, rangeLabel }: { supabase: S
         <Stat
           label="Booked after clicking through"
           value={pct(b.after_click, b.total)}
-          note={`${num(b.after_click)} tapped that venue's link on PlanMyNights first`}
+          note={`${num(b.after_click)} tapped that venue's link on Plan My Nights first`}
         />
       </StatGrid>
 

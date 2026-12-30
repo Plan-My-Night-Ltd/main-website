@@ -35,7 +35,7 @@ export async function VenuesTab({ supabase }: { supabase: SupabaseClient }) {
         </Panel>
       </div>
 
-      <Panel title="By area" note="Live venues in each neighbourhood, and how many we've checked ourselves.">
+      <Panel title="By area" note="Live venues in each area, and how many we've checked ourselves.">
         <Table head={["Area", "Live venues", "Checked", "Share checked"]}>
           {c.by_area.map((a) => (
             <tr key={a.key}>

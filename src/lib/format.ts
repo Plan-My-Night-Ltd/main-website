@@ -106,6 +106,13 @@ export function longDate(isoDate: string): string {
   });
 }
 
+/** "tonight", "Saturday" within the next week, otherwise "Saturday 10 January". */
+export function nightName(isoDate: string): string {
+  const days = Math.round((Date.parse(isoDate) - Date.parse(londonToday())) / 86_400_000);
+  if (days === 0) return "tonight";
+  return days > 0 && days < 7 ? weekdayNames[weekdayOf(isoDate)] : longDate(isoDate);
+}
+
 export function periodsFor(hours: OpeningPeriod[], weekday: number): OpeningPeriod[] {
   return hours.filter((p) => p.weekday === weekday).sort((a, b) => toMinutes(a.opens) - toMinutes(b.opens));
 }

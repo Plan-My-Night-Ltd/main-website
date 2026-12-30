@@ -11,10 +11,10 @@ export function SiteFooter() {
           <div>
             <p className="text-[0.9375rem] tracking-[0.34em]">PLANMYNIGHTS</p>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ash">
-              An evening in London, arranged for you. Dinner, drinks and somewhere to dance, in the right order.
+              Your night, planned in a minute.
             </p>
           </div>
-          <nav aria-label="Neighbourhoods" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
+          <nav aria-label="Areas" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
             {(Object.keys(regionLabel) as (keyof typeof regionLabel)[]).map((region) => (
               <div key={region}>
                 <p className="text-sm text-white">{regionLabel[region]}</p>
@@ -38,7 +38,7 @@ export function SiteFooter() {
           <p>
             {usingSampleData
               ? "Preview build. Venues shown are sample data, not real recommendations."
-              : `© ${new Date().getFullYear()} PlanMyNights`}
+              : `© ${new Date().getFullYear()} Plan My Nights`}
           </p>
           <div className="flex gap-6">
             <Link href="/privacy" className="hover:text-white">
