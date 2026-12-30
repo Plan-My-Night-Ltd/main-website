@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { wordmark } from "@/components/logo";
 import { getArea } from "@/lib/venues";
 import { longDate } from "@/lib/format";
 import { decodeAnswers } from "@/lib/plan/answers";
@@ -46,7 +47,10 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           background: "linear-gradient(0deg, rgba(4,7,20,0.92) 0%, rgba(4,7,20,0.35) 60%, rgba(4,7,20,0.6) 100%)",
         }}
       >
-        <div style={{ fontSize: 26, letterSpacing: 10 }}>PLANMYNIGHTS</div>
+        <svg width={400} height={400 / wordmark.ratio} viewBox={wordmark.viewBox} fill="#f4ecdd">
+          <path d={wordmark.letters} />
+          <path fillRule="evenodd" d={wordmark.glass} />
+        </svg>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 26, letterSpacing: 8, color: "#a5a8b5" }}>OUR NIGHT OUT</div>
           <div style={{ fontSize: 84, fontWeight: 300, marginTop: 14, lineHeight: 1.05 }}>{title}</div>

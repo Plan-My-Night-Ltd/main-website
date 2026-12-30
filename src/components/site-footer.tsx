@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FooterFrame, WhileBrowsing } from "@/components/footer-parts";
+import { Wordmark } from "@/components/logo";
 import { regionLabel } from "@/lib/data/areas";
 import { listAreas, usingSampleData } from "@/lib/venues";
 
@@ -10,8 +11,8 @@ export function SiteFooter() {
       <div className="mx-auto max-w-7xl px-4 pt-16 pb-10 sm:px-8">
         <div className="grid gap-12 lg:grid-cols-[1fr_3fr]">
           <div>
-            <p className="text-[0.9375rem] tracking-[0.34em]">PLANMYNIGHTS</p>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ash">Your night, planned in a minute.</p>
+            <Wordmark className="w-52" />
+            <p className="mt-3.5 max-w-xs text-sm leading-relaxed text-ash">Your night, planned in a minute.</p>
           </div>
           <WhileBrowsing>
             <nav aria-label="Areas" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">

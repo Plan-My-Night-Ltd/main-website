@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccountMenu, ControlCenterLink } from "@/components/account-menu";
+import { Wordmark } from "@/components/logo";
 
 export function SiteHeader() {
   return (
@@ -10,8 +11,8 @@ export function SiteHeader() {
             Areas
           </Link>
         </nav>
-        <Link href="/" className="text-[0.8125rem] font-normal tracking-[0.34em] sm:text-[0.9375rem]">
-          PLANMYNIGHTS
+        <Link href="/" className="-my-3 py-3">
+          <Wordmark className="w-36 min-[360px]:w-42 sm:w-52" />
         </Link>
         <nav className="flex items-center justify-end gap-6 text-sm">
           <Link
