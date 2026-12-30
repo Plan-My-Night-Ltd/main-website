@@ -492,7 +492,7 @@ function YourLondon({ exploredCount, total, suggestions }: { exploredCount: numb
 
 function Thumb({ photo: p, dim }: { photo?: Photo; dim?: boolean }) {
   return (
-    <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-raised" aria-hidden>
+    <span className="relative size-16 shrink-0 overflow-hidden rounded-md bg-raised" aria-hidden>
       {p && <Image src={p.src} alt="" fill sizes="64px" className={`photo object-cover ${dim ? "opacity-60" : ""}`} />}
     </span>
   );

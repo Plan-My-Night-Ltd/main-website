@@ -523,7 +523,7 @@ function Option({
       aria-pressed={selected}
       onClick={onClick}
       className={`${className} flex items-center justify-between gap-4 px-4 py-5 text-left transition-colors focus-visible:outline-offset-[-6px]! ${
-        selected ? "bg-picked" : "bg-raised hover:bg-picked/60"
+        selected ? "bg-picked" : "bg-raised hover:bg-[color-mix(in_oklab,var(--color-picked)_35%,var(--color-raised))]"
       }`}
     >
       <span>
