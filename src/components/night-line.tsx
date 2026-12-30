@@ -19,7 +19,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
   const compact = size === "compact";
   const c =
     tone === "onBlack"
-      ? { line: "bg-white/70", dots: "border-white/40", ring: "border-white bg-black", muted: "text-ash" }
+      ? { line: "bg-white/70", dots: "border-white/40", ring: "border-white", muted: "text-ash" }
       : { line: "bg-black/70", dots: "border-black/30", ring: "border-black bg-bone", muted: "text-ash-deep" };
   const cols = "grid grid-cols-[4.25rem_1.25rem_1fr] gap-x-3 sm:grid-cols-[5rem_1.25rem_1fr] sm:gap-x-4";
 

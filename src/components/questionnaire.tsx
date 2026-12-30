@@ -583,7 +583,7 @@ function Chip({
       disabled={disabled}
       onClick={onClick}
       className={`rounded-full border px-5 py-2.5 transition-colors disabled:opacity-30 ${
-        selected ? "border-white bg-white text-black" : "border-white/30 hover:border-white"
+        selected ? "border-white bg-picked" : "border-line bg-raised hover:border-white/60"
       }`}
     >
       {children}
