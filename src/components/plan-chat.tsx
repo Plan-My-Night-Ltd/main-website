@@ -11,7 +11,7 @@ import {
   type PointerEvent,
   type TouchEvent,
 } from "react";
-import { setBooked } from "@/app/plan/actions";
+import { moveNight, setBooked } from "@/app/plan/actions";
 import type { BookedChange } from "@/lib/ai/chat";
 import { logEvent } from "@/lib/events";
 import { decodeAnswers, stopLabel } from "@/lib/plan/answers";
@@ -40,7 +40,7 @@ type StreamEvent =
   | { t: "done" };
 
 /** A change waiting for the guest's OK because it replaces a booked stop. */
-type Pending = { key: string; reply: string; booked: BookedChange[] };
+type Pending = { key: string; from: string; reply: string; booked: BookedChange[] };
 
 const closeDragPx = 100;
 
@@ -48,10 +48,11 @@ const storageKey = "pmn-chat";
 
 // What the chat can do, shown before the first message so nobody has to guess.
 const abilities: { title: string; example: string }[] = [
+  { title: "Add a stop", example: "Squeeze in a pub before the last stop" },
   { title: "Swap a venue", example: "Somewhere livelier for drinks" },
-  { title: "Change the budget, area or time", example: "Start at 8 and keep it under £50 each" },
-  { title: "Change the mood", example: "Make it more of a celebration" },
-  { title: "Ask about a place", example: "Which of these is best for a birthday?" },
+  { title: "Change the day, budget, area or mood", example: "Start at 8 and make it more of a celebration" },
+  { title: "Help on the night", example: "We're running late, can you sort it?" },
+  { title: "Ask anything", example: "What should we wear?" },
 ];
 
 // The plan page talks to the chat (which lives in the layout) through window events:
@@ -203,18 +204,19 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
 
   async function changeAnyway() {
     if (!pending) return;
-    const { key, reply, booked } = pending;
-    const answers = decodeAnswers(key);
+    const { key, from, reply, booked } = pending;
+    const answers = decodeAnswers(from); // the night they were booked for, which the change may have moved
     setPending(null);
     // They're not going to those places now: take the bookings off the night.
     if (answers) {
-      await Promise.all(
-        booked.map((b) =>
+      await Promise.all([
+        moveNight(from, key).catch(() => undefined),
+        ...booked.map((b) =>
           setBooked({ venueSlug: b.slug, nightDate: answers.date, stop: b.stop, partySize: answers.partySize, planKey: key }, false).catch(
             () => false,
           ),
         ),
-      );
+      ]);
     }
     applyChange(key, reply);
   }
@@ -292,7 +294,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
       // waits for the guest's OK, and until then the plan stays as it was.
       if (newPlan && replacesBooked.length) {
         planKey.current = sentFrom;
-        setPending({ key: newPlan, reply: replyText, booked: replacesBooked });
+        setPending({ key: newPlan, from: sentFrom, reply: replyText, booked: replacesBooked });
       } else if (newPlan) applyChange(newPlan, replyText);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -371,8 +373,8 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
       >
         <span aria-hidden className="absolute top-2.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/25 sm:hidden" />
         <div>
-          <h2 className="text-lg font-light">What would you like to change?</h2>
-          <p className="text-sm text-ash">Say what you want in your own words. The plan updates as we go.</p>
+          <h2 className="text-lg font-light">How can I help with your night?</h2>
+          <p className="text-sm text-ash">Change it, add to it or ask me anything, before you go or while you&apos;re out.</p>
         </div>
         <button
           type="button"
@@ -395,7 +397,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         {messages.length === 0 && suggestions.length > 0 && (
           <div>
             <p className="text-[0.9375rem] leading-relaxed font-light text-white/90">
-              Tell me what you&apos;d change, like you would a friend, and I&apos;ll rework the plan.
+              Tell me what you need, like you would a friend, and I&apos;ll sort it.
             </p>
             <ul className="mt-4 flex flex-wrap gap-2">
               {suggestions.map((text) => (
@@ -415,7 +417,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         {messages.length === 0 && suggestions.length === 0 && (
           <div>
             <p className="text-[0.9375rem] leading-relaxed font-light text-white/90">
-              Tell me what you&apos;d change, like you would a friend, and I&apos;ll rework the plan. I can:
+              Tell me what you need, like you would a friend, and I&apos;ll sort it. For example:
             </p>
             <ul className="mt-4 space-y-2">
               {abilities.map((a) => (
@@ -468,7 +470,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
             onKeyDown={onKeyDown}
             enterKeyHint="send"
             disabled={Boolean(pending)}
-            placeholder="e.g. somewhere cheaper for drinks"
+            placeholder="e.g. add a pub before the club"
             className="max-h-32 min-h-10 flex-1 resize-none border-0 bg-transparent py-2 text-white placeholder:text-ash focus:outline-none"
           />
           <button

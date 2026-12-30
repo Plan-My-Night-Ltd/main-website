@@ -27,7 +27,7 @@ export function VisitedToggle({ venueSlug, tone = "onBlack" }: { venueSlug: stri
   async function toggle() {
     const supabase = browserSupabase();
     if (!user || !supabase) {
-      router.push(`/login?next=${encodeURIComponent(pathname)}`);
+      router.push(`/signup?next=${encodeURIComponent(pathname)}`);
       return;
     }
     setBusy(true);

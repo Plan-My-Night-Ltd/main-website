@@ -1,5 +1,5 @@
 import { regionLabel } from "@/lib/data/areas";
-import { cuisineLabel, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
+import { activeStops, cuisineLabel, nightOrder, slotStop, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
 import { weekdayNames, weekdayOf } from "@/lib/format";
 import type { Region } from "@/lib/types";
 import { getArea } from "@/lib/venues";
@@ -17,9 +17,14 @@ export function shapeLabel(stops: Stop[]): string {
   return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : (words[0] ?? "");
 }
 
-/** Identifies a search regardless of later venue swaps, booking times or walk-ins, so they update one saved row. */
+/** The same for a night as it stands, with any stops the guest added or dropped. */
+export function nightShape(a: Pick<Answers, "stops" | "order" | "extras">): string {
+  return shapeLabel([...new Set(nightOrder(a).map((s) => slotStop(a, s)))]);
+}
+
+/** Identifies a search regardless of later venue swaps, booking times, walk-ins or added stops, so they update one saved row. */
 export function searchKey(a: Answers): string {
-  return JSON.stringify({ ...a, swaps: undefined, times: undefined, walkIns: undefined });
+  return JSON.stringify({ ...a, swaps: undefined, times: undefined, walkIns: undefined, extras: undefined, order: undefined, stays: undefined });
 }
 
 const energyWords: Record<Answers["energy"], string> = {
@@ -36,9 +41,10 @@ const energyWords: Record<Answers["energy"], string> = {
 export function nightBlurb(a: Answers): string {
   const day = weekdayNames[weekdayOf(a.date)];
   const parts: string[] = [];
-  if (a.stops.includes("dinner")) parts.push(a.cuisines.length ? `${cuisineLabel(a)} dinner` : "dinner");
-  if (a.stops.includes("drinks")) parts.push(a.energy === "pub" ? "proper pubs" : "drinks");
-  if (a.stops.includes("club") || a.energy === "dancing") parts.push("dancing");
+  const stops = activeStops(a);
+  if (stops.includes("dinner")) parts.push(a.cuisines.length ? `${cuisineLabel(a)} dinner` : "dinner");
+  if (stops.includes("drinks")) parts.push(a.energy === "pub" ? "proper pubs" : "drinks");
+  if (stops.includes("club") || a.energy === "dancing") parts.push("dancing");
   else if (a.energy !== "pub") parts.push(energyWords[a.energy]);
   const what = [...new Set(parts)];
   const list = what.length > 1 ? `${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}` : what[0];

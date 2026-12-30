@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default async function FavouritesPage() {
   const supabase = await serverSupabase();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!supabase || !user) redirect("/login?next=/favourites");
+  if (!supabase || !user) redirect("/signup?next=/favourites");
 
   // Empty (not an error) until the favourites migration is applied.
   const { data } = await supabase

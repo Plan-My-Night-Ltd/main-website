@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { AuthForm } from "@/components/auth-form";
+import { AuthForm, SignInLine } from "@/components/auth-form";
+import { authErrorFrom } from "@/lib/auth-errors";
 import { safeNext } from "@/lib/safe-next";
 import { currentUser } from "@/lib/supabase/server";
 
@@ -17,10 +18,11 @@ export default async function SignupPage(props: PageProps<"/signup">) {
   return (
     <div className="mx-auto max-w-md px-4 pt-16 pb-8 sm:pt-24">
       <h1 className="text-title font-light">Create an account</h1>
-      <p className="mt-3 text-ash">
+      <SignInLine next={next} />
+      <p className="mt-6 text-ash">
         See the nights we plan for you, keep every one, and a record of the places you&apos;ve been.
       </p>
-      <AuthForm mode="signup" next={next} />
+      <AuthForm mode="signup" next={next} error={authErrorFrom(params.error)} />
     </div>
   );
 }

@@ -25,7 +25,8 @@ function initials(user: User): string {
   return (user.email?.[0] ?? "?").toUpperCase();
 }
 
-// Top right of every page. Signed out: a "Sign in" pill. Signed in: the person's
+// Top right of every page. Signed out: a "Sign in" pill, which opens
+// "Create an account" with the way to sign in right under it. Signed in: the person's
 // initials, which open their details and "Log out". A sheet from the bottom on
 // phones, a panel under the header on larger screens.
 export function AccountMenu() {
@@ -64,7 +65,7 @@ export function AccountMenu() {
   if (!user) {
     return (
       <Link
-        href="/login"
+        href="/signup"
         className="rounded-full border border-white/35 px-4 py-1.5 text-white transition-colors hover:border-white"
       >
         Sign in

@@ -7,6 +7,7 @@ import {
   budgetBand,
   cuisineLabel,
   energyOptions,
+  formNight,
   groupOptions,
   kindOptions,
   musicOptions,
@@ -86,7 +87,7 @@ export async function sharedCuration(answers: Answers): Promise<Curated | null> 
  */
 export async function curateNight(
   userId: string,
-  answers: Answers,
+  night: Answers,
   waitMs: number,
   /** How long to wait on a run that's already under way. Defaults to waitMs. */
   pendingWaitMs = waitMs,
@@ -94,6 +95,7 @@ export async function curateNight(
   const db = serviceSupabase();
   const client = anthropic();
   if (!db || !client || !userId) return null;
+  const answers = formNight(night); // stops the guest added in the chat aren't Claude's to pick here
   const key = curationKey(answers);
   const deadline = Date.now() + waitMs;
 

@@ -8,7 +8,7 @@ import { browserSupabase } from "@/lib/supabase/client";
 import { useUser } from "@/lib/supabase/use-user";
 
 // Saves the plan to the signed-in person's history (one row per search; swaps
-// update it). Signed-out guests get a prompt to sign in and keep it. A plan saved
+// update it). Signed-out guests get a prompt to create an account and keep it. A plan saved
 // for the first time puts a dot on the My nights tab (spec 12.7).
 export function SavePlan({ planKey, searchKey, answers }: { planKey: string; searchKey: string; answers: Answers }) {
   const user = useUser();
@@ -47,10 +47,10 @@ export function SavePlan({ planKey, searchKey, answers }: { planKey: string; sea
     return (
       <p className="text-sm text-white/70">
         <Link
-          href={`/login?next=${encodeURIComponent(`/plan/${planKey}`)}`}
+          href={`/signup?next=${encodeURIComponent(`/plan/${planKey}`)}`}
           className="text-white underline underline-offset-4"
         >
-          Sign in
+          Create an account
         </Link>{" "}
         to keep this night in your account.
       </p>

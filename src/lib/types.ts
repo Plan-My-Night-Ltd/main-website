@@ -72,5 +72,6 @@ export type Venue = {
   rating?: number; // Foursquare, 0 to 10
   verified: boolean;
   source: "curated" | "foursquare";
+  own?: boolean; // not one of our venues: the guest's own place, added by name in the chat
   hours: OpeningPeriod[];
 };

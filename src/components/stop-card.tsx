@@ -58,6 +58,17 @@ export function StopCard({
   );
 }
 
+/** A stop that's the guest's own place, not one of our venues: they told the chat about it, so there's nothing to book or swap. */
+export function OwnPlaceCard({ name }: { name: string }) {
+  return (
+    <div className="rounded-2xl border border-gold/70 bg-raised p-5 sm:p-6">
+      <h3 className="text-2xl leading-snug font-light sm:text-[1.75rem]">{name}</h3>
+      <p className="mt-1.5 mb-4 text-sm text-ash">Your own place, so check the details with them</p>
+      <DoneLabel>Added by you</DoneLabel>
+    </div>
+  );
+}
+
 /** Said on the card itself, not only in the pop-up (D-58). */
 function LgbtqTag() {
   return <p className="mt-3 w-fit rounded-full border border-white/20 px-3 py-1 text-sm text-white/85">LGBTQ+</p>;

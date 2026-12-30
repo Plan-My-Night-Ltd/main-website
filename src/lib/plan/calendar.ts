@@ -1,5 +1,4 @@
 import { clock, friendlyTime, longDate } from "@/lib/format";
-import { stopLabel, type Stop } from "@/lib/plan/answers";
 import type { Venue } from "@/lib/types";
 
 // "Add to calendar" (spec 8.5): the whole night as one event, from the first stop to
@@ -7,7 +6,7 @@ import type { Venue } from "@/lib/types";
 // Google and Outlook take a link; Apple Calendar takes an .ics file
 // (app/plan/[id]/calendar.ics). Times are London time.
 
-export type CalendarStop = { stop: Stop; venue: Venue; arrive: number; leave: number; untilLate?: boolean };
+export type CalendarStop = { label: string; venue: Venue; arrive: number; leave: number; untilLate?: boolean };
 
 export type NightEvent = {
   title: string;
@@ -25,7 +24,7 @@ export function nightEvent(date: string, stops: CalendarStop[], planUrl: string)
     const until = s.untilLate ? "late" : friendlyTime(clock(s.leave));
     const book = s.venue.bookingUrl ?? s.venue.websiteUrl;
     return [
-      `${friendlyTime(clock(s.arrive))} to ${until}: ${stopLabel[s.stop]} at ${s.venue.name}`,
+      `${friendlyTime(clock(s.arrive))} to ${until}: ${s.label} at ${s.venue.name}`,
       s.venue.address,
       book && `Book: ${book}`,
     ]
@@ -33,7 +32,7 @@ export function nightEvent(date: string, stops: CalendarStop[], planUrl: string)
       .join("\n");
   });
   return {
-    title: stops.length === 1 ? `${stopLabel[first.stop]} at ${first.venue.name}` : `Night out: ${stops.map((s) => s.venue.name).join(", ")}`,
+    title: stops.length === 1 ? `${first.label} at ${first.venue.name}` : `Night out: ${stops.map((s) => s.venue.name).join(", ")}`,
     date,
     start: first.arrive,
     // "Until late" has no set end: the calendar runs to the venue's closing time.

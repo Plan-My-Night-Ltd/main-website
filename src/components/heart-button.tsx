@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 // The heart on a venue (spec 8.6). Saves it to the person's Favourites; signed-out
-// guests are sent to sign in first. State lives with the caller so every heart for the
+// guests are sent to create an account first. State lives with the caller so every heart for the
 // same venue (tile and pop-up) agrees.
 export function HeartButton({
   name,
@@ -35,7 +35,7 @@ export function HeartButton({
   const cls = `relative z-10 inline-flex shrink-0 items-center justify-center rounded-full text-white transition-colors ${box}`;
   if (!signedIn) {
     return (
-      <Link href={loginHref} className={cls} aria-label={`Sign in to save ${name} to your favourites`}>
+      <Link href={loginHref} className={cls} aria-label={`Create an account to save ${name} to your favourites`}>
         {icon}
       </Link>
     );

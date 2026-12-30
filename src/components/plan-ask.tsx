@@ -2,7 +2,7 @@
 
 import { askChat, useChatStarted } from "@/components/plan-chat";
 import { nightMinutes } from "@/lib/format";
-import type { Answers, Stop } from "@/lib/plan/answers";
+import { activeStops, nightOrder, slotStop, type Answers, type Stop } from "@/lib/plan/answers";
 import { minutesUntil } from "@/lib/plan/past";
 import type { Venue } from "@/lib/types";
 
@@ -10,8 +10,15 @@ import type { Venue } from "@/lib/types";
 
 /** Example asks for this night: the kinds of thing the chat can do, in a guest's words. */
 export function chatSuggestions(answers: Answers, venues: Venue[]): string[] {
+  // Out already: what people need on the night, not planning ideas.
+  if (minutesUntil(answers.date, nightMinutes(answers.start)) < 0) {
+    return ["We're running half an hour late", "It's full here, what's close by?", "Somewhere to eat near here", "What's open late for one more?"];
+  }
   const out: string[] = [];
-  const has = (s: Stop) => answers.stops.includes(s);
+  const has = (s: Stop) => activeStops(answers).includes(s);
+  const order = nightOrder(answers).map((s) => slotStop(answers, s));
+  if (order.includes("club") && order.length > 1) out.push("Add a quick drink before dancing");
+  else if (has("drinks")) out.push("Add another bar after drinks");
   if (has("drinks")) out.push("Somewhere livelier for drinks");
   else if (has("dinner")) out.push("A different cuisine for dinner");
   if (answers.budget > 1) out.push("Make it a bit cheaper");
@@ -23,7 +30,7 @@ export function chatSuggestions(answers: Answers, venues: Venue[]): string[] {
   else if (!answers.vibes.includes("rooftop")) out.push("Somewhere with a rooftop");
   const first = venues[0];
   if (first) out.push(`What's ${first.name} like?`);
-  return out.slice(0, 4);
+  return out.slice(0, 5);
 }
 
 /**

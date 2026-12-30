@@ -10,16 +10,16 @@ import { OutboundLink } from "@/components/outbound-link";
 import { ChangeNightButton, chatSuggestions } from "@/components/plan-ask";
 import { askChat } from "@/components/plan-chat";
 import { SavePlan } from "@/components/save-plan";
-import { DoneLabel, StopCard, SwapTiles } from "@/components/stop-card";
+import { DoneLabel, OwnPlaceCard, StopCard, SwapTiles } from "@/components/stop-card";
 import { button } from "@/components/ui";
 import { VenueSheet, type SheetVenue } from "@/components/venue-sheet";
 import { isWalkIn, stopBooking, walkInTip } from "@/lib/booking/links";
 import { logEvent } from "@/lib/events";
 import { clock, friendlyTime, longDate, nightTotalLine, weekdayNames, weekdayOf } from "@/lib/format";
-import { encodeAnswers, impliedTags, stopLabel, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
+import { encodeAnswers, impliedTags, wantedTags, type Answers, type Slot, type Stop } from "@/lib/plan/answers";
 import { publishPlan, takeUpdate } from "@/lib/plan/handoff";
 import { browserSupabase } from "@/lib/supabase/client";
-import { closingTimeIfOpen, earliestAfter, hasLiveMusic, liveMusicStop, retime, type TimedStop } from "@/lib/plan/build";
+import { closingTimeIfOpen, earliestAfter, hasLiveMusic, liveMusicStop, pinnedVenues, retime, type TimedStop } from "@/lib/plan/build";
 import { holidayOn } from "@/lib/plan/holidays";
 import { googleCalendarUrl, nightEvent, outlookCalendarUrl, type CalendarStop } from "@/lib/plan/calendar";
 import type { Venue } from "@/lib/types";
@@ -37,7 +37,9 @@ import type { Venue } from "@/lib/types";
 // keeps that time and the rest of the night moves around it (D-50).
 
 export type StopData = {
-  stop: Stop;
+  stop: Slot;
+  kind: Stop; // what sort of stop it is; the same as `stop` unless the guest added it in the chat
+  label: string; // its heading, e.g. "Drinks" or "Pub"
   options: Venue[]; // the top pick first, then the alternatives; empty when nothing fits
   reasons: Record<string, string>; // venue slug -> why it suits this night
   note?: { line: string; venue?: Venue };
@@ -66,8 +68,8 @@ const settleMs = 600;
 type PlanState = {
   init: PlanInit;
   selected: Record<string, number>;
-  select: (stop: Stop, i: number) => void;
-  chosen: { stop: Stop; venue: Venue | null }[];
+  select: (stop: Slot, i: number) => void;
+  chosen: { stop: Slot; venue: Venue | null }[];
   timed: (TimedStop | null)[];
   key: string; // the plan's key once the guest has settled on their choice
   answers: Answers; // with the chosen venues pinned
@@ -77,21 +79,21 @@ type PlanState = {
   toggleFavourite: (slug: string) => void;
   favouriteFailed: boolean;
   booked: Set<string>; // venue slugs marked as booked for this night
-  bookAt: (stop: Stop, venue: Venue, hhmm: string) => Promise<boolean>; // books it, or moves a booking
-  unbook: (stop: Stop, venue: Venue) => Promise<boolean>;
-  problemsAt: (stop: Stop, hhmm: string) => number[]; // the other stops that would stop working
-  walkIns: Partial<Record<Stop, string>>;
-  setWalkIn: (stop: Stop, venue: Venue | null) => void;
-  statusOf: (stop: Stop, venue: Venue | null) => StopStatus | null;
+  bookAt: (stop: Slot, venue: Venue, hhmm: string) => Promise<boolean>; // books it, or moves a booking
+  unbook: (stop: Slot, venue: Venue) => Promise<boolean>;
+  problemsAt: (stop: Slot, hhmm: string) => number[]; // the other stops that would stop working
+  walkIns: Partial<Record<Slot, string>>;
+  setWalkIn: (stop: Slot, venue: Venue | null) => void;
+  statusOf: (stop: Slot, venue: Venue | null) => StopStatus | null;
   isSorted: (i: number) => boolean;
   sorted: number; // stops booked or walk-in
   filled: number; // stops with a venue
   allSet: boolean;
-  repickHref: (stop: Stop) => string; // this night with that stop chosen again, to fit the times
+  repickHref: (stop: Slot) => string; // this night with that stop chosen again, to fit the times
 };
 
-const without = <T,>(of: Partial<Record<Stop, T>>, stop: Stop) =>
-  Object.fromEntries(Object.entries(of).filter(([k]) => k !== stop)) as Partial<Record<Stop, T>>;
+const without = <T,>(of: Partial<Record<Slot, T>>, stop: Slot) =>
+  Object.fromEntries(Object.entries(of).filter(([k]) => k !== stop)) as Partial<Record<Slot, T>>;
 /** Not open long enough, or no time left at the stop before. */
 const wrong = (t: TimedStop | null | undefined) => Boolean(t && (!t.fits || t.clash));
 
@@ -105,7 +107,7 @@ function usePlan(): PlanState {
 
 export function PlanStateProvider({ init, children }: { init: PlanInit; children: ReactNode }) {
   const [selected, setSelected] = useState<Record<string, number>>({});
-  const select = useCallback((stop: Stop, i: number) => setSelected((s) => (s[stop] === i ? s : { ...s, [stop]: i })), []);
+  const select = useCallback((stop: Slot, i: number) => setSelected((s) => (s[stop] === i ? s : { ...s, [stop]: i })), []);
 
   const chosen = useMemo(
     () => init.stops.map((s) => ({ stop: s.stop, venue: s.options[selected[s.stop] ?? 0] ?? null })),
@@ -114,7 +116,7 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
   const [times, setTimes] = useState(init.answers.times);
   const [walkIns, setWalkIns] = useState(init.answers.walkIns);
   const setWalkIn = useCallback(
-    (stop: Stop, venue: Venue | null) => setWalkIns((w) => (venue ? { ...w, [stop]: venue.slug } : without(w ?? {}, stop))),
+    (stop: Slot, venue: Venue | null) => setWalkIns((w) => (venue ? { ...w, [stop]: venue.slug } : without(w ?? {}, stop))),
     [],
   );
   const timedAnswers = useMemo(() => ({ ...init.answers, times, walkIns }), [init.answers, times, walkIns]);
@@ -124,7 +126,7 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
   const pinned = useMemo<Answers>(
     () => ({
       ...timedAnswers,
-      swaps: Object.fromEntries(chosen.filter((c) => c.venue).map((c) => [c.stop, c.venue!.slug])),
+      swaps: pinnedVenues(chosen),
     }),
     [timedAnswers, chosen],
   );
@@ -206,7 +208,7 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
   // Booked venues: shown straight away (the stop locks), put back if saving fails.
   const [booked, setBookedVenues] = useState(() => new Set(init.booked));
   const saveBooking = useCallback(
-    async (stop: Stop, venue: Venue, on: boolean, nextTimes: Partial<Record<Stop, string>>) => {
+    async (stop: Slot, venue: Venue, on: boolean, nextTimes: Partial<Record<Slot, string>>) => {
       const before = { booked: booked.has(venue.slug), time: times?.[stop] };
       const flip = (add: boolean) =>
         setBookedVenues((prev) => {
@@ -218,7 +220,8 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
       flip(on);
       setTimes(nextTimes);
       const planKey = encodeAnswers({ ...pinned, times: nextTimes });
-      const input = { venueSlug: venue.slug, nightDate: init.answers.date, stop, partySize: init.answers.partySize, planKey };
+      const kind = init.stops.find((s) => s.stop === stop)?.kind ?? "drinks";
+      const input = { venueSlug: venue.slug, nightDate: init.answers.date, stop: kind, partySize: init.answers.partySize, planKey };
       const ok = await setBooked(input, on).catch(() => false);
       if (!ok) {
         flip(before.booked);
@@ -226,30 +229,30 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
       }
       return ok;
     },
-    [init.answers.date, init.answers.partySize, booked, times, pinned],
+    [init.answers.date, init.answers.partySize, init.stops, booked, times, pinned],
   );
   const bookAt = useCallback(
-    (stop: Stop, venue: Venue, hhmm: string) => saveBooking(stop, venue, true, { ...times, [stop]: hhmm }),
+    (stop: Slot, venue: Venue, hhmm: string) => saveBooking(stop, venue, true, { ...times, [stop]: hhmm }),
     [saveBooking, times],
   );
   const unbook = useCallback(
-    (stop: Stop, venue: Venue) => saveBooking(stop, venue, false, without(times ?? {}, stop)),
+    (stop: Slot, venue: Venue) => saveBooking(stop, venue, false, without(times ?? {}, stop)),
     [saveBooking, times],
   );
   const problemsAt = useCallback(
-    (stop: Stop, hhmm: string) =>
+    (stop: Slot, hhmm: string) =>
       retime({ ...timedAnswers, times: { ...times, [stop]: hhmm } }, chosen, init.weekday).flatMap((t, i) =>
         t && t.stop !== stop && wrong(t) && !wrong(timed[i]) ? [i] : [],
       ),
     [timedAnswers, times, chosen, init.weekday, timed],
   );
   const repickHref = useCallback(
-    (stop: Stop) => `/plan/${encodeAnswers({ ...pinned, swaps: without(pinned.swaps ?? {}, stop) })}`,
+    (stop: Slot) => `/plan/${encodeAnswers({ ...pinned, swaps: without(pinned.swaps ?? {}, stop) })}`,
     [pinned],
   );
 
   const statusOf = useCallback(
-    (stop: Stop, venue: Venue | null): StopStatus | null =>
+    (stop: Slot, venue: Venue | null): StopStatus | null =>
       !venue ? null : booked.has(venue.slug) ? "booked" : isWalkIn(venue, stop, { walkIns }) ? "walk-in" : "to-book",
     [booked, walkIns],
   );
@@ -349,19 +352,19 @@ export function PlanItinerary({
   const holiday = holidayOn(init.answers.date);
   const [sheet, setSheet] = useState<SheetVenue | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
-  const [swapping, setSwapping] = useState<Stop | null>(null);
-  const [modifying, setModifying] = useState<Stop | null>(null);
+  const [swapping, setSwapping] = useState<Slot | null>(null);
+  const [modifying, setModifying] = useState<Slot | null>(null);
   const tags = useMemo(() => [...wantedTags(init.answers), ...impliedTags(init.answers)], [init.answers]);
   const asking = useDidYouBook(init.searchKey);
   const [shifted, setShifted] = useState<{ title: string; problems: number[] } | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
 
-  const openSwap = (stop: Stop) => {
+  const openSwap = (stop: Slot) => {
     setSwapping(stop);
     requestAnimationFrame(() => document.getElementById(`stop-${stop}`)?.scrollIntoView({ block: "start" }));
   };
   /** Books a stop at a time, or moves its booking, then says what that did to the rest of the night. */
-  async function bookStop(stop: Stop, venue: Venue, hhmm: string): Promise<boolean> {
+  async function bookStop(stop: Slot, venue: Venue, hhmm: string): Promise<boolean> {
     const i = chosen.findIndex((c) => c.stop === stop);
     const moved = timed[i] !== null && clock(timed[i].arrive) !== hhmm;
     const problems = plan.problemsAt(stop, hhmm);
@@ -391,7 +394,7 @@ export function PlanItinerary({
 
   // Just changed through the chat (spec 12.8): the chat has closed, so point at what
   // changed. The highlight and the chat's reply fade out by themselves.
-  const [changed, setChanged] = useState<{ stops: Stop[]; reply?: string } | null>(null);
+  const [changed, setChanged] = useState<{ stops: Slot[]; reply?: string } | null>(null);
   useEffect(() => {
     const update = takeUpdate();
     if (!update) return;
@@ -414,7 +417,7 @@ export function PlanItinerary({
   const span = first ? `${friendlyTime(clock(first.arrive))} until ${last.untilLate ? "late" : friendlyTime(clock(last.leave))}` : "";
   const stopsLine = `${filled.length} ${filled.length === 1 ? "stop" : "stops"}`;
   const editHref = `/plan?edit=${init.planKey}`;
-  const loginHref = `/login?next=${encodeURIComponent(`/plan/${key}`)}`;
+  const loginHref = `/signup?next=${encodeURIComponent(`/plan/${key}`)}`;
   const day = weekdayNames[weekdayOf(init.answers.date)];
   const heart = (v: Venue, size: "sm" | "lg" = "sm") => (
     <HeartButton
@@ -426,15 +429,18 @@ export function PlanItinerary({
       size={size}
     />
   );
-  const swapHref = (stop: Stop, slug: string) =>
+  const swapHref = (stop: Slot, slug: string) =>
     `/plan/${encodeAnswers({ ...plan.answers, swaps: { ...plan.answers.swaps, [stop]: slug } })}`;
-  const indexOf = (stop: Stop, slug: string) => init.stops.find((s) => s.stop === stop)?.options.findIndex((v) => v.slug === slug) ?? -1;
-  const bookedText = (stop: Stop, t: TimedStop | null) =>
-    stop === "club"
-      ? `Booked · tickets for ${init.answers.partySize}${t && plan.answers.times?.club ? ` at ${friendlyTime(clock(t.arrive))}` : ""}`
+  const dataOf = (stop: Slot) => init.stops.find((s) => s.stop === stop);
+  const nameOf = (stop: Slot) => (dataOf(stop)?.label ?? "").toLowerCase();
+  const isClub = (stop: Slot) => dataOf(stop)?.kind === "club";
+  const indexOf = (stop: Slot, slug: string) => init.stops.find((s) => s.stop === stop)?.options.findIndex((v) => v.slug === slug) ?? -1;
+  const bookedText = (stop: Slot, t: TimedStop | null) =>
+    isClub(stop)
+      ? `Booked · tickets for ${init.answers.partySize}${t && plan.answers.times?.[stop] ? ` at ${friendlyTime(clock(t.arrive))}` : ""}`
       : `Booked · table for ${init.answers.partySize}${t ? ` at ${friendlyTime(clock(t.arrive))}` : ""}`;
-  const walkInText = (stop: Stop, venue: Venue) => (plan.walkIns[stop] === venue.slug ? "Walking in" : "Walk-in · no booking needed");
-  const openSheet = (stop: Stop, venue: Venue, reason?: string) => {
+  const walkInText = (stop: Slot, venue: Venue) => (venue.own ? "Added by you" : plan.walkIns[stop] === venue.slug ? "Walking in" : "Walk-in · no booking needed");
+  const openSheet = (stop: Slot, venue: Venue, reason?: string) => {
     const status = plan.statusOf(stop, venue);
     const t = timed[init.stops.findIndex((s) => s.stop === stop)];
     setSheet({
@@ -514,7 +520,7 @@ export function PlanItinerary({
             ? s.options.filter((v) => v.slug !== venue.slug && (!t || closingTimeIfOpen(v, init.weekday, t.arrive, 60) !== null)).slice(0, 2)
             : [];
           const tip = venue && t && status === "walk-in" && !init.over ? walkInTip(venue, init.weekday, t.arrive, t.leave) : undefined;
-          const swapLabel = `Swap ${stopLabel[s.stop].toLowerCase()}`;
+          const swapLabel = `Swap ${s.label.toLowerCase()}`;
           const swap =
             others.length > 0 && !init.over ? (
               <button type="button" onClick={() => setSwapping(s.stop)} className="text-sm text-white/80 transition-colors hover:text-white">
@@ -526,8 +532,8 @@ export function PlanItinerary({
           const booking = venue ? stopBooking(venue, t ? { date: init.answers.date, arrive: t.arrive, partySize: init.answers.partySize } : undefined) : null;
           return (
             <li key={s.stop}>
-              {t?.travel && <TravelLink travel={t.travel} />}
-              <section id={`stop-${s.stop}`} aria-label={stopLabel[s.stop]} className="relative scroll-mt-24 pb-2">
+              {t?.travel ? <TravelLink travel={t.travel} /> : i > 0 && <div className="h-12" />}
+              <section id={`stop-${s.stop}`} aria-label={s.label} className="relative scroll-mt-24 pb-2">
                 {highlighted && (
                   <span
                     aria-hidden
@@ -537,7 +543,7 @@ export function PlanItinerary({
                 <header className="mb-3 flex items-baseline justify-between gap-4">
                   <p className="flex flex-wrap items-baseline gap-x-3">
                     <span className="text-xl font-light">
-                      {stopLabel[s.stop]}
+                      {s.label}
                       {t && ` at ${friendlyTime(clock(t.arrive))}`}
                     </span>
                     {highlighted && (
@@ -579,6 +585,8 @@ export function PlanItinerary({
                     </Link>
                     .
                   </p>
+                ) : venue.own ? (
+                  <OwnPlaceCard name={venue.name} />
                 ) : swapping === s.stop && status !== "booked" && others.length > 0 ? (
                   <SwapTiles
                     current={venue}
@@ -652,7 +660,7 @@ export function PlanItinerary({
                                         kind: booking.kind,
                                         platform: booking.platform,
                                         source: "plan",
-                                        stop: s.stop,
+                                        stop: s.kind,
                                         nightDate: init.answers.date,
                                         partySize: init.answers.partySize,
                                         planKey: key,
@@ -675,7 +683,7 @@ export function PlanItinerary({
                   />
                 )}
                 {tip && <p className="mt-3 text-sm text-white/85">{tip}</p>}
-                {venue && status === "to-book" && booking && !booking.sure && s.stop !== "club" && swapping !== s.stop && !init.over && (
+                {venue && status === "to-book" && booking && !booking.sure && s.kind !== "club" && swapping !== s.stop && !init.over && (
                   <p className="mt-3 text-sm text-ash">
                     We don&apos;t know if they take bookings.{" "}
                     <button
@@ -693,7 +701,7 @@ export function PlanItinerary({
                     {init.chat ? (
                       <button
                         type="button"
-                        onClick={() => askChat({ text: `Find me somewhere other than ${venue.name} for ${s.stop === "club" ? "dancing" : s.stop}` })}
+                        onClick={() => askChat({ text: `Find me somewhere other than ${venue.name} for ${s.label.toLowerCase()}` })}
                         className="text-white underline underline-offset-4 hover:no-underline"
                       >
                         Look further
@@ -722,7 +730,7 @@ export function PlanItinerary({
                       ))}
                   </p>
                 )}
-                {venue && s.stop === "club" && <p className="mt-3 text-sm text-ash">Music can vary by night.</p>}
+                {venue && !venue.own && s.kind === "club" && <p className="mt-3 text-sm text-ash">Music can vary by night.</p>}
                 {venue && s.stop === liveMusicStop(init.answers) && hasLiveMusic(venue) && (
                   <p className="mt-3 text-sm text-ash">Known for live music. Check who&apos;s on that night before you go.</p>
                 )}
@@ -737,7 +745,7 @@ export function PlanItinerary({
       <RouteLink chosen={chosen} timed={timed} planKey={key} />
       {init.chat && (
         <div className="mt-10">
-          <ChangeNightButton suggestions={chatSuggestions(init.answers, chosen.flatMap((c) => (c.venue ? [c.venue] : [])))} />
+          <ChangeNightButton suggestions={chatSuggestions(init.answers, chosen.flatMap((c) => (c.venue && !c.venue.own ? [c.venue] : [])))} />
         </div>
       )}
       {bottom}
@@ -754,7 +762,7 @@ export function PlanItinerary({
       />
       {asked && askedAt && !sheet && !init.over && (
         <DidYouBook
-          stop={asked.stop}
+          stop={isClub(asked.stop) ? "club" : "drinks"}
           venue={asked.venue}
           date={init.answers.date}
           arrive={askedAt.arrive}
@@ -771,7 +779,7 @@ export function PlanItinerary({
             return ok;
           }}
           onWalkIn={
-            asked.stop !== "club" && (asked.venue.type === "bar" || stopBooking(asked.venue)?.sure === false)
+            !isClub(asked.stop) && (asked.venue.type === "bar" || stopBooking(asked.venue)?.sure === false)
               ? () => {
                   plan.setWalkIn(asked.stop, asked.venue);
                   asking.dismiss();
@@ -804,7 +812,7 @@ export function PlanItinerary({
                     }}
                     className={button.light}
                   >
-                    Swap {stopLabel[stop].toLowerCase()}
+                    Swap {nameOf(stop)}
                   </button>
                 )
               }
@@ -820,7 +828,7 @@ export function PlanItinerary({
           if (!venue || !t) return null;
           return (
             <ModifyBooking
-              stop={modifying}
+              what={nameOf(modifying)}
               venue={venue}
               date={init.answers.date}
               arrive={t.arrive}
@@ -843,7 +851,7 @@ export function PlanItinerary({
         <p
           key={toast?.id}
           role="status"
-          className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--bottom-nav)+1rem)] z-[55] mx-auto max-w-sm animate-[pmn-toast_5s_ease-out_forwards] rounded-full bg-white px-5 py-3 text-center text-sm text-black opacity-0 shadow-[0_8px_30px_rgba(0,0,0,0.5)] sm:bottom-8"
+          className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--bottom-nav)+1rem)] z-[55] mx-auto max-w-sm animate-[pmn-toast_7s_ease-out_forwards] rounded-3xl bg-white px-5 py-3 text-center text-sm text-black opacity-0 shadow-[0_8px_30px_rgba(0,0,0,0.5)] sm:bottom-8"
         >
           {toast?.text ?? changed?.reply}
         </p>
@@ -900,16 +908,16 @@ const askForMs = 2 * 60 * 60_000;
 
 function useDidYouBook(searchKey: string) {
   const { init } = usePlan();
-  const pending = useRef<{ stop: Stop; slug: string } | null>(null);
-  const [question, setQuestion] = useState<{ stop: Stop; venue: Venue } | null>(null);
+  const pending = useRef<{ stop: Slot; slug: string } | null>(null);
+  const [question, setQuestion] = useState<{ stop: Slot; venue: Venue } | null>(null);
   const venueFor = useCallback(
-    (stop: Stop, slug: string) => init.stops.find((s) => s.stop === stop)?.options.find((v) => v.slug === slug) ?? null,
+    (stop: Slot, slug: string) => init.stops.find((s) => s.stop === stop)?.options.find((v) => v.slug === slug) ?? null,
     [init.stops],
   );
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(askKey) ?? "null") as { key: string; stop: Stop; slug: string; at: number } | null;
+      const saved = JSON.parse(sessionStorage.getItem(askKey) ?? "null") as { key: string; stop: Slot; slug: string; at: number } | null;
       if (saved && saved.key === searchKey && Date.now() - saved.at < askForMs) {
         const venue = venueFor(saved.stop, saved.slug);
         if (venue) setQuestion({ stop: saved.stop, venue }); // eslint-disable-line react-hooks/set-state-in-effect
@@ -927,7 +935,7 @@ function useDidYouBook(searchKey: string) {
 
   return {
     question,
-    opened: (stop: Stop, venue: Venue) => {
+    opened: (stop: Slot, venue: Venue) => {
       pending.current = { stop, slug: venue.slug };
       try {
         sessionStorage.setItem(askKey, JSON.stringify({ key: searchKey, stop, slug: venue.slug, at: Date.now() }));
@@ -947,7 +955,7 @@ function useDidYouBook(searchKey: string) {
 // Google Maps. A plain link, so no API key and no cost. Google can't do Tube directions
 // through a stop in the middle, so a Tube night of three stops lets Google pick the mode.
 function routeUrl(venues: Venue[], legs: TimedStop["travel"][]): string {
-  const place = (v: Venue) => `${v.name}, ${v.address}`;
+  const place = (v: Venue) => `${v.name}, ${v.address || "London"}`;
   const modes = new Set(legs.flatMap((t) => (t ? [t.mode] : [])));
   const middle = venues.slice(1, -1);
   const travelmode = modes.has("cab")
@@ -1035,7 +1043,7 @@ function AllSetActions() {
   const needsUpdate = added !== null && added !== path;
   const stops: CalendarStop[] = chosen.flatMap((c, i) => {
     const t = timed[i];
-    return c.venue && t ? [{ stop: c.stop, venue: c.venue, arrive: t.arrive, leave: t.leave, untilLate: t.untilLate }] : [];
+    return c.venue && t ? [{ label: init.stops[i].label, venue: c.venue, arrive: t.arrive, leave: t.leave, untilLate: t.untilLate }] : [];
   });
   const event = () => nightEvent(init.answers.date, stops, new URL(sharePath, window.location.origin).href);
 

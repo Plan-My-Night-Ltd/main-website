@@ -6,8 +6,8 @@ import { deadLinks } from "@/lib/data/dead-links";
 import { sampleVenues } from "@/lib/data/sample-venues";
 import { londonToday, weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
-import { cuisinePattern, impliedTags, maxHopKm, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
-import { distanceKm, hasLiveMusic, isLgbtq, liveMusicStop, rooftopStop, stopTypes, wantsLgbtq, wideAreaKm } from "@/lib/plan/build";
+import { cuisinePattern, impliedTags, isExtra, maxHopKm, nightOrder, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
+import { distanceKm, hasLiveMusic, isLgbtq, lgbtqWords, liveMusicStop, lookScore, rooftopStop, stopTypes, stopVenueType, wantsLgbtq, wideAreaKm } from "@/lib/plan/build";
 import { fitPoints, judgementFromFit, tagsFromFit, usingFit, type VenueFit } from "@/lib/plan/fit";
 import { fitCorrections, notForGuests } from "@/lib/data/fit-corrections";
 import { serviceSupabase } from "@/lib/supabase/service";
@@ -313,6 +313,94 @@ export async function planCandidates(answers: Answers, only?: Stop[]): Promise<V
 
 async function everyCandidate(answers: Answers, only?: Stop[]): Promise<Venue[]> {
   if (usingSampleData) return sampleVenues;
+  const found = await formCandidates(answers, only);
+  return only || !answers.extras ? found : uniqueVenues([...found, ...(await extraCandidates(answers, found))]);
+}
+
+/** Somewhere to swap to at each stop the guest added in the chat (L-019), close to where it is. */
+async function extraCandidates(answers: Answers, have: Venue[]): Promise<Venue[]> {
+  const order = nightOrder(answers);
+  const at = (slug?: string) => (slug ? have.find((v) => v.slug === slug) : undefined);
+  const lists = await Promise.all(
+    order.filter(isExtra).map(async (slot) => {
+      const extra = answers.extras?.[slot];
+      if (!extra || extra.place) return [];
+      const before = order.slice(0, order.indexOf(slot)).reverse().map((s) => at(answers.swaps?.[s])).find(Boolean);
+      const near = before ?? at(answers.swaps?.[slot]) ?? getArea(answers.area);
+      if (!near) return [];
+      const types: VenueType[] = extra.stop === "club" ? ["club", "bar"] : [stopVenueType[extra.stop]];
+      return nearbyVenues({ lat: near.lat, lng: near.lng, km: 1.2, types, look: extra.look, limit: 60 });
+    }),
+  );
+  return lists.flat();
+}
+
+/**
+ * Venues around a point, whatever the form asked for: only the sort of place, how far, and
+ * (when given) words to look for and a top price. The best matches first, then rating and
+ * distance. For stops the guest adds and the chat's open search; hours are the caller's job.
+ */
+export async function nearbyVenues({
+  lat,
+  lng,
+  km,
+  types,
+  look,
+  maxPrice,
+  limit = 100,
+}: {
+  lat: number;
+  lng: number;
+  km: number;
+  types: VenueType[];
+  look?: string;
+  maxPrice?: number;
+  limit?: number;
+}): Promise<Venue[]> {
+  const order = <T extends Pick<Venue, "lat" | "lng" | "rating" | "name" | "vibeTags" | "musicTags" | "description">>(list: T[]): T[] => {
+    const s = (v: T) => (look ? 6 * lookScore(v, look) : 0) + 1.5 * ((v.rating ?? 6.5) - 7.5) - 3 * distanceKm(v, { lat, lng });
+    return list
+      .filter((v) => distanceKm(v, { lat, lng }) <= km)
+      .map((v) => ({ v, s: s(v) }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, limit)
+      .map((x) => x.v);
+  };
+  if (usingSampleData) return order(sampleVenues.filter((v) => types.includes(v.type) && (!maxPrice || (v.priceBand ?? 1) <= maxPrice)));
+  const dLat = km / 111;
+  const dLng = km / (111 * Math.cos((lat * Math.PI) / 180));
+  let query = db()
+    .from("venues")
+    .select("slug, name, type, lat, lng, rating, cuisine, fsq_categories, fsq_tastes, vibe_tags, ai_summary, description")
+    .eq("published", true)
+    .in("type", types)
+    .gte("lat", lat - dLat)
+    .lte("lat", lat + dLat)
+    .gte("lng", lng - dLng)
+    .lte("lng", lng + dLng);
+  if (maxPrice) query = query.or(`price_band.is.null,price_band.lte.${maxPrice}`);
+  const { data, error } = await query.order("rating", { ascending: false, nullsFirst: false }).limit(1000);
+  if (error) fail("nearby venues", error);
+  const rows = data
+    .filter((v) => !closedVenues.has(v.slug) && !notForGuests.has(v.slug))
+    .map((v) => ({
+      slug: v.slug as string,
+      name: v.name as string,
+      lat: v.lat as number,
+      lng: v.lng as number,
+      rating: (v.rating as number | null) ?? undefined,
+      cuisine: (v.cuisine as string | null) ?? undefined,
+      categories: (v.fsq_categories as string[] | null) ?? [],
+      tastes: (v.fsq_tastes as string[] | null) ?? [],
+      vibeTags: (v.vibe_tags as string[] | null) ?? [],
+      musicTags: [] as string[],
+      aiSummary: (v.ai_summary as string | null) ?? undefined,
+      description: (v.description as string | null) ?? "",
+    }));
+  return venuesWithHours(order(rows).map((v) => v.slug));
+}
+
+async function formCandidates(answers: Answers, only?: Stop[]): Promise<Venue[]> {
   const weekday = weekdayOf(answers.date);
   const centre = getArea(answers.area);
   const region = answers.area.startsWith("region:") ? answers.area.slice("region:".length) : null;
@@ -499,7 +587,6 @@ function judgement(r: VenueRow): VenueJudgement | undefined {
   };
 }
 
-const lgbtqWords = /\bgay\b|\blgbt|\bqueer\b|\blesbian\b/i;
 
 /** Foursquare's category or taste says so, or someone tagged it by hand ("lgbtq" in vibe_tags; "-lgbtq" blocks it). */
 function lgbtqEvidence(r: VenueRow): boolean {

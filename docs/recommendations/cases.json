@@ -498,6 +498,38 @@
         "music": "any"
       },
       "notes": "D-53: midnight goes straight to the dance floor."
+    },
+    {
+      "id": "chat1-pub-before-club",
+      "round": "Founder's chat test, 30 Dec 2026",
+      "brief": "Friends, Mayfair, drinks and dancing, ££££, then \"add a pub between the first bar and the club\" in the chat",
+      "answers": {
+        "date": "2027-01-09",
+        "start": "21:00",
+        "area": "mayfair",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [],
+        "kind": "drinks-dancing",
+        "budget": 4,
+        "energy": "dancing",
+        "music": "any",
+        "extras": {
+          "extra1": {
+            "stop": "drinks",
+            "label": "Pub",
+            "look": "pub"
+          }
+        },
+        "order": [
+          "drinks",
+          "extra1",
+          "club"
+        ]
+      },
+      "notes": "L-019: the chat refused this and said there was no pub nearby. The pubs were there, hidden by the ££££ budget."
     }
   ]
 }

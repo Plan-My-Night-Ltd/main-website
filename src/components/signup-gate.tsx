@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { prepareNight } from "@/app/plan/actions";
-import { AuthForm } from "@/components/auth-form";
+import { AuthForm, SignInLine } from "@/components/auth-form";
 import type { AuthError } from "@/lib/auth-errors";
 
 // The pop-up over a signed-out guest's plan. It can't be closed: the plan behind it
@@ -49,6 +49,7 @@ export function SignupGate({
         <h2 id="gate-title" className="mt-3 text-title font-light">
           {mode === "signup" ? "Create a free account to see it" : "Sign in to see your night"}
         </h2>
+        {mode === "signup" && <SignInLine next={next} onSwitch={() => setMode("login")} />}
         <p id="gate-summary" className="mt-3 text-ash">
           {summary} We&apos;ll keep it in your account, along with every night you plan after it.
         </p>

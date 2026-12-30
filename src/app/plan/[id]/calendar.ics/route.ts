@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/plan/[id]/ca
 
   const plan = buildPlan(answers, await planCandidates(answers), listAreas(), londonToday());
   const stops: CalendarStop[] = plan.stops.flatMap((s) =>
-    s.venue && s.leave !== undefined ? [{ stop: s.stop, venue: s.venue, arrive: s.arrive, leave: s.leave, untilLate: s.untilLate }] : [],
+    s.venue && s.leave !== undefined ? [{ label: s.label, venue: s.venue, arrive: s.arrive, leave: s.leave, untilLate: s.untilLate }] : [],
   );
   if (stops.length === 0) return new Response("Nothing to add yet.", { status: 404 });
 

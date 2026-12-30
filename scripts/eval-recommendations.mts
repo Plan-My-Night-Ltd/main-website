@@ -17,8 +17,8 @@
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { cuisinePattern, normalizeAnswers, stopLabel, wantedMusic, type Answers, type Stop } from "@/lib/plan/answers";
-import { buildPlan, distanceKm, isLgbtq, mainCuisine, shortlist, stopCell, wantsLgbtq, type PlannedStop } from "@/lib/plan/build";
+import { cuisinePattern, isExtra, normalizeAnswers, wantedMusic, type Answers, type Stop } from "@/lib/plan/answers";
+import { buildPlan, distanceKm, isLgbtq, lookScore, mainCuisine, shortlist, stopCell, wantsLgbtq, type PlannedStop } from "@/lib/plan/build";
 import type { Area, Venue } from "@/lib/types";
 import { findVenuesByName, listAreas, planCandidates, usingSampleData } from "@/lib/venues";
 
@@ -114,7 +114,7 @@ for (const c of cases) {
   say(`\n${c.id}  ${c.brief}${c.founderScore !== undefined ? `  (founder: ${c.founderScore}/10)` : ""}`);
   for (const [i, s] of plan.stops.entries()) {
     const v = s.venue;
-    const label = stopLabel[s.stop];
+    const label = s.label;
     if (!v) {
       checks.push([`${label}: a venue found`, false]);
       say(`  ${label.padEnd(8)} nothing found`);
@@ -123,6 +123,15 @@ for (const c of cases) {
     const price = v.priceBand === undefined ? "price unknown" : `£${v.priceBand}`;
     say(`  ${label.padEnd(8)} ${v.name} [${v.areaSlug}] ${price}, ${v.categories.slice(0, 2).join("/")}`);
     say(`  ${"".padEnd(8)} or: ${s.alternatives.map((x) => x.name).join(", ") || "nothing else"}`);
+
+    // A stop the guest added in the chat follows what they said, not the form's brief (L-019).
+    if (isExtra(s.stop)) {
+      const look = a.extras?.[s.stop]?.look;
+      if (look) checks.push(["added stop is what they asked for", lookScore(v, look) > 0, `${v.name} for ${look}`]);
+      checks.push(["added stop is on the way", !s.travel || s.travel.minutes <= maxLegMinutes[a.transport], `${s.travel?.minutes} min ${s.travel?.mode}`]);
+      checks.push(["LGBTQ+ only when asked", ![v, ...s.alternatives].some(isLgbtq)]);
+      continue;
+    }
 
     if (s.stop === "dinner" && pattern) checks.push(["cuisine (main)", new RegExp(pattern, "i").test(mainCuisine(v)), mainCuisine(v) || "unknown"]);
     checks.push(["in the area", nearArea(v, a), v.areaSlug]);

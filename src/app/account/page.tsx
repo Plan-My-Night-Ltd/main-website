@@ -17,8 +17,8 @@ import { isWalkIn } from "@/lib/booking/links";
 import { decodeAnswers, encodeAnswers, type Answers } from "@/lib/plan/answers";
 import { withBookings, type NightBooking } from "@/lib/plan/bookings";
 import { holidayOn } from "@/lib/plan/holidays";
-import { buildPlan, type Plan } from "@/lib/plan/build";
-import { shapeLabel, whereLabel } from "@/lib/plan/describe";
+import { buildPlan, pinnedVenues, type Plan } from "@/lib/plan/build";
+import { nightShape, whereLabel } from "@/lib/plan/describe";
 import { photo, type Photo } from "@/lib/photos";
 import { serverSupabase } from "@/lib/supabase/server";
 import type { Area, Venue } from "@/lib/types";
@@ -66,7 +66,7 @@ function areaPhoto(area: string): Photo | undefined {
 export default async function AccountPage(props: PageProps<"/account">) {
   const supabase = await serverSupabase();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-  if (!supabase || !user) redirect("/login?next=/account");
+  if (!supabase || !user) redirect("/signup?next=/account");
 
   const initialTab = (await props.searchParams).tab === "places" ? "places" : "nights";
 
@@ -249,7 +249,7 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
   const sortedCount = venueStops.filter((s) => booked.has(s.venue!.slug) || isWalkIn(s.venue!, s.stop, plan.answers)).length;
   const holiday = holidayOn(saved.night_date);
   // Opens exactly the night shown here.
-  const planKey = encodeAnswers({ ...plan.answers, swaps: Object.fromEntries(venueStops.map((s) => [s.stop, s.venue!.slug])) });
+  const planKey = encodeAnswers({ ...plan.answers, swaps: pinnedVenues(venueStops) });
   const p = areaPhoto(saved.area);
   return (
     <section aria-labelledby="next-night" className="mt-8 overflow-hidden border border-line bg-raised">
@@ -262,7 +262,7 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
             {longDate(saved.night_date)} in {whereLabel(saved.area)}
           </h2>
           <p className="mt-1 text-sm text-white/75">
-            {shapeLabel(saved.answers.stops)}, {people(saved.answers.partySize)}
+            {nightShape(saved.answers)}, {people(saved.answers.partySize)}
           </p>
         </div>
       </div>
@@ -271,7 +271,7 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
           stops={plan.stops}
           size="compact"
           renderDetails={(s) =>
-            booked.has(s.venue!.slug) ? (
+            s.venue!.own ? null : booked.has(s.venue!.slug) ? (
               <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-white">
                 <Tick />
                 Booked
@@ -368,7 +368,7 @@ function NightList({
                     {whereLabel(p.area)}
                   </span>
                   <span className="block truncate text-sm text-ash">
-                    {shapeLabel(p.answers.stops)}, {people(p.answers.partySize)}
+                    {nightShape(p.answers)}, {people(p.answers.partySize)}
                   </span>
                   {booked && (
                     <span className="mt-0.5 flex items-center gap-1.5 text-sm text-white/85">

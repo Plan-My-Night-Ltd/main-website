@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { clock, friendlyTime } from "@/lib/format";
-import { stopLabel } from "@/lib/plan/answers";
 import type { PlannedStop } from "@/lib/plan/build";
 import { areaName } from "@/lib/data/areas";
 
@@ -62,19 +61,23 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
 
               <div className={compact ? "pb-1" : "pb-12"}>
                 <p className={`text-sm ${c.muted}`}>
-                  {stopLabel[s.stop]}
+                  {s.label}
                   {s.venue && s.leave !== undefined && !compact && <> until {s.untilLate ? "late" : friendlyTime(clock(s.leave))}</>}
                 </p>
 
                 {s.venue ? (
                   <>
                     <h3 className={`mt-0.5 font-light leading-snug ${compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"}`}>
-                      <Link href={`/venues/${s.venue.slug}`} className="underline-offset-[6px] hover:underline">
-                        {s.venue.name}
-                      </Link>
+                      {s.venue.own ? (
+                        s.venue.name
+                      ) : (
+                        <Link href={`/venues/${s.venue.slug}`} className="underline-offset-[6px] hover:underline">
+                          {s.venue.name}
+                        </Link>
+                      )}
                     </h3>
                     <p className={`mt-1 text-sm ${c.muted}`}>
-                      {areaName(s.venue.areaSlug)}
+                      {s.venue.own ? "Your own place" : areaName(s.venue.areaSlug)}
                       {s.venue.nearestTube && <>, near {s.venue.nearestTube}</>}
                     </p>
                     {renderDetails?.(s)}

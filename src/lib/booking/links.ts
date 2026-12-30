@@ -1,6 +1,6 @@
 import type { BookingPlatform } from "@/lib/booking/platforms";
 import { clock, friendlyTime } from "@/lib/format";
-import type { Answers, Stop } from "@/lib/plan/answers";
+import type { Answers, Slot } from "@/lib/plan/answers";
 import type { Venue } from "@/lib/types";
 
 // Where the booking button goes: the venue's own booking page, opened on the night's
@@ -73,6 +73,7 @@ export function bookingTarget(venue: Venue): BookingTarget {
  * No link is not the same as no bookings, so everywhere else is "takes-bookings" or "unknown".
  */
 export function bookingsAt(venue: Venue): "takes-bookings" | "walk-in" | "unknown" {
+  if (venue.own) return "walk-in"; // the guest's own place: nothing for us to book
   const judged = venue.ai?.bookings;
   if (venue.acceptsReservations === false && (judged !== "bookable" || !venue.bookingUrl)) return "walk-in";
   if (venue.bookingUrl || venue.acceptsReservations || judged === "bookable") return "takes-bookings";
@@ -81,7 +82,7 @@ export function bookingsAt(venue: Venue): "takes-bookings" | "walk-in" | "unknow
 }
 
 /** A stop that needs no booking: a known walk-in, or one the guest says they'll walk in to. */
-export function isWalkIn(venue: Venue, stop: Stop, answers: Pick<Answers, "walkIns">): boolean {
+export function isWalkIn(venue: Venue, stop: Slot, answers: Pick<Answers, "walkIns">): boolean {
   return answers.walkIns?.[stop] === venue.slug || bookingsAt(venue) === "walk-in";
 }
 

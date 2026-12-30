@@ -5,6 +5,18 @@ import { nightMinutes } from "@/lib/format";
 // questionnaire are still read: decodeAnswers() translates them.
 
 export type Stop = "dinner" | "drinks" | "club";
+// Stops the guest added in the chat (L-019). Each has its own slot, so a night can have
+// two bars, or food after the club.
+export const extraSlots = ["extra1", "extra2", "extra3", "extra4"] as const;
+export type ExtraSlot = (typeof extraSlots)[number];
+/** One place in the night: a stop from the form, or one the guest added. */
+export type Slot = Stop | ExtraSlot;
+export type ExtraStop = {
+  stop: Stop; // what sort of stop it is: dinner = food, drinks = a bar or pub, club = dancing
+  label: string; // the heading on the plan, e.g. "Pub"
+  look?: string; // what to look for when swapping it, e.g. "pub"
+  place?: string; // the guest's own place, by name, when it isn't one of our venues
+};
 export type Group = "date" | "friends" | "celebration" | "work" | "solo";
 export type Transport = "walk" | "tube" | "cab";
 export type Kind = "dinner" | "drinks" | "dinner-drinks" | "drinks-dancing" | "full";
@@ -40,9 +52,14 @@ export type Answers = {
   vibes: Vibe[];
   cuisines: Cuisine[]; // up to three; empty means "Anything good". Only asked when dinner is part of the night
   music: Music; // only asked when they'll be dancing (needsMusic)
-  swaps?: Partial<Record<Stop, string>>; // stop -> venue slug the guest (or the chat) picked instead
-  times?: Partial<Record<Stop, string>>; // stop -> HH:MM, the time a stop is booked for (spec 13.6, D-50)
-  walkIns?: Partial<Record<Stop, string>>; // stop -> venue slug the guest says they'll walk in to (D-57)
+  swaps?: Partial<Record<Slot, string>>; // stop -> venue slug the guest (or the chat) picked instead
+  times?: Partial<Record<Slot, string>>; // stop -> HH:MM, the time a stop is booked for or set to (spec 13.6, D-50)
+  walkIns?: Partial<Record<Slot, string>>; // stop -> venue slug the guest says they'll walk in to (D-57)
+  // The guest's own shape for the night, made in the chat (L-019). None of it changes the
+  // search (searchKey() leaves it out), so it stays the same saved night.
+  extras?: Partial<Record<ExtraSlot, ExtraStop>>; // stops they added
+  order?: Slot[]; // every stop in order, once they've added, dropped or moved one
+  stays?: Partial<Record<Slot, number>>; // stop -> minutes there, when they said how long
 };
 
 export const stopOrder: Stop[] = ["dinner", "drinks", "club"];
@@ -52,6 +69,34 @@ export const stopLabel: Record<Stop, string> = {
   drinks: "Drinks",
   club: "Dancing",
 };
+
+/** The night's stops in order, with any the guest added, and without any they dropped. */
+export function nightOrder(a: Pick<Answers, "stops" | "order">): Slot[] {
+  return a.order ?? stopOrder.filter((s) => a.stops.includes(s));
+}
+
+/** What sort of stop a slot is. */
+export function slotStop(a: Pick<Answers, "extras">, slot: Slot): Stop {
+  return isExtra(slot) ? (a.extras?.[slot]?.stop ?? "drinks") : slot;
+}
+
+export function slotLabel(a: Pick<Answers, "extras">, slot: Slot): string {
+  return isExtra(slot) ? (a.extras?.[slot]?.label ?? stopLabel[slotStop(a, slot)]) : stopLabel[slot];
+}
+
+export function isExtra(slot: Slot): slot is ExtraSlot {
+  return (extraSlots as readonly string[]).includes(slot);
+}
+
+/** The form's stops that are still in the night. */
+export function activeStops(a: Pick<Answers, "stops" | "order">): Stop[] {
+  return nightOrder(a).filter((s): s is Stop => !isExtra(s));
+}
+
+/** The night as the form asked for it, without the guest's own stops, order and lengths. */
+export function formNight(a: Answers): Answers {
+  return { ...a, extras: undefined, order: undefined, stays: undefined };
+}
 
 export const maxPartySize = 20;
 
@@ -303,9 +348,10 @@ function fromBase64Url(s: string): string {
   return atob(padded);
 }
 
-// Answers only contain ASCII (slugs, dates, tags), so plain btoa is safe.
+// btoa only takes ASCII. Everything is (slugs, dates, tags) except the name of a guest's
+// own place, so anything else is written as a JSON escape, which decodes by itself.
 export function encodeAnswers(a: Answers): string {
-  return toBase64Url(JSON.stringify(a));
+  return toBase64Url(JSON.stringify(a).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`));
 }
 
 export function decodeAnswers(id: string): Answers | null {
@@ -387,17 +433,25 @@ export function normalizeAnswers(raw: unknown): Answers | null {
   const group = oneOf(groupOptions.map((g) => g.value), r.group, "friends");
   const partySize = group === "solo" ? 1 : Math.min(Math.max(Math.round(Number(r.partySize)) || 2, 2), maxPartySize);
 
-  const perStop = (value: unknown, pattern: RegExp): Partial<Record<Stop, string>> | undefined =>
+  const { extras, order } = nightShapeFrom(r, stops);
+  const slots = order ?? stops;
+
+  const perStop = (value: unknown, pattern: RegExp): Partial<Record<Slot, string>> | undefined =>
     value && typeof value === "object"
       ? Object.fromEntries(
           Object.entries(value as Record<string, unknown>).filter(
-            ([k, v]) => stops.includes(k as Stop) && typeof v === "string" && pattern.test(v),
+            ([k, v]) => slots.includes(k as Slot) && typeof v === "string" && pattern.test(v),
           ),
         )
       : undefined;
   const swaps = perStop(r.swaps, /^[a-z0-9-]{1,120}$/);
   const times = perStop(r.times, /^([01]\d|2[0-3]):[0-5]\d$/);
   const walkIns = perStop(r.walkIns, /^[a-z0-9-]{1,120}$/);
+  const stays = Object.fromEntries(
+    Object.entries(r.stays && typeof r.stays === "object" ? (r.stays as Record<string, unknown>) : {})
+      .filter(([k, v]) => slots.includes(k as Slot) && Number(v) >= minStay && Number(v) <= maxStay)
+      .map(([k, v]) => [k, Math.round(Number(v))]),
+  ) as Partial<Record<Slot, number>>;
 
   return {
     date: r.date,
@@ -416,5 +470,39 @@ export function normalizeAnswers(raw: unknown): Answers | null {
     ...(swaps && Object.keys(swaps).length ? { swaps } : {}),
     ...(times && Object.keys(times).length ? { times } : {}),
     ...(walkIns && Object.keys(walkIns).length ? { walkIns } : {}),
+    ...(extras ? { extras } : {}),
+    ...(order ? { order } : {}),
+    ...(Object.keys(stays).length ? { stays } : {}),
   };
+}
+
+/** The shortest and longest a guest can say they'll be somewhere, in minutes. */
+export const minStay = 15;
+export const maxStay = 360;
+
+/** Tidies words that end up on the plan: one line, no control characters, not too long. */
+export function plainText(v: unknown, max: number): string {
+  return typeof v === "string" ? v.replace(/[\p{C}<>]/gu, " ").replace(/\s+/g, " ").trim().slice(0, max).trim() : "";
+}
+
+/** A checked extra stop, or null when it doesn't say what sort of stop it is. */
+export function toExtra(raw: unknown): ExtraStop | null {
+  const x = raw as Partial<Record<keyof ExtraStop, unknown>> | null | undefined;
+  if (!x || typeof x !== "object" || !stopOrder.includes(x.stop as Stop)) return null;
+  const stop = x.stop as Stop;
+  const look = plainText(x.look, 60);
+  const place = plainText(x.place, 60);
+  return { stop, label: plainText(x.label, 24) || stopLabel[stop], ...(look ? { look } : {}), ...(place ? { place } : {}) };
+}
+
+/** The guest's extra stops and their order, checked: every stop once, nothing the night doesn't have. */
+function nightShapeFrom(r: Record<string, unknown>, stops: Stop[]): { extras?: Answers["extras"]; order?: Slot[] } {
+  if (!Array.isArray(r.order)) return {};
+  const given = (r.extras && typeof r.extras === "object" ? r.extras : {}) as Record<string, unknown>;
+  const order = [...new Set(r.order as Slot[])].filter((s) =>
+    isExtra(s) ? toExtra(given[s]) !== null : stops.includes(s),
+  );
+  if (order.length === 0 || order.join() === stops.join()) return {};
+  const extras = Object.fromEntries(order.filter(isExtra).map((s) => [s, toExtra(given[s])!]));
+  return { order, ...(Object.keys(extras).length ? { extras } : {}) };
 }

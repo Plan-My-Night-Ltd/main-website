@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { button } from "@/components/ui";
 import type { AuthError } from "@/lib/auth-errors";
 import { loadQuietly } from "@/lib/plan/handoff";
@@ -23,7 +23,7 @@ type Props = {
   mode: Mode;
   next: string;
   error?: AuthError;
-  /** When given, the "sign in instead" link switches mode in place (used by the sign-up pop-up). */
+  /** When given, the "Create an account" link on sign-in switches mode in place (used by the sign-up pop-up). */
   onSwitchMode?: (mode: Mode) => void;
   /** Runs once signed in, before going on to `next` (the plan pop-up uses it to have Claude curate the night). */
   onSignedIn?: () => Promise<unknown>;
@@ -283,7 +283,11 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
         {unconfirmed && <ResendLink email={unconfirmed} redirectTo={callback(next)} />}
         {existing && (
           <p className="text-sm text-danger" role="alert">
-            You already have an account with this email. Choose &ldquo;Sign in&rdquo; below, or{" "}
+            You already have an account with this email.{" "}
+            <SignInInstead next={next} onSwitch={onSwitchMode && (() => onSwitchMode("login"))}>
+              Sign in
+            </SignInInstead>
+            , or{" "}
             <Link href="/forgot-password" className="text-white underline underline-offset-4">
               reset your password
             </Link>
@@ -295,30 +299,21 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
         </button>
       </form>
 
-      <p className="mt-8 text-sm text-ash">
-        {mode === "login" ? "New here? " : "Already have an account? "}
-        {onSwitchMode ? (
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              setExisting(false);
-              setUnconfirmed(null);
-              onSwitchMode(mode === "login" ? "signup" : "login");
-            }}
-            className="text-white underline underline-offset-4"
-          >
-            {mode === "login" ? "Create an account" : "Sign in"}
-          </button>
-        ) : (
-          <Link
-            href={`${mode === "login" ? "/signup" : "/login"}?next=${encodeURIComponent(next)}`}
-            className="text-white underline underline-offset-4"
-          >
-            {mode === "login" ? "Create an account" : "Sign in"}
-          </Link>
-        )}
-      </p>
+      {/* Sign-up has its way to sign in under the heading (SignInLine). */}
+      {mode === "login" && (
+        <p className="mt-8 text-sm text-ash">
+          New here?{" "}
+          {onSwitchMode ? (
+            <button type="button" onClick={() => onSwitchMode("signup")} className="text-white underline underline-offset-4">
+              Create an account
+            </button>
+          ) : (
+            <Link href={`/signup?next=${encodeURIComponent(next)}`} className="text-white underline underline-offset-4">
+              Create an account
+            </Link>
+          )}
+        </p>
+      )}
 
       {mode === "login" && (
         <p className="mt-4 text-xs leading-relaxed text-ash">
@@ -330,6 +325,31 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
         </p>
       )}
     </div>
+  );
+}
+
+function SignInInstead({ next, onSwitch, children }: { next: string; onSwitch?: () => void; children: ReactNode }) {
+  const cls = "text-white underline underline-offset-4";
+  return onSwitch ? (
+    <button type="button" onClick={onSwitch} className={cls}>
+      {children}
+    </button>
+  ) : (
+    <Link href={`/login?next=${encodeURIComponent(next)}`} className={cls}>
+      {children}
+    </Link>
+  );
+}
+
+/** Straight under "Create an account", which is what everyone signed out sees first. */
+export function SignInLine({ next, onSwitch }: { next: string; onSwitch?: () => void }) {
+  return (
+    <p className="mt-3 text-ash">
+      <SignInInstead next={next} onSwitch={onSwitch}>
+        Sign in
+      </SignInInstead>{" "}
+      if you already have an account
+    </p>
   );
 }
 

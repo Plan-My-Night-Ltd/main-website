@@ -1,11 +1,11 @@
-import type { Stop } from "@/lib/plan/answers";
+import type { Slot } from "@/lib/plan/answers";
 
 // Hand-offs between the chat, which lives in the /plan layout, and the plan page
 // under it. Plain module state: both run in the same browser tab, and nothing here
 // needs to survive a reload.
 
 /** Stop -> venue slug. */
-export type StopVenues = Partial<Record<Stop, string>>;
+export type StopVenues = Partial<Record<Slot, string>>;
 
 /** What the plan page is showing right now. */
 export type PlanSnapshot = {

@@ -59,5 +59,7 @@ export async function GET(request: NextRequest) {
     url.searchParams.set("auth_error", kind);
     return NextResponse.redirect(url);
   }
-  return NextResponse.redirect(`${origin}/login?error=${kind}&next=${encodeURIComponent(next)}`);
+  // Google or Apple from the sign-up form (consent=1) goes back there; an old link means they have an account.
+  const page = kind !== "link" && searchParams.get("consent") === "1" ? "signup" : "login";
+  return NextResponse.redirect(`${origin}/${page}?error=${kind}&next=${encodeURIComponent(next)}`);
 }

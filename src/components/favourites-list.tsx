@@ -38,7 +38,7 @@ export function FavouritesList({ items }: { items: FavouriteItem[] }) {
             <span className="block truncate text-lg leading-snug font-light underline-offset-[6px] group-hover:underline">{item.name}</span>
             <span className="block truncate text-sm text-ash">{item.line}</span>
           </Link>
-          <HeartButton name={item.name} saved={saved.has(item.slug)} onToggle={() => toggle(item.slug)} signedIn loginHref="/login" size="lg" />
+          <HeartButton name={item.name} saved={saved.has(item.slug)} onToggle={() => toggle(item.slug)} signedIn loginHref="/signup" size="lg" />
         </li>
       ))}
     </ul>

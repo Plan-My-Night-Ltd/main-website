@@ -4,6 +4,7 @@ import { cachedCuration, curateNight, curationPending } from "@/lib/ai/curate";
 import { decodeAnswers, type Stop } from "@/lib/plan/answers";
 import { searchKey } from "@/lib/plan/describe";
 import { startPassed } from "@/lib/plan/past";
+import { moveSavedNight } from "@/lib/plan/saved";
 import { isSharedLink, sharePath } from "@/lib/plan/share";
 import { authConfigured } from "@/lib/supabase/env";
 import { serverSupabase } from "@/lib/supabase/server";
@@ -70,6 +71,15 @@ export async function setBooked(input: BookingInput, booked: boolean): Promise<b
   return !moved;
 }
 
+/** The saved night follows a change from the chat that had to wait for the guest's OK, because it replaces a booking. */
+export async function moveNight(fromKey: string, toKey: string): Promise<void> {
+  const from = decodeAnswers(fromKey);
+  const to = decodeAnswers(toKey);
+  const supabase = await serverSupabase();
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+  if (from && to && user) await moveSavedNight(user.id, from, to);
+}
+
 /** For the plan page while Claude is still choosing: "done" once its picks are stored. */
 export async function curationStatus(planKey: string): Promise<"done" | "pending" | "none"> {
   const answers = decodeAnswers(planKey);
@@ -90,7 +100,9 @@ export async function sharePathFor(planKey: string, fromKey: string, fromToken?:
   const next = decodeAnswers(planKey);
   const from = decodeAnswers(fromKey);
   if (!next || !from || searchKey(next) !== searchKey(from)) return null;
-  if (authConfigured && !isSharedLink(fromKey, fromToken)) {
+  // A guest's own place is free text, so someone without an account can't sign a link with a new one.
+  const sameExtras = JSON.stringify(next.extras) === JSON.stringify(from.extras);
+  if (authConfigured && !(sameExtras && isSharedLink(fromKey, fromToken))) {
     const supabase = await serverSupabase();
     const user = supabase ? (await supabase.auth.getUser()).data.user : null;
     if (!user) return null;

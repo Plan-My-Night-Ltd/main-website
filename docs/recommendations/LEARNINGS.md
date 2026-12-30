@@ -2,7 +2,7 @@
 
 This file is the memory of the recommendation engine. Every round of testing adds to it, and every change to the engine, the venue tags or Claude's prompts should start here. The aim is simple: **the night we plan must match what the guest answered in the form.**
 
-Last updated: 29 Dec 2026, with the owner's adjustments D-50 to D-59 (L-008, L-016, L-017, L-018). Before that, 26 Dec, after the founder's live-site test of 22 Dec (L-014). Before that, 15 Dec, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
+Last updated: 30 Dec 2026, after the founder's chat test (L-019). Before that, 29 Dec, with the owner's adjustments D-50 to D-59 (L-008, L-016, L-017, L-018). Before that, 26 Dec, after the founder's live-site test of 22 Dec (L-014). Before that, 15 Dec, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
 
 ## The loop
 
@@ -24,6 +24,7 @@ Rules for editing this file: keep each learning short, write the rule as an inst
 | Shortlist | `plan_candidates()` SQL (migration `20261205000000_ai_price.sql`), `planCandidates()` in `src/lib/venues.ts` | Up to 100 venues per stop (300 for a dinner with a cuisine). Hard filters: venue type, open that weekday, price band (the guest's level or one below), within 1.8 km of the area plus one hop. Cuisine, vibe and music only add points here; the engine applies the musts next. |
 | Ranking | `rankForStop()` and `score()` in `src/lib/plan/build.ts` | Musts, in order: in the area (1.3 km of the centre) with each leg in reach (0.8 km walking, 2 km Tube, 3 km cab), open long enough, **cuisine on the main cuisine**, no fast food for dinner, **rooftop only at its one stop**, the exact budget level when any fits. If nothing fits, it looks out to 1.8 km (not when walking) and says so in a note. Then one additive score: tags +3/+2, music +8 (a club without it −6), price, rating, distance from the area centre and the last stop, booking signals. |
 | Claude | `src/lib/ai/curate.ts` (signed-in guests) | Picks each stop from a shortlist: the top 8 plus 6 at random from the next 40. Its prompt starts with the musts (cuisine, area, music promises, occasion), then who's coming, energy, vibes, budget and group size. Stored picks are keyed `v3`. |
+| Chat | `src/lib/ai/chat.ts` | Reshapes the night after it's planned: adds, drops, reorders, retimes and swaps stops. `find_venues` keeps to the form's brief; `search_nearby` looks only at opening hours and distance (L-019). |
 | Checks | `buildPlan()` | Claude's pick is used only if it's in the ranked list for that stop; otherwise the top-scored venue is used. |
 
 ## What each answer must guarantee
@@ -196,6 +197,14 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Evidence:** Mister Nice (Mayfair) was still suggested after closing. Foursquare has no closing date for it, so the monthly import can't catch it.
 - **Rule:** Check closures against Google Maps, not Foursquare: `npm run check:closed` (looks only; `--apply` unpublishes). Closures a person confirms go in `src/lib/data/closed-venues.ts`, which takes effect at once.
 - **Status:** Built 29 Dec, tested on made-up results only. The full check hasn't been run: it needs billing on for the Google key (D-14), or about $14 through Apify. It then runs after each monthly import. Five are confirmed closed: Mister Nice, Botwa, Lio (listed twice) and Urban Golf. Clash Bar is shut for renovation until 2027 and still listed.
+
+### L-019 The form is a starting point: the chat makes what they ask for happen
+- **Evidence:** 30 Dec, Mayfair, ££££. The founder asked the chat for a pub between the bar and Maddox Club. It said it couldn't add a stop, that there was no pub nearby, and that The Clachan isn't one of our venues. All three were wrong: 15 pubs are within 300 m of Maddox, The Clachan among them.
+- **Root causes:** A night could only hold one stop of each type. Every search kept to the form's budget, so £ pubs were hidden on a ££££ night. The chat denied a venue without looking it up.
+- **Rule:** The form's area, budget, energy and vibe shape the first plan. A stop the guest adds follows what they said, plus opening hours and the walk. Never answer with what the plan can't do. Look a venue up before saying it isn't ours; one that isn't can still go in by name.
+- **Rule:** Say only what we know. No claims about how busy a place is now, and no walking times a tool didn't give.
+- **How:** A night is an ordered list of stops: the form's, plus up to four added (`extras`, `order` and `stays` in `answers.ts`, `rankExtra()` in `build.ts`). They stay out of `searchKey()`, so it's still the same saved night. `nearbyVenues()` in `venues.ts` ignores the brief. LGBTQ+ venues still only when asked (L-016), and nothing moves into the past (D-51).
+- **Status:** Done 30 Dec, case `chat1-pub-before-club`. The chat itself was tried on six conversations (planning, ideas, during the night, late food, a place that isn't ours), not in the eval.
 
 ## Venue corrections from testing
 

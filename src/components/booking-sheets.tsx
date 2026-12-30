@@ -6,7 +6,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import { askChat } from "@/components/plan-chat";
 import { button } from "@/components/ui";
 import { clock, friendlyTime, nightMinutes } from "@/lib/format";
-import { stopLabel, type Stop } from "@/lib/plan/answers";
+import type { Stop } from "@/lib/plan/answers";
 import { hasPassed } from "@/lib/plan/past";
 import type { Venue } from "@/lib/types";
 
@@ -154,7 +154,7 @@ export function DidYouBook({
           </>
         ) : (
           <Link href={loginHref} className={button.light}>
-            Sign in to mark it booked
+            Create an account to mark it booked
           </Link>
         )}
         <button type="button" onClick={onNoTable} disabled={saving} className={button.ghost}>
@@ -180,7 +180,7 @@ export function DidYouBook({
  * they cancelled, which unbooks the stop and opens its swap tiles.
  */
 export function ModifyBooking({
-  stop,
+  what,
   venue,
   date,
   arrive,
@@ -190,7 +190,7 @@ export function ModifyBooking({
   onCancelled,
   onClose,
 }: {
-  stop: Stop;
+  what: string; // the stop's heading, in lower case: "dinner", "pub"
   venue: Venue;
   date: string;
   arrive: number;
@@ -215,7 +215,7 @@ export function ModifyBooking({
     const text = draft.trim();
     if (!text) return;
     onClose();
-    askChat({ text: `I've changed my ${stopLabel[stop].toLowerCase()} booking at ${venue.name}: ${text}` });
+    askChat({ text: `I've changed my ${what} booking at ${venue.name}: ${text}` });
   }
   return (
     <BottomSheet label={`Modify booking at ${venue.name}`} onClose={onClose}>

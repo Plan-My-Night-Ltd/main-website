@@ -14,10 +14,10 @@ import { CurationWatcher } from "@/components/curation-watcher";
 import { aiConfigured } from "@/lib/ai/config";
 import { curateNight, curationPending, savedCuration, sharedCuration } from "@/lib/ai/curate";
 import { clock, friendlyTime, londonToday, longDate } from "@/lib/format";
-import { budgetBand, decodeAnswers, encodeAnswers, stopLabel, type Answers } from "@/lib/plan/answers";
+import { budgetBand, decodeAnswers, encodeAnswers, slotStop, type Answers } from "@/lib/plan/answers";
 import { withBookings, type NightBooking } from "@/lib/plan/bookings";
-import { buildPlan, reasonShown, type Curated, type PlannedStop } from "@/lib/plan/build";
-import { nightBlurb, searchKey, shapeLabel, whereLabel } from "@/lib/plan/describe";
+import { buildPlan, pinnedVenues, reasonShown, type Curated, type PlannedStop } from "@/lib/plan/build";
+import { nightBlurb, nightShape, searchKey, whereLabel } from "@/lib/plan/describe";
 import { nightOver, startPassed } from "@/lib/plan/past";
 import { bookingsAt } from "@/lib/booking/links";
 import { isSharedLink, sharePath } from "@/lib/plan/share";
@@ -33,7 +33,7 @@ export async function generateMetadata(props: PageProps<"/plan/[id]">): Promise<
   const answers = decodeAnswers((await props.params).id);
   if (!answers) return { title: "Your night", robots: { index: false } };
   const title = `Our night out: ${longDate(answers.date)} in ${whereLabel(answers.area)}`;
-  const description = `${shapeLabel(answers.stops)} for ${answers.partySize}, planned on Plan My Nights. See the plan.`;
+  const description = `${nightShape(answers)} for ${answers.partySize}, planned on Plan My Nights. See the plan.`;
   return {
     title: "Your night",
     description,
@@ -130,7 +130,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   // The shared link pins the venues shown here, so friends see the same night.
   const pinned: Answers = {
     ...answers,
-    swaps: Object.fromEntries(filledStops.map((s) => [s.stop, s.venue!.slug])),
+    swaps: pinnedVenues(filledStops),
   };
   const shareKey = hasAnyVenue ? encodeAnswers(pinned) : id;
 
@@ -185,6 +185,8 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
       }
       return {
         stop: s.stop,
+        kind: slotStop(answers, s.stop),
+        label: s.label,
         options,
         reasons,
         note: s.note && { line: s.note.line, venue: s.note.venue && toClient(s.note.venue) },
@@ -200,8 +202,8 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
   return (
     <PlanStateProvider
       // Claude's picks landing (CurationWatcher) changes the tiles: start again from them.
-      // The same for a new start or booking time from the chat, which keeps the venues.
-      key={[...filledStops.map((s) => s.venue!.slug), answers.start, JSON.stringify(answers.times ?? {})].join("|")}
+      // The same for new times, or a stop added, dropped or moved, from the chat.
+      key={[...filledStops.map((s) => s.venue!.slug), answers.start, JSON.stringify([answers.times, answers.stays, answers.order, answers.extras])].join("|")}
       init={init}
     >
       <PlanReady />
@@ -292,7 +294,7 @@ function PlanTeaser({ stops }: { stops: PlannedStop[] }) {
             {i < stops.length - 1 && <span className="w-px flex-1 bg-white/70" />}
           </span>
           <div className="pb-14">
-            <p className="text-sm text-ash">{stopLabel[s.stop]}</p>
+            <p className="text-sm text-ash">{s.label}</p>
             <div className="mt-2 h-8 w-[min(18rem,80%)] rounded-full bg-white/25 blur-md" />
             <div className="mt-3 h-4 w-[min(12rem,60%)] rounded-full bg-white/10 blur-md" />
             <div className="mt-5 h-16 max-w-xl rounded bg-white/5 blur-lg" />

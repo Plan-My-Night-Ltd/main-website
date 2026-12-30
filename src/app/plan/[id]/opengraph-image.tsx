@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 import { getArea } from "@/lib/venues";
 import { longDate } from "@/lib/format";
 import { decodeAnswers } from "@/lib/plan/answers";
-import { shapeLabel, whereLabel } from "@/lib/plan/describe";
+import { nightShape, whereLabel } from "@/lib/plan/describe";
 
 // The link preview when a plan is shared (spec 9): the date, the area and the shape of
 // the night over the neighbourhood's photo. No venue names: this image can't see the
@@ -24,7 +24,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
 
   const title = answers ? longDate(answers.date) : "Your night out";
   const line = answers
-    ? [whereLabel(answers.area), shapeLabel(answers.stops), `${answers.partySize} ${answers.partySize === 1 ? "person" : "people"}`].join("  ·  ")
+    ? [whereLabel(answers.area), nightShape(answers), `${answers.partySize} ${answers.partySize === 1 ? "person" : "people"}`].join("  ·  ")
     : "Dinner, drinks and dancing in London, planned in a minute";
 
   return new ImageResponse(
