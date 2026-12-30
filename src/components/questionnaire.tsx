@@ -376,7 +376,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             {energies.length > 1 && (
               <>
                 <h3 className="text-xl font-light">Energy</h3>
-                <div className="mt-5 grid grid-cols-2 gap-px border-y border-line bg-line">
+                <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
                   {energies.map((e, i, all) => (
                     <Option
                       key={e.value}
@@ -501,7 +501,7 @@ function Question({ title, hint, children }: { title: string; hint?: string; chi
 }
 
 function Options({ children }: { children: ReactNode }) {
-  return <div className="grid gap-px border-y border-line bg-line">{children}</div>;
+  return <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line">{children}</div>;
 }
 
 function Option({
@@ -522,8 +522,8 @@ function Option({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`${className} flex items-center justify-between gap-4 px-4 py-5 text-left transition-colors ${
-        selected ? "bg-picked" : "bg-raised hover:bg-picked/60"
+      className={`${className} flex items-center justify-between gap-4 px-4 py-5 text-left transition-colors focus-visible:outline-offset-[-6px]! ${
+        selected ? "bg-picked" : "bg-raised hover:bg-[color-mix(in_oklab,var(--color-picked)_35%,var(--color-raised))]"
       }`}
     >
       <span>
@@ -544,7 +544,7 @@ function AreaChoice({ area, selected, onClick }: { area: AreaOption; selected: b
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`group relative block aspect-[16/10] w-full overflow-hidden text-left outline-offset-2 sm:aspect-[4/3] ${
+      className={`group relative block aspect-[16/10] w-full overflow-hidden rounded-2xl text-left outline-offset-2 sm:aspect-[4/3] ${
         selected ? "outline outline-1 outline-white" : ""
       }`}
     >
