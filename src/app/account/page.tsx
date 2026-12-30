@@ -14,7 +14,7 @@ import { contactEmail } from "@/lib/contact";
 import { launchAreaSlugs } from "@/lib/data/areas";
 import { londonToday, longDate, venueTypeLabel } from "@/lib/format";
 import { savedCuration } from "@/lib/ai/curate";
-import { isWalkIn } from "@/lib/booking/links";
+import { bookingsAt, isWalkIn } from "@/lib/booking/links";
 import { decodeAnswers, encodeAnswers, type Answers } from "@/lib/plan/answers";
 import { nightStatuses, withBookings, type NightBooking } from "@/lib/plan/bookings";
 import { holidayOn } from "@/lib/plan/holidays";
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 type SavedPlan = { id: string; plan_key: string; answers: Answers; night_date: string; area: string; updated_at: string };
 type Visit = { venue_slug: string; visited_on: string };
 type Place = { slug: string; date: string; booked: boolean };
-type NightDone = { names: string[]; allSet: boolean }; // the venues booked on a night, and whether every stop is sorted
+type NightDone = { names: string[]; stopsBooked: number; stops: number; allSet: boolean }; // as NightStatus, with the venues' names
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
@@ -109,19 +109,22 @@ export default async function AccountPage(props: PageProps<"/account">) {
   }
   const placeList = [...places.values()].sort((a, b) => b.date.localeCompare(a.date));
 
+  // Every night's venues, where its link pins them: a walk-in counts as sorted in the list too.
+  const nights = allPlans.map((p) => ({ id: p.id, night_date: p.night_date, answers: decodeAnswers(p.plan_key) ?? p.answers }));
+  const pinned = nights.flatMap((n) => Object.values(n.answers.swaps ?? {}));
   const [venueList, nextPlan] = await Promise.all([
-    getVenuesBySlugs([...new Set([...places.keys(), ...(bookings ?? []).map((b) => b.venue_slug)])]),
+    getVenuesBySlugs([...new Set([...places.keys(), ...(bookings ?? []).map((b) => b.venue_slug), ...pinned])]),
     next ? safeBuild(next, user.id, bookings ?? []) : null,
   ]);
   const venues = new Map(venueList.map((v) => [v.slug, v]));
-  const statuses = nightStatuses(
-    allPlans.map((p) => ({ id: p.id, night_date: p.night_date, answers: decodeAnswers(p.plan_key) ?? p.answers })),
-    bookings ?? [],
-  );
+  const statuses = nightStatuses(nights, bookings ?? [], (slug) => {
+    const venue = venues.get(slug);
+    return Boolean(venue && bookingsAt(venue) === "walk-in");
+  });
   const done = new Map<string, NightDone>();
-  for (const [id, { booked, allSet }] of statuses) {
+  for (const [id, { booked, ...status }] of statuses) {
     const names = booked.map((slug) => venues.get(slug)?.name).filter((n): n is string => Boolean(n));
-    if (names.length) done.set(id, { names, allSet });
+    if (names.length) done.set(id, { names, ...status });
   }
 
   // Your London: neighbourhoods they've actually been out in, and where to try next
@@ -379,10 +382,17 @@ function NightList({
                     {nightShape(p.answers)}, {people(p.answers.partySize)}
                   </span>
                   {status && (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-sm text-gold">
-                      <Tick />
+                    // Gold means nothing's left to do: every stop sorted, or the night has been.
+                    <span
+                      className={`mt-0.5 flex items-center gap-1.5 text-sm ${status.allSet || past ? "text-gold" : "text-white/85"}`}
+                    >
+                      {(status.allSet || past) && <Tick />}
                       <span className="truncate">
-                        {status.allSet && !past ? "All set: " : "Booked: "}
+                        {past || !status.stopsBooked
+                          ? "Booked: "
+                          : status.allSet
+                            ? "All set: "
+                            : `${status.stopsBooked} of ${status.stops} booked: `}
                         {status.names.join(", ")}
                       </span>
                     </span>
