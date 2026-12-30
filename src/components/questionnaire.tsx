@@ -408,7 +408,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
           <Question title="The finishing touches">
             {needsCuisine(a) && (
               <>
-                <h3 className="text-xl font-light">Food</h3>
+                <h3 className="text-xl font-light">What are you craving?</h3>
                 <p className="mt-2 text-sm text-ash">Pick up to three.</p>
                 <div className="mt-5">
                   <Choices>
