@@ -8,7 +8,7 @@ import type { Area } from "@/lib/types";
 export function AreaTile({ area, note, sizes, href }: { area: Area; note?: string; sizes: string; href?: string }) {
   const p = photo(area.slug);
   return (
-    <Link href={href ?? `/areas/${area.slug}`} className="group relative block aspect-[4/5] overflow-hidden bg-raised">
+    <Link href={href ?? `/areas/${area.slug}`} className="group relative block aspect-[4/5] overflow-hidden rounded-2xl bg-raised">
       {p && (
         <Image
           src={p.src}
