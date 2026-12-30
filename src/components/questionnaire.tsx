@@ -428,12 +428,12 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             )}
             {needsMusic(a) &&
               (needsCuisine(a) ? (
-                <SubQuestion title="Music">
+                <SubQuestion title="What gets you dancing?">
                   <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
                 </SubQuestion>
               ) : (
                 <>
-                  <h3 className="text-xl font-light">Music</h3>
+                  <h3 className="text-xl font-light">What gets you dancing?</h3>
                   <div className="mt-5">
                     <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
                   </div>
