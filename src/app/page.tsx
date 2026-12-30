@@ -52,17 +52,16 @@ export default async function Home() {
         )}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/55 to-black/25" />
         <div className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-8 sm:pb-24">
-          <h1 className="max-w-4xl text-display font-light">Your London night, planned in a minute.</h1>
+          <h1 className="max-w-4xl text-display font-light text-balance">Your night, planned in a minute.</h1>
           <p className="mt-6 max-w-xl text-lg font-light text-white/80">
-            Dinner, drinks and somewhere to dance, chosen for you and arranged in order, each a short walk from the
-            last.
+            Dinner, drinks and dancing in London.
           </p>
           <div className="mt-10 flex flex-wrap gap-3">
             <Link href="/plan" className={button.light}>
               Plan my night
             </Link>
-            <Link href="#neighbourhoods" className={button.ghost}>
-              Browse neighbourhoods
+            <Link href="#areas" className={button.ghost}>
+              Browse areas
             </Link>
           </div>
         </div>
@@ -71,15 +70,12 @@ export default async function Home() {
       <section className="bg-raised">
         <div className="mx-auto grid max-w-7xl gap-14 px-4 py-24 sm:px-8 sm:py-32 lg:grid-cols-2 lg:gap-24">
           <div className="max-w-lg">
-            <h2 className="text-title font-light">An evening, arranged.</h2>
+            <h2 className="text-title font-light">Tell us the night you want.</h2>
             <p className="mt-6 text-ash">
-              Answer seven short questions about the night you have in mind. We choose a table for dinner, a bar for
-              afterwards and somewhere to dance if you want it, all open when you&apos;ll arrive and close enough to
-              walk between.
+              Who&apos;s coming, what you&apos;re in the mood for and what you&apos;d like to spend. We&apos;ll pick the
+              places, put them in the right order and map the route.
             </p>
-            <p className="mt-4 text-ash">
-              Share the plan with your group, or send it to us and we&apos;ll make the bookings.
-            </p>
+            <p className="mt-4 text-ash">Book each stop, then share the plan with your group.</p>
             <Link href="/plan" className={`${button.light} mt-10`}>
               Plan my night
             </Link>
@@ -91,17 +87,17 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="neighbourhoods" className="scroll-mt-4 py-24 sm:py-32">
+      <section id="areas" className="scroll-mt-4 py-24 sm:py-32">
         <AreaCarousel
-          heading={<h2 className="text-title font-light">Neighbourhoods</h2>}
+          heading={<h2 className="text-title font-light">Areas</h2>}
           intro={
             <p className="mt-4 text-ash">
-              Thirty corners of London, from Mayfair hotel bars to Dalston basements. Start with one, or let us choose.
+              Thirty areas of London, from Mayfair hotel bars to Dalston basements. Pick one, or let us choose.
             </p>
           }
           footer={
             <Link href="/areas" className="text-sm text-white/75 underline underline-offset-8 hover:text-white">
-              See all {allAreas.length} neighbourhoods
+              See all {allAreas.length} areas
             </Link>
           }
         >
@@ -124,10 +120,9 @@ export default async function Home() {
         <section className="bg-raised">
           <div className="mx-auto grid max-w-7xl gap-12 px-4 py-24 sm:px-8 sm:py-32 lg:grid-cols-2 lg:gap-24">
             <div className="max-w-md">
-              <h2 className="text-title font-light">Know the door before you arrive.</h2>
+              <h2 className="text-title font-light">Know before you go.</h2>
               <p className="mt-6 text-ash">
-                Every venue lists what a visitor needs: which station to use, what to wear, whether you&apos;ll get in,
-                what it costs and when it closes.
+                The nearest Tube, what you&apos;ll spend and when it closes. All there before you book.
               </p>
             </div>
             <div>
@@ -142,6 +137,19 @@ export default async function Home() {
           </div>
         </section>
       )}
+
+      {/* The section colours alternate, so this one is raised when the venue facts aren't shown. */}
+      <section className={factsVenue ? undefined : "bg-raised"}>
+        <div className="mx-auto max-w-7xl px-4 py-24 sm:px-8 sm:py-32">
+          <div className="max-w-lg">
+            <h2 className="text-title font-light">Picked for you.</h2>
+            <p className="mt-6 text-ash">
+              Every place is chosen around your group, your budget and the kind of night you&apos;re after. Tap any venue
+              on your plan to see why we picked it.
+            </p>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

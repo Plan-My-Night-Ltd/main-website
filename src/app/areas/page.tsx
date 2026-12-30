@@ -4,8 +4,8 @@ import { regionLabel } from "@/lib/data/areas";
 import { listAreas, venueCountsByArea } from "@/lib/venues";
 
 export const metadata: Metadata = {
-  title: "London neighbourhoods for a night out",
-  description: "Where to eat, drink and dance across London, neighbourhood by neighbourhood.",
+  title: "London areas for a night out",
+  description: "Where to eat, drink and dance in London, area by area.",
 };
 
 export const revalidate = 3600;
@@ -15,7 +15,7 @@ export default async function AreasPage() {
   const counts = await venueCountsByArea();
   return (
     <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-8 sm:pt-24">
-      <h1 className="max-w-3xl text-display font-light">London, neighbourhood by neighbourhood</h1>
+      <h1 className="max-w-3xl text-display font-light text-balance">London, area by area</h1>
       {(Object.keys(regionLabel) as (keyof typeof regionLabel)[]).map((region) => (
         <section key={region} aria-labelledby={`r-${region}`} className="mt-20">
           <h2 id={`r-${region}`} className="border-b border-line pb-4 text-xl font-light">

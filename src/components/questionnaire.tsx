@@ -241,7 +241,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
                 onClick={() => update({ area: "region:central" })}
               />
             </Options>
-            <p className="mt-10 mb-4 text-sm text-ash">Or choose a neighbourhood</p>
+            <p className="mt-10 mb-4 text-sm text-ash">Or choose an area</p>
             <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {areas.map((ar) => (
                 <li key={ar.slug}>
@@ -268,7 +268,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             </Choices>
             {((passed && !start) || tooLateTonight) && (
               <p role="status" className="mt-4 text-sm text-white/85">
-                {tooLateTonight ? "Too late to plan tonight. Pick another night." : "That time has passed. Pick a new time."}
+                {tooLateTonight ? "Too late for tonight. Pick another night." : "That time has passed. Pick a new time."}
               </p>
             )}
             <label className="mt-5 flex items-center gap-3 text-sm text-ash">
@@ -405,7 +405,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
         )}
 
         {step === "details" && (
-          <Question title="A few details">
+          <Question title="Nearly there">
             {needsCuisine(a) && (
               <>
                 <h3 className="text-xl font-light">Any food you&apos;re after?</h3>

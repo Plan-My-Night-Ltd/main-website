@@ -83,7 +83,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
                     {renderDetails?.(s)}
                   </>
                 ) : (
-                  (renderEmpty?.(s) ?? <p className={`mt-1 ${c.muted}`}>Nothing in our list fits this slot yet.</p>)
+                  (renderEmpty?.(s) ?? <p className={`mt-1 ${c.muted}`}>We couldn&apos;t find a good fit for this stop.</p>)
                 )}
               </div>
             </div>

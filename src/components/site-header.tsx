@@ -7,8 +7,7 @@ export function SiteHeader() {
       <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 py-4 sm:px-8">
         <nav className="text-sm">
           <Link href="/areas" className="text-white/75 underline-offset-8 hover:text-white hover:underline">
-            <span className="sm:hidden">Areas</span>
-            <span className="hidden sm:inline">Neighbourhoods</span>
+            Areas
           </Link>
         </nav>
         <Link href="/" className="text-[0.8125rem] font-normal tracking-[0.34em] sm:text-[0.9375rem]">

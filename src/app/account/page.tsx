@@ -33,7 +33,8 @@ export const metadata: Metadata = {
 type SavedPlan = { id: string; plan_key: string; answers: Answers; night_date: string; area: string; updated_at: string };
 type Visit = { venue_slug: string; visited_on: string };
 type Place = { slug: string; date: string; booked: boolean };
-type NightDone = { names: string[]; stopsBooked: number; stops: number; allSet: boolean }; // as NightStatus, with the venues' names
+/** As NightStatus, with the venues' names: those booked, and those sorted (booked or a walk-in). */
+type NightDone = { booked: string[]; sorted: string[]; stopsBooked: number; stopsSorted: number; stops: number; allSet: boolean };
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
@@ -122,9 +123,12 @@ export default async function AccountPage(props: PageProps<"/account">) {
     return Boolean(venue && bookingsAt(venue) === "walk-in");
   });
   const done = new Map<string, NightDone>();
-  for (const [id, { booked, ...status }] of statuses) {
-    const names = booked.map((slug) => venues.get(slug)?.name).filter((n): n is string => Boolean(n));
-    if (names.length) done.set(id, { names, ...status });
+  const named = (names: (string | undefined)[]) => names.filter((n): n is string => Boolean(n));
+  for (const [id, { booked: slugs, sorted, ...status }] of statuses) {
+    const booked = named(slugs.map((slug) => venues.get(slug)?.name));
+    if (!booked.length) continue;
+    const sortedNames = named(sorted.map((s) => s.own ?? venues.get(s.slug ?? "")?.name));
+    done.set(id, { ...status, booked, sorted: sortedNames, stopsSorted: sorted.length });
   }
 
   // Your London: neighbourhoods they've actually been out in, and where to try next
@@ -336,7 +340,7 @@ function PlanPrompt({ suggestion }: { suggestion?: Area }) {
         </h2>
       </div>
       <div className="px-5 pb-6 sm:px-8 sm:pb-8">
-        <p className="max-w-sm text-ash">Dinner, drinks and dancing, in the right order. A minute of questions.</p>
+        <p className="max-w-sm text-ash">Where next? It only takes a minute.</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Link href="/plan" className={button.light}>
             Plan a night
@@ -392,8 +396,8 @@ function NightList({
                           ? "Booked: "
                           : status.allSet
                             ? "All set: "
-                            : `${status.stopsBooked} of ${status.stops} booked: `}
-                        {status.names.join(", ")}
+                            : `${status.stopsSorted} of ${status.stops} sorted: `}
+                        {(past || !status.stopsBooked ? status.booked : status.sorted).join(", ")}
                       </span>
                     </span>
                   )}
@@ -460,13 +464,13 @@ function YourLondon({ exploredCount, total, suggestions }: { exploredCount: numb
       </h2>
       <p className="mt-2 text-ash">
         {exploredCount === 0
-          ? "Mark venues as booked, and the neighbourhoods you've been out in add up here."
-          : `You've been out in ${exploredCount} of ${total} neighbourhoods.`}
+          ? "Mark venues as booked, and the areas you've been out in add up here."
+          : `You've been out in ${exploredCount} of ${total} areas.`}
       </p>
       <div
         className="mt-5 h-px bg-line"
         role="meter"
-        aria-label="Neighbourhoods you've been out in"
+        aria-label="Areas you've been out in"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={exploredCount}

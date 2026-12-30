@@ -38,7 +38,7 @@ export function nightEvent(date: string, stops: CalendarStop[], planUrl: string)
     // "Until late" has no set end: the calendar runs to the venue's closing time.
     end: Math.max(last.leave, first.arrive + 60),
     location: [first.venue.name, first.venue.address].filter(Boolean).join(", "),
-    description: [`Your night on ${longDate(date)}, planned on PlanMyNights.`, ...lines, `The plan: ${planUrl}`].join("\n\n"),
+    description: [`Your night on ${longDate(date)}, planned on Plan My Nights.`, ...lines, `The plan: ${planUrl}`].join("\n\n"),
   };
 }
 

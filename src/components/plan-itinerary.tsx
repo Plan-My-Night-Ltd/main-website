@@ -318,7 +318,8 @@ export function PlanStateProvider({ init, children }: { init: PlanInit; children
 
 /** "Share", always for the night as the guest has it now. */
 export function PlanShareButton({ className, label }: { className?: string; label?: string }) {
-  return <CopyLinkButton path={usePlan().sharePath} className={className} label={label} />;
+  const { sharePath, init } = usePlan();
+  return <CopyLinkButton path={sharePath} date={init.answers.date} className={className} label={label} />;
 }
 
 /** Keeps the night in the guest's account as they change it. */
@@ -579,7 +580,7 @@ export function PlanItinerary({
 
                 {!venue ? (
                   <p className="max-w-md text-ash">
-                    Nothing we&apos;ve checked fits this slot yet.{" "}
+                    We couldn&apos;t find a good fit for this stop.{" "}
                     <Link href={editHref} className="text-white underline underline-offset-4">
                       Try another area or budget
                     </Link>
@@ -697,7 +698,7 @@ export function PlanItinerary({
                 )}
                 {venue && swapping === s.stop && status !== "booked" && others.length === 0 && (
                   <p role="status" className="mt-3 text-sm text-white/85">
-                    Nothing else we&apos;d suggest is close by and open then.{" "}
+                    We couldn&apos;t find another good fit nearby that&apos;s open then.{" "}
                     {init.chat ? (
                       <button
                         type="button"
@@ -1125,7 +1126,7 @@ export function PlanYourOwn() {
     <aside className="mt-16 rounded-2xl border border-line p-6 sm:p-8">
       <p className="text-xs tracking-[0.3em] text-ash">PLAN MY NIGHTS</p>
       <h2 className="mt-3 text-2xl font-light">Plan your own night</h2>
-      <p className="mt-2 max-w-md text-ash">Seven quick taps: where, when, who and the mood. We&apos;ll put the night together, in order.</p>
+      <p className="mt-2 max-w-md text-ash">Tell us where, when and who&apos;s coming. Your plan&apos;s ready in a minute.</p>
       <Link href="/plan" className={`${button.light} mt-6`}>
         Plan your own night
       </Link>

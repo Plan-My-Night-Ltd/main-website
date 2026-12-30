@@ -31,8 +31,17 @@ export function withBookings(answers: Answers, bookings: NightBooking[]): Answer
   return { ...answers, swaps: { ...swaps, ...answers.swaps }, ...(Object.keys(allTimes).length ? { times: allTimes } : {}) };
 }
 
-/** What's booked on one saved night: its venues, how many of its stops that covers, and whether every stop is sorted. */
-export type NightStatus = { booked: string[]; stopsBooked: number; stops: number; allSet: boolean };
+/**
+ * How one saved night stands: the venues booked and how many of its stops they cover, then
+ * the stops that are sorted (booked, a walk-in or their own place), in the night's order.
+ */
+export type NightStatus = {
+  booked: string[];
+  stopsBooked: number;
+  sorted: { slug?: string; own?: string }[];
+  stops: number;
+  allSet: boolean;
+};
 
 /**
  * The bookings that belong to each saved night (by id). Two nights can fall on the same
@@ -63,6 +72,10 @@ export function nightStatuses(
     own.set(night.id, {
       booked: [...slugs],
       stopsBooked,
+      sorted: sorted.map((slot) => {
+        const own = isExtra(slot) ? answers.extras?.[slot]?.place : undefined;
+        return own ? { own } : { slug: answers.swaps?.[slot] };
+      }),
       stops: slots.length,
       allSet: stopsBooked > 0 && sorted.length === slots.length,
     });
