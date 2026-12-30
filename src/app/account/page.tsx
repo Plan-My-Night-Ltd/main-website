@@ -273,7 +273,7 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-raised via-raised/55 to-black/10" />
         <div className="px-5 pb-5 sm:px-8 sm:pb-6">
           <p className="text-sm text-white/75">{when}</p>
-          <h2 id="next-night" className="mt-0.5 text-2xl font-light sm:text-3xl">
+          <h2 id="next-night" className="mt-0.5 font-display text-2xl font-light sm:text-3xl">
             {longDate(saved.night_date)} in {whereLabel(saved.area)}
           </h2>
           <p className="mt-1 text-sm text-white/75">
@@ -335,7 +335,7 @@ function PlanPrompt({ suggestion }: { suggestion?: Area }) {
       <div className="relative isolate flex h-44 items-end sm:h-56">
         {p && <Image src={p.src} alt="" fill priority sizes="(min-width: 768px) 48rem, 100vw" className="photo -z-10 object-cover" />}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-raised via-raised/55 to-black/10" />
-        <h2 id="plan-next" className="px-5 pb-4 text-2xl font-light sm:px-8 sm:pb-5 sm:text-3xl">
+        <h2 id="plan-next" className="px-5 pb-4 font-display text-2xl font-light sm:px-8 sm:pb-5 sm:text-3xl">
           Plan your next night
         </h2>
       </div>

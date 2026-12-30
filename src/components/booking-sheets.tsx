@@ -134,7 +134,7 @@ export function DidYouBook({
   }
   return (
     <BottomSheet label={`Did you book ${venue.name}?`} onClose={onClose}>
-      <h2 className="pr-10 text-2xl font-light">Did you book {venue.name}?</h2>
+      <h2 className="pr-10 font-display text-2xl font-light">Did you book {venue.name}?</h2>
       <div className="mt-6 grid gap-3">
         {signedIn ? (
           <>
@@ -269,7 +269,7 @@ export function ShiftWarning({
 }) {
   return (
     <BottomSheet label={title} onClose={onClose}>
-      <h2 className="pr-10 text-2xl font-light">{title}</h2>
+      <h2 className="pr-10 font-display text-2xl font-light">{title}</h2>
       <p className="mt-3 text-ash">We&apos;ve moved the rest of your night to fit, but something needs a look:</p>
       <ul className="mt-4 space-y-2">
         {lines.map((l) => (

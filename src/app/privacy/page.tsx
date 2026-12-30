@@ -198,7 +198,7 @@ export default function PrivacyPage() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-12 border-t border-line pt-8 leading-relaxed text-white/85">
-      <h2 className="mb-4 text-2xl font-light text-white">{title}</h2>
+      <h2 className="mb-4 font-display text-2xl font-light text-white">{title}</h2>
       {children}
     </section>
   );

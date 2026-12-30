@@ -134,7 +134,7 @@ export default async function Home() {
             </div>
             <div>
               <p className="mb-4 flex items-baseline gap-3">
-                <Link href={`/venues/${factsVenue.slug}`} className="text-2xl font-light hover:underline">
+                <Link href={`/venues/${factsVenue.slug}`} className="font-display text-2xl font-light hover:underline">
                   {factsVenue.name}
                 </Link>
                 <span className="text-sm text-ash">{getArea(factsVenue.areaSlug)?.name}</span>
@@ -179,7 +179,7 @@ function VenueDetailsPreview({ venue, reason, raised }: { venue: Venue; reason: 
       <figcaption className="sr-only">An example of the details shown for each venue on a plan</figcaption>
       <div className={`rounded-3xl border border-line px-6 pt-3 pb-8 sm:px-8 ${raised ? "bg-raised" : "bg-black"}`}>
         <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25" />
-        <h3 className="mt-6 text-3xl leading-tight font-light">
+        <h3 className="mt-6 font-display text-3xl leading-tight font-light">
           <Link href={`/venues/${venue.slug}`} className="hover:underline">
             {venue.name}
           </Link>

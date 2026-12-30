@@ -238,7 +238,7 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
         {!hasAnyVenue && (
           <aside className="lg:sticky lg:top-8 lg:self-start">
             <div className="rounded-2xl border border-line p-6 sm:p-9">
-              <h2 className="text-2xl font-light">We couldn&apos;t fill this night yet</h2>
+              <h2 className="font-display text-2xl font-light">We couldn&apos;t fill this night yet</h2>
               <p className="mt-3 text-ash">Try a wider area or a different budget.</p>
               <Link href={`/plan?edit=${id}`} className={`${button.light} mt-6`}>
                 Change answers

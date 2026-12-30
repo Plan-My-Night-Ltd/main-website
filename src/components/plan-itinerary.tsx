@@ -1125,7 +1125,7 @@ export function PlanYourOwn() {
   return (
     <aside className="mt-16 rounded-2xl border border-line p-6 sm:p-8">
       <p className="text-xs tracking-[0.3em] text-ash">PLAN MY NIGHTS</p>
-      <h2 className="mt-3 text-2xl font-light">Plan your own night</h2>
+      <h2 className="mt-3 font-display text-2xl font-light">Plan your own night</h2>
       <p className="mt-2 max-w-md text-ash">Tell us where, when and who&apos;s coming. Your plan&apos;s ready in a minute.</p>
       <Link href="/plan" className={`${button.light} mt-6`}>
         Plan your own night

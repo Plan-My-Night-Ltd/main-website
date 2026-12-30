@@ -37,7 +37,7 @@ export function StopCard({
     >
       <VenuePhoto key={venue.slug} slug={venue.slug} variant="tile" />
       <div className="p-5 sm:p-6">
-        <h3 className="pr-10 text-2xl leading-snug font-light sm:text-[1.75rem]">
+        <h3 className="pr-10 font-display text-2xl leading-snug font-light sm:text-[1.75rem]">
           {/* The whole card opens the venue: this button stretches over it. */}
           <button type="button" onClick={onOpen} className="text-left after:absolute after:inset-0 focus-visible:outline-none">
             {venue.name}
@@ -62,7 +62,7 @@ export function StopCard({
 export function OwnPlaceCard({ name }: { name: string }) {
   return (
     <div className="rounded-2xl border border-gold/70 bg-raised p-5 sm:p-6">
-      <h3 className="text-2xl leading-snug font-light sm:text-[1.75rem]">{name}</h3>
+      <h3 className="font-display text-2xl leading-snug font-light sm:text-[1.75rem]">{name}</h3>
       <p className="mt-1.5 mb-4 text-sm text-ash">Your own place, so check the details with them</p>
       <DoneLabel>Added by you</DoneLabel>
     </div>
@@ -128,7 +128,7 @@ export function SwapTiles({
           <VenuePhoto slug={venue.slug} variant="tile" />
           <div className="flex flex-1 flex-col p-5">
             <p className="text-xs tracking-[0.25em] text-ash">{label}</p>
-            <h4 className="mt-2 pr-10 text-xl leading-snug font-light">
+            <h4 className="mt-2 pr-10 font-display text-xl leading-snug font-light">
               <button type="button" onClick={() => onOpen(venue)} className="text-left after:absolute after:inset-0 focus-visible:outline-none">
                 {venue.name}
               </button>
