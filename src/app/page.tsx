@@ -8,8 +8,10 @@ import { VenueFacts } from "@/components/venue-facts";
 import { launchAreaSlugs, regionLabel } from "@/lib/data/areas";
 import { buildPlan } from "@/lib/plan/build";
 import { photo } from "@/lib/photos";
-import { budgetBand, energyOptions, musicOptions, type Answers } from "@/lib/plan/answers";
-import { venueTypeLabel, priceLine } from "@/lib/format";
+import { impliedTags, wantedTags, type Answers } from "@/lib/plan/answers";
+import { venueTagLabels } from "@/lib/plan/venue-tags";
+import type { Venue } from "@/lib/types";
+import { hoursLine, priceLine, venueTypeLabel } from "@/lib/format";
 import { getArea, listAreas, planCandidates, venueCountsByArea } from "@/lib/venues";
 
 const SATURDAY = 5;
@@ -38,13 +40,7 @@ export default async function Home() {
   const example = buildPlan(exampleAnswers, candidates, listAreas());
   // The door-policy example needs a venue we've checked; the section is hidden until there is one.
   const factsVenue = example.stops.map((s) => s.venue).find((v) => v?.verified && v.dressCode && v.doorPolicy);
-  // The "Picked for you" example: what the friends asked for, and the stop with the most to say about why it fits.
-  const asked = [
-    getArea(exampleAnswers.area)?.name,
-    energyOptions.find((o) => o.value === exampleAnswers.energy)?.label,
-    musicOptions.find((o) => o.value === exampleAnswers.music)?.label,
-    `${budgetBand(exampleAnswers).label} each`,
-  ].filter(Boolean);
+  // The "Picked for you" example: the stop with the most to say about why it fits.
   const picked = example.stops
     .filter((s) => s.venue && s.reason)
     .sort((a, b) => b.reason!.length - a.reason!.length)[0];
@@ -160,35 +156,51 @@ export default async function Home() {
             </p>
           </div>
           {picked?.venue && (
-            <figure>
-              <figcaption className="text-sm text-ash">What four friends told us</figcaption>
-              <ul className="mt-4 flex flex-wrap gap-1.5">
-                {asked.map((a) => (
-                  <li key={a} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white/85">
-                    {a}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-10 text-sm text-ash">One of the places we picked for them</p>
-              {/* Set out like the venue pop-up on a plan, where guests see the same line. */}
-              <div className={`mt-4 rounded-2xl border border-line p-6 sm:p-8 ${factsVenue ? "bg-raised" : "bg-black"}`}>
-                <h3 className="text-2xl font-light">
-                  <Link href={`/venues/${picked.venue.slug}`} className="hover:underline">
-                    {picked.venue.name}
-                  </Link>
-                </h3>
-                <p className="mt-1.5 text-sm text-ash">
-                  {[getArea(picked.venue.areaSlug)?.name, venueTypeLabel[picked.venue.type], priceLine(picked.venue)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <p className="mt-6 border-t border-line pt-5 text-sm text-ash">Why we picked it</p>
-                <p className="mt-2 text-lg leading-relaxed font-light text-white/90">{picked.reason}</p>
-              </div>
-            </figure>
+            <VenueDetailsPreview venue={picked.venue} reason={picked.reason!} raised={Boolean(factsVenue)} />
           )}
         </div>
       </section>
     </>
+  );
+}
+
+/** What opens when a guest taps a venue on their plan (venue-sheet.tsx), as a still: same order, same words. */
+function VenueDetailsPreview({ venue, reason, raised }: { venue: Venue; reason: string; raised: boolean }) {
+  const facts = [venueTypeLabel[venue.type], getArea(venue.areaSlug)?.name, priceLine(venue)].filter(Boolean).join(" · ");
+  const tags = venueTagLabels(venue, [...wantedTags(exampleAnswers), ...impliedTags(exampleAnswers)], 6);
+  const sections = [
+    ["Why we picked it", reason],
+    ["Dress code", venue.dressCode],
+    ["Open on Saturday", venue.hours.length ? hoursLine(venue.hours, SATURDAY) : undefined],
+    ["Address", venue.address],
+  ].filter((x): x is [string, string] => Boolean(x[1]));
+  return (
+    <figure>
+      <figcaption className="sr-only">An example of the details shown for each venue on a plan</figcaption>
+      <div className={`rounded-3xl border border-line px-6 pt-3 pb-8 sm:px-8 ${raised ? "bg-raised" : "bg-black"}`}>
+        <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25" />
+        <h3 className="mt-6 text-3xl leading-tight font-light">
+          <Link href={`/venues/${venue.slug}`} className="hover:underline">
+            {venue.name}
+          </Link>
+        </h3>
+        <p className="mt-2 text-ash">{facts}</p>
+        {tags.length > 0 && (
+          <ul className="mt-5 flex flex-wrap gap-1.5">
+            {tags.map((t) => (
+              <li key={t} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white/85">
+                {t}
+              </li>
+            ))}
+          </ul>
+        )}
+        {sections.map(([title, text]) => (
+          <div key={title} className="mt-7">
+            <h4 className="text-xs tracking-[0.25em] text-ash">{title.toUpperCase()}</h4>
+            <p className="mt-2 font-light text-white/90">{text}</p>
+          </div>
+        ))}
+      </div>
+    </figure>
   );
 }
