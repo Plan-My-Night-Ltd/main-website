@@ -31,18 +31,19 @@ export function withBookings(answers: Answers, bookings: NightBooking[]): Answer
   return { ...answers, swaps: { ...swaps, ...answers.swaps }, ...(Object.keys(allTimes).length ? { times: allTimes } : {}) };
 }
 
-/** What's booked on one saved night: its venues, and whether every stop is sorted. */
-export type NightStatus = { booked: string[]; allSet: boolean };
+/** What's booked on one saved night: its venues, how many of its stops that covers, and whether every stop is sorted. */
+export type NightStatus = { booked: string[]; stopsBooked: number; stops: number; allSet: boolean };
 
 /**
  * The bookings that belong to each saved night (by id). Two nights can fall on the same
  * date, so a booking goes with the night it was made on. One that matches no saved night
  * (an older booking, or a night changed since) shows on every night that date, but never
- * counts towards "All set".
+ * counts towards "All set". `walkIn` says whether a venue is one you just turn up to.
  */
 export function nightStatuses(
   nights: { id: string; night_date: string; answers: Answers }[],
   bookings: NightBooking[],
+  walkIn: (slug: string) => boolean = () => false,
 ): Map<string, NightStatus> {
   const matched = new Set<NightBooking>();
   const own = new Map<string, NightStatus>();
@@ -52,12 +53,19 @@ export function nightStatuses(
     const answers = withBookings(night.answers, mine);
     const slugs = new Set(mine.map((b) => b.venue_slug));
     const slots = nightOrder(answers);
+    const isBooked = (slot: Slot) => slugs.has(answers.swaps?.[slot] ?? "");
     const sorted = slots.filter((slot) => {
       const slug = answers.swaps?.[slot];
       if (isExtra(slot) && answers.extras?.[slot]?.place) return true; // their own place: nothing to book
-      return Boolean(slug && (slugs.has(slug) || answers.walkIns?.[slot] === slug));
+      return isBooked(slot) || Boolean(slug && (answers.walkIns?.[slot] === slug || walkIn(slug)));
     });
-    own.set(night.id, { booked: [...slugs], allSet: slugs.size > 0 && sorted.length === slots.length });
+    const stopsBooked = slots.filter(isBooked).length;
+    own.set(night.id, {
+      booked: [...slugs],
+      stopsBooked,
+      stops: slots.length,
+      allSet: stopsBooked > 0 && sorted.length === slots.length,
+    });
   }
   for (const night of nights) {
     const loose = bookings.filter((b) => b.night_date === night.night_date && !matched.has(b)).map((b) => b.venue_slug);
