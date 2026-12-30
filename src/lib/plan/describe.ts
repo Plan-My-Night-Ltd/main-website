@@ -36,7 +36,7 @@ const energyWords: Record<Answers["energy"], string> = {
 
 /**
  * The line under the heading when Claude hasn't written one (spec 13.1), e.g. "Italian
- * dinner and dancing in Soho this Friday, all a short walk apart."
+ * dinner and dancing in Soho this Friday, all within walking distance."
  */
 export function nightBlurb(a: Answers): string {
   const parts: string[] = [];
@@ -49,6 +49,6 @@ export function nightBlurb(a: Answers): string {
   const list = what.length > 1 ? `${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}` : what[0];
   const name = nightName(a.date);
   const when = name === "tonight" ? name : weekdayNames.includes(name) ? `this ${name}` : `on ${name}`;
-  const walk = a.transport === "walk" && nightOrder(a).length > 1 ? ", all a short walk apart" : "";
+  const walk = a.transport === "walk" && nightOrder(a).length > 1 ? ", all within walking distance" : "";
   return `${list.charAt(0).toUpperCase()}${list.slice(1)} in ${whereLabel(a.area)} ${when}${walk}.`;
 }

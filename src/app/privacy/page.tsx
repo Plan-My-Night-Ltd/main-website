@@ -8,11 +8,10 @@ export const metadata: Metadata = {
   description: "What Plan My Nights collects about you, why, who we share it with, and your rights.",
 };
 
-// TODO before the beta (1 Jan): fill in who runs Plan My Nights. The contact email comes
-// from NEXT_PUBLIC_CONTACT_EMAIL (src/lib/contact.ts).
+// The contact email comes from NEXT_PUBLIC_CONTACT_EMAIL (src/lib/contact.ts).
 // Google and Apple sign-in both ask for this page's address.
-const operator = "[Company legal name], [registered address]";
-const lastUpdated = "15 December 2026";
+const operator = "Plan My Nights Ltd";
+const lastUpdated = "30 December 2026";
 
 export default function PrivacyPage() {
   return (
