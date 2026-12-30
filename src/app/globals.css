@@ -20,8 +20,8 @@
   --color-danger: #ff8f80;
 
   /* Corners: just softened. Every card, photo and tile is rounded-2xl; pop-ups are rounded-3xl. */
-  --radius-2xl: 0.5rem;
-  --radius-3xl: 0.875rem;
+  --radius-2xl: 0.375rem;
+  --radius-3xl: 0.625rem;
 
   --font-sans: var(--font-jost), "Futura", system-ui, sans-serif;
 
