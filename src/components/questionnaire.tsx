@@ -325,7 +325,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
                   />
                   {/* Directly under the chosen option, so it's on screen before Continue (spec 12.1). */}
                   {a.group === g.value && g.value !== "solo" && (
-                    <div className="flex flex-wrap items-center justify-between gap-4 bg-black px-4 py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 bg-picked px-4 py-4">
                       <span className="text-lg font-light">How many of you?</span>
                       <Stepper value={a.partySize ?? 2} min={2} max={maxPartySize} onChange={(n) => update({ partySize: n })} />
                     </div>
@@ -523,16 +523,16 @@ function Option({
       aria-pressed={selected}
       onClick={onClick}
       className={`${className} flex items-center justify-between gap-4 px-4 py-5 text-left transition-colors ${
-        selected ? "bg-white text-black" : "bg-black hover:bg-raised"
+        selected ? "bg-picked" : "bg-raised hover:bg-picked/60"
       }`}
     >
       <span>
         <span className="block text-xl font-light">{label}</span>
-        {hint && <span className={`mt-0.5 block text-sm ${selected ? "text-ash-deep" : "text-ash"}`}>{hint}</span>}
+        {hint && <span className={`mt-0.5 block text-sm ${selected ? "text-stone" : "text-ash"}`}>{hint}</span>}
       </span>
       <span
         aria-hidden
-        className={`size-3 shrink-0 rounded-full border ${selected ? "border-black bg-black" : "border-white/40"}`}
+        className={`size-3 shrink-0 rounded-full border ${selected ? "border-white bg-white" : "border-white/40"}`}
       />
     </button>
   );

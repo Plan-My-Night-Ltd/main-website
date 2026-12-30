@@ -23,7 +23,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-[25] border-t border-line bg-black/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-[25] border-t border-line bg-raised/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
     >
       <ul className="grid h-16 grid-cols-3 items-center">
         <Tab href="/account" label="My nights" active={on("/account")} dot={newNight && !onAccount}>
@@ -74,7 +74,7 @@ function Tab({
             {children}
           </svg>
           {dot && (
-            <span aria-hidden className="absolute -top-0.5 -right-1 size-2 rounded-full bg-white ring-2 ring-black motion-safe:animate-[pmn-pop_300ms_ease-out]" />
+            <span aria-hidden className="absolute -top-0.5 -right-1 size-2 rounded-full bg-white ring-2 ring-raised motion-safe:animate-[pmn-pop_300ms_ease-out]" />
           )}
         </span>
         {label}
