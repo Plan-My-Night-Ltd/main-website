@@ -8,7 +8,8 @@ import { VenueFacts } from "@/components/venue-facts";
 import { launchAreaSlugs, regionLabel } from "@/lib/data/areas";
 import { buildPlan } from "@/lib/plan/build";
 import { photo } from "@/lib/photos";
-import type { Answers } from "@/lib/plan/answers";
+import { budgetBand, energyOptions, musicOptions, type Answers } from "@/lib/plan/answers";
+import { venueTypeLabel, priceLine } from "@/lib/format";
 import { getArea, listAreas, planCandidates, venueCountsByArea } from "@/lib/venues";
 
 const SATURDAY = 5;
@@ -37,6 +38,16 @@ export default async function Home() {
   const example = buildPlan(exampleAnswers, candidates, listAreas());
   // The door-policy example needs a venue we've checked; the section is hidden until there is one.
   const factsVenue = example.stops.map((s) => s.venue).find((v) => v?.verified && v.dressCode && v.doorPolicy);
+  // The "Picked for you" example: what the friends asked for, and the stop with the most to say about why it fits.
+  const asked = [
+    getArea(exampleAnswers.area)?.name,
+    energyOptions.find((o) => o.value === exampleAnswers.energy)?.label,
+    musicOptions.find((o) => o.value === exampleAnswers.music)?.label,
+    `${budgetBand(exampleAnswers).label} each`,
+  ].filter(Boolean);
+  const picked = example.stops
+    .filter((s) => s.venue && s.reason)
+    .sort((a, b) => b.reason!.length - a.reason!.length)[0];
   const hero = photo("hero-street");
   const allAreas = listAreas();
   const orderedAreas = [
@@ -140,7 +151,7 @@ export default async function Home() {
 
       {/* The section colours alternate, so this one is raised when the venue facts aren't shown. */}
       <section className={factsVenue ? undefined : "bg-raised"}>
-        <div className="mx-auto max-w-7xl px-4 py-24 sm:px-8 sm:py-32">
+        <div className="mx-auto grid max-w-7xl gap-14 px-4 py-24 sm:px-8 sm:py-32 lg:grid-cols-2 lg:gap-24">
           <div className="max-w-lg">
             <h2 className="text-title font-light">Picked for you.</h2>
             <p className="mt-6 text-ash">
@@ -148,6 +159,34 @@ export default async function Home() {
               on your plan to see why we picked it.
             </p>
           </div>
+          {picked?.venue && (
+            <figure>
+              <figcaption className="text-sm text-ash">What four friends told us</figcaption>
+              <ul className="mt-4 flex flex-wrap gap-1.5">
+                {asked.map((a) => (
+                  <li key={a} className="rounded-full border border-white/20 px-3 py-1 text-sm text-white/85">
+                    {a}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-10 text-sm text-ash">One of the places we picked for them</p>
+              {/* Set out like the venue pop-up on a plan, where guests see the same line. */}
+              <div className={`mt-4 rounded-2xl border border-line p-6 sm:p-8 ${factsVenue ? "bg-raised" : "bg-black"}`}>
+                <h3 className="text-2xl font-light">
+                  <Link href={`/venues/${picked.venue.slug}`} className="hover:underline">
+                    {picked.venue.name}
+                  </Link>
+                </h3>
+                <p className="mt-1.5 text-sm text-ash">
+                  {[getArea(picked.venue.areaSlug)?.name, venueTypeLabel[picked.venue.type], priceLine(picked.venue)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+                <p className="mt-6 border-t border-line pt-5 text-sm text-ash">Why we picked it</p>
+                <p className="mt-2 text-lg leading-relaxed font-light text-white/90">{picked.reason}</p>
+              </div>
+            </figure>
+          )}
         </div>
       </section>
     </>
