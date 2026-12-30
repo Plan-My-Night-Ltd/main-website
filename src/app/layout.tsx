@@ -3,7 +3,6 @@ import { Jost } from "next/font/google";
 import { Booted } from "@/components/booted";
 import { BottomNav } from "@/components/bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { SignedOutOnly } from "@/components/signed-out-only";
 import { SiteHeader } from "@/components/site-header";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
@@ -36,9 +35,7 @@ export default function RootLayout({
       <body className="flex min-h-dvh flex-col pb-(--bottom-nav)">
         <SiteHeader />
         <main className="flex-1">{children}</main>
-        <SignedOutOnly>
-          <SiteFooter />
-        </SignedOutOnly>
+        <SiteFooter />
         <BottomNav />
         <Booted />
       </body>
