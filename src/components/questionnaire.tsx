@@ -232,7 +232,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
 
       <div className="mt-12 sm:mt-16" key={step}>
         {step === "where" && (
-          <Question title="Where in London?" hint="We'll keep the stops close together.">
+          <Question title="Where in London?" hint="Pick an area and we'll plan the night around it.">
             <Options>
               <Option
                 label="Anywhere central"
@@ -310,7 +310,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
         )}
 
         {step === "who" && (
-          <Question title="Who's coming?">
+          <Question title="What's the occasion?">
             <Options>
               {groupOptions.map((g) => (
                 <Fragment key={g.value}>
