@@ -8,6 +8,7 @@ import { AccountTabs } from "@/components/account-tabs";
 import { AreaTile } from "@/components/area-tile";
 import { DeleteAccount } from "@/components/delete-account";
 import { NightLine } from "@/components/night-line";
+import { DoneLabel } from "@/components/stop-card";
 import { button } from "@/components/ui";
 import { contactEmail } from "@/lib/contact";
 import { launchAreaSlugs } from "@/lib/data/areas";
@@ -247,12 +248,14 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
   const venueStops = plan.stops.filter((s) => s.venue);
   // Sorted, as on the plan (spec 13.2): booked, or a walk-in.
   const sortedCount = venueStops.filter((s) => booked.has(s.venue!.slug) || isWalkIn(s.venue!, s.stop, plan.answers)).length;
+  const allSet = sortedCount > 0 && sortedCount === venueStops.length;
   const holiday = holidayOn(saved.night_date);
   // Opens exactly the night shown here.
   const planKey = encodeAnswers({ ...plan.answers, swaps: pinnedVenues(venueStops) });
   const p = areaPhoto(saved.area);
   return (
-    <section aria-labelledby="next-night" className="mt-8 overflow-hidden border border-line bg-raised">
+    // Every stop sorted: the card gets the gold edge a booked stop has on the plan (spec 13.7).
+    <section aria-labelledby="next-night" className={`mt-8 overflow-hidden border bg-raised ${allSet ? "border-gold/70" : "border-line"}`}>
       <div className="relative isolate flex h-48 items-end sm:h-60">
         {p && <Image src={p.src} alt="" fill priority sizes="(min-width: 768px) 48rem, 100vw" className="photo -z-10 object-cover" />}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-raised via-raised/55 to-black/10" />
@@ -272,12 +275,12 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
           size="compact"
           renderDetails={(s) =>
             s.venue!.own ? null : booked.has(s.venue!.slug) ? (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-white">
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gold">
                 <Tick />
                 Booked
               </p>
             ) : isWalkIn(s.venue!, s.stop, plan.answers) ? (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-white/85">
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gold">
                 <Tick />
                 Walk-in
               </p>
@@ -287,7 +290,7 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
         {holiday && <p className="mt-5 text-sm leading-relaxed text-white/80">{holiday.line}</p>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-4 sm:px-8">
-        <SortedMeter sorted={sortedCount} total={venueStops.length} />
+        {allSet ? <DoneLabel>All set</DoneLabel> : <SortedMeter sorted={sortedCount} total={venueStops.length} />}
         <Link href={`/plan/${planKey}`} className={button.ghost}>
           Open plan
         </Link>
@@ -306,7 +309,7 @@ function SortedMeter({ sorted, total }: { sorted: number; total: number }) {
         ))}
       </span>
       <span className="text-sm text-ash">
-        {sorted === total ? "All set" : `${sorted} of ${total} sorted`}
+        {sorted} of {total} sorted
       </span>
     </div>
   );
