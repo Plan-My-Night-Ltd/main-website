@@ -61,7 +61,7 @@ export default async function Home() {
         <div className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-8 sm:pb-24">
           <h1 className="max-w-4xl text-display font-light text-balance">Your night, planned in a minute.</h1>
           <p className="mt-6 max-w-xl text-lg font-light text-white/80">
-            Dinner, drinks and dancing in London.
+            Dinner, drinks and dancing in London. The right places, in the right order, ready to book.
           </p>
           <div className="mt-10 flex flex-wrap gap-3">
             <Link href="/plan" className={button.light}>
