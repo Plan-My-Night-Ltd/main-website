@@ -67,7 +67,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
 
                 {s.venue ? (
                   <>
-                    <h3 className={`mt-0.5 font-light leading-snug ${compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"}`}>
+                    <h3 className={`mt-0.5 font-display font-light leading-snug ${compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"}`}>
                       {s.venue.own ? (
                         s.venue.name
                       ) : (

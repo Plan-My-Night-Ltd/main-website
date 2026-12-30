@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Jost } from "next/font/google";
+import { Jost, Marcellus } from "next/font/google";
 import { Booted } from "@/components/booted";
 import { BottomNav } from "@/components/bottom-nav";
 import { SiteFooter } from "@/components/site-footer";
@@ -10,6 +10,11 @@ import "./globals.css";
 const jost = Jost({
   variable: "--font-jost",
   subsets: ["latin"],
+});
+const marcellus = Marcellus({
+  variable: "--font-marcellus",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 export const metadata: Metadata = {
@@ -31,7 +36,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-GB" className={jost.variable}>
+    <html lang="en-GB" className={`${jost.variable} ${marcellus.variable}`}>
       <body className="flex min-h-dvh flex-col pb-(--bottom-nav)">
         <SiteHeader />
         <main className="flex-1">{children}</main>

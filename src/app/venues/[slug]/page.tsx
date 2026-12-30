@@ -156,7 +156,7 @@ export default async function VenuePage(props: PageProps<"/venues/[slug]">) {
               {nearby.map((v) => (
                 <li key={v.slug} className="border-b border-line">
                   <Link href={`/venues/${v.slug}`} className="group flex items-baseline justify-between gap-4 py-5">
-                    <span className="text-xl font-light underline-offset-[6px] group-hover:underline">{v.name}</span>
+                    <span className="font-display text-xl font-light underline-offset-[6px] group-hover:underline">{v.name}</span>
                     <span className="text-sm text-ash">{venueTypeLabel[v.type]}</span>
                   </Link>
                 </li>

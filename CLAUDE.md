@@ -46,6 +46,7 @@ These scripts cost money or write to the live database. Never run them without b
 - Never push to `main`: it deploys to the live site. Use a branch and a pull request.
 - Design for 390px wide first. Anything fixed to the bottom of the screen must sit above `--bottom-nav`. Pop-ups use `bottom-sheet.tsx`.
 - Reuse the colours in `globals.css` and the buttons in `ui.ts`. Gold means "done" only, always with a tick and words.
+- Two fonts. Marcellus (`font-display`, and automatic at `text-display` and `text-title`) for headings and the names of venues and areas. Jost for everything else.
 - UK spelling, and London time for every date and time.
 - AI calls run on the server, for signed-in people only, and stay within the daily limits.
 - If Claude fails or times out, the page must still show a plan.

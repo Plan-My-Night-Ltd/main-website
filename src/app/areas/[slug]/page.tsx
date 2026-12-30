@@ -88,7 +88,7 @@ export default async function AreaPage(props: PageProps<"/areas/[slug]">) {
                       <li key={v.slug}>
                         <Link href={`/venues/${v.slug}`} className="group block py-6">
                           <span className="flex items-baseline justify-between gap-4">
-                            <span className="text-2xl font-light underline-offset-[6px] group-hover:underline">
+                            <span className="font-display text-2xl font-light underline-offset-[6px] group-hover:underline">
                               {v.name}
                             </span>
                             {v.priceBand && <span className="text-sm text-ash">{priceBandLabel(v.priceBand)}</span>}
