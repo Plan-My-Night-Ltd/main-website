@@ -12,6 +12,7 @@
     "eval:plans": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/eval-recommendations.mts",
     "check:closed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/check-closed.mts",
     "check:links": "UV_THREADPOOL_SIZE=48 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/check-links.mts",
+    "find:instagram": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/find-instagram.mts",
     "fetch:instagram": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/fetch-instagram.mts",
     "compare:plans": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/compare-plans.mts",
     "score:venues": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/score-venues.mts",

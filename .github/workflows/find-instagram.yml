@@ -1,0 +1,34 @@
+# Finds venues' Instagram accounts on their own websites (scripts/find-instagram.mts). Free.
+# Only runs by hand: Actions tab > "Find Instagram accounts" > "Run workflow". Leave the box
+# unticked to see what it finds without saving anything. Uses the same secrets as the import.
+
+name: Find Instagram accounts
+
+on:
+  workflow_dispatch:
+    inputs:
+      save:
+        description: "Save what it finds to the live venue list"
+        type: boolean
+        default: false
+
+concurrency: venue-import
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run find:instagram ${{ inputs.save && '-- --apply' || '' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

@@ -20,7 +20,7 @@ There are no unit tests. Lint, the type check and the build are the checks for e
 
 Without Supabase keys, `npm run dev` shows sample venues with sign-in switched off, which is enough for most design and copy work. `eval:plans` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. If a task needs any other key, say so and stop.
 
-These scripts cost money or write to the live database. Never run them without being asked: `import:venues`, `tag:venues`, `score:venues`, `enrich:booking`, `fetch:instagram`, `check:closed -- --apply`.
+These scripts cost money or write to the live database. Never run them without being asked: `import:venues`, `tag:venues`, `score:venues`, `enrich:booking`, `fetch:instagram`, `find:instagram -- --apply`, `check:closed -- --apply`.
 
 ## Where things are
 
