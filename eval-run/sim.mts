@@ -6,7 +6,9 @@ import { nightBlurb } from "@/lib/plan/describe";
 import { isHighStreetChain } from "@/lib/plan/chains";
 import { listAreas, planCandidates } from "@/lib/venues";
 import { nights } from "./nights.mts";
+import * as B from "@/lib/plan/build";
 const areas = listAreas();
+const realAreaOf = (v: any, a: any) => ((B as any).realArea ? (B as any).realArea(v, a, areas) : v.areaSlug);
 const extra: Record<string, object> = {};
 const base = { date: "2027-02-06", start: "19:30", transport: "walk", group: "friends", partySize: 4, cuisines: [], vibes: [], music: "any", kind: "dinner-drinks", energy: "buzzy" };
 for (const area of ["soho","mayfair","covent-garden","shoreditch","dalston","brixton","clapham","camden","islington","notting-hill","kings-cross","marylebone"])
@@ -33,7 +35,7 @@ async function worker() {
     const show = (p: any) => p.stops.map((s: any) => ({ stop: s.stop, name: s.venue?.name, area: s.venue?.areaSlug, note: s.note?.line, travel: s.travel && `${s.travel.minutes} ${s.travel.mode}`, swaps: s.alternatives.map((x: any) => x.name) }));
     const engine = buildPlan(a, pool, areas);
     r.engine = show(engine);
-    r.blurb = (nightBlurb as any)(a, engine.stops.filter((s) => s.venue).map((s) => s.venue!.areaSlug));
+    r.blurb = (nightBlurb as any)(a, engine.stops.filter((s) => s.venue).map((s) => realAreaOf(s.venue!, a)));
     for (let k = 0; k < runs; k++) {
       const picks = Object.fromEntries([...lists].filter(([, l]) => l.length).map(([s, l]) => [s, l[Math.floor(rand() * l.length)].venue.slug]));
       const p = buildPlan(a, pool, areas, undefined, { picks });
