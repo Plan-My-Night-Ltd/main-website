@@ -679,6 +679,26 @@
         "music": "any"
       },
       "notes": "Rooftop comes first, then the looks."
+    },
+    {
+      "id": "l21-chart-camden",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Friends, Camden, full night, chart and party, on foot, ££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "19:30",
+        "area": "camden",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [],
+        "kind": "full",
+        "budget": 2,
+        "energy": "dancing",
+        "music": "chart-party"
+      },
+      "notes": "Electric Ballroom's hours are stored in two halves, and dinner has to be near enough to reach it."
     }
   ]
 }
