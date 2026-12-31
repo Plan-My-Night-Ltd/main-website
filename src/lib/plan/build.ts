@@ -801,8 +801,9 @@ function roomNote(stop: Stop, answers: Answers, venue: Venue, ranked: Ranked[], 
     (answers.energy === "pub" && stop === "drinks" ? "a pub" : null);
   const also = missing.map((v) => (v === "hidden" ? "a hidden gem" : "especially beautiful")).join(" or ");
   if (got) return { line: `We couldn't find ${got} near here that's also ${also}, so this is the best fit without it.` };
-  const what = missing.map((v) => (v === "hidden" ? "a hidden gem" : "anywhere especially beautiful")).join(" or ");
-  return { line: `We couldn't find ${what} near here that fits your night, so this is the best fit instead.` };
+  // Names the stop: a beautiful restaurant nearby doesn't make "we couldn't find a bar" untrue.
+  const what = missing.map((v) => (v === "hidden" ? "a hidden gem" : "especially beautiful")).join(" or ");
+  return { line: `We couldn't find a ${stop === "dinner" ? "restaurant" : "bar"} near here that's ${what} and fits your night, so this is the best fit instead.` };
 }
 
 /** The pick is just outside the chosen neighbourhood, because nothing fitted inside it (L-002). */
