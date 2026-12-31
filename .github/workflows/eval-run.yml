@@ -1,4 +1,4 @@
-# Temporary: runs the recommendation test, old code against new, on the live venue data. Reads only.
+# Temporary: runs the recommendation test on the live venue data. Reads only.
 name: Recommendation test (temporary)
 on:
   push:
@@ -18,22 +18,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Lay out the old code beside the new
-        run: bash eval-run/old.sh
-      - name: Run both
+      - name: Run
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          mkdir -p eval-run/results
-          R=$PWD/eval-run/results
-          N="node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/lib/register.mjs"
-          $N scripts/eval-recommendations.mts > $R/new.txt 2>&1 || echo "new failed"
-          $N eval-run/wide.mts $R/wide-new.json > $R/wide-new.txt 2>&1 || echo "wide new failed"
-          cd /tmp/old
-          $N scripts/eval-recommendations.mts > $R/old.txt 2>&1 || echo "old failed"
-          $N eval-run/wide.mts $R/wide-old.json > $R/wide-old.txt 2>&1 || echo "wide old failed"
+        run: bash eval-run/run.sh
       - name: Save the results on this branch
         run: |
           git config user.name "github-actions[bot]"
