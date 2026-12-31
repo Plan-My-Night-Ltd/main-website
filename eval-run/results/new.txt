@@ -1,7 +1,7 @@
 
 qa1-t1  Date night, Soho, Italian, just dinner  (founder: 4/10)
   Dinner   Bocconcino Mayfair [mayfair] £2, Italian Restaurant
-           says: We couldn't find a hidden gem near here that fits your night, so this is the best fit instead.
+           says: We couldn't find a restaurant near here that's a hidden gem and fits your night, so this is the best fit instead.
            or: Delfino, Bar Remo, Bacchanalia, Caffè Concerto
   11 of 14 checks pass
     ✗ founder's pick offered (Bocca di Lupo)
