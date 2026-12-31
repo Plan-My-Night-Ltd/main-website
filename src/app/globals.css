@@ -197,21 +197,6 @@ summary {
     opacity: 0;
   }
 }
-/* The door stamp on All set: pressed on, once. */
-@keyframes pmn-stamp {
-  from {
-    opacity: 0;
-    transform: scale(1.35) rotate(-2deg);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(0.96) rotate(-9deg);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) rotate(-9deg);
-  }
-}
 @keyframes pmn-pop {
   40% {
     transform: scale(1.3);

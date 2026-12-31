@@ -10,7 +10,7 @@ import { OutboundLink } from "@/components/outbound-link";
 import { ChangeNightButton, chatSuggestions } from "@/components/plan-ask";
 import { askChat } from "@/components/plan-chat";
 import { SavePlan } from "@/components/save-plan";
-import { wordmark } from "@/components/logo";
+import { iconGlass } from "@/components/logo";
 import { DoneLabel, InstagramButton, OwnPlaceCard, StopCard, SwapTiles } from "@/components/stop-card";
 import { button } from "@/components/ui";
 import { VenueSheet, type SheetVenue } from "@/components/venue-sheet";
@@ -475,7 +475,7 @@ export function PlanItinerary({
     <>
       {/* 1–5: date, heading, blurb, saved, progress (spec 13.3). */}
       <header className="pt-10 sm:pt-16">
-        {allSet && <DoorStamp />}
+        {allSet && <AllSetGlass />}
         <p className={`text-xs tracking-[0.3em] ${allSet ? "mt-5 text-gold" : "text-ash"}`}>{longDate(init.answers.date).toUpperCase()}</p>
         <h1 className={`mt-3 text-title font-light ${gold}`}>{allSet ? `You're all set for ${day}` : "Your night is planned"}</h1>
         {allSet ? (
@@ -893,17 +893,12 @@ function Progress() {
   );
 }
 
-/** The All set mark: the stamp you get on the door, with the logo's glass, in gold. It lands once. */
-function DoorStamp() {
+/** The All set mark: the logo's glass on its own, as on the phone icon, in gold. */
+function AllSetGlass() {
   return (
-    <svg viewBox="0 0 96 96" aria-hidden className="w-[4.75rem] -rotate-[9deg] text-gold motion-safe:animate-[pmn-stamp_420ms_ease-out]" fill="none">
-      {/* Small breaks in the rings, where the ink didn't take. */}
-      <circle cx="48" cy="48" r="44" stroke="currentColor" strokeWidth="2.25" strokeDasharray="118 3 74 2 61 4 14.5" />
-      <circle cx="48" cy="48" r="39" stroke="currentColor" strokeWidth="0.9" strokeDasharray="60 2 101 3 79" opacity="0.8" />
-      <path transform="translate(-218.3 20.5) scale(1.7)" d={wordmark.glass} fill="currentColor" fillRule="evenodd" />
-      <text x="49.2" y="70.5" textAnchor="middle" fill="currentColor" fontSize="9" letterSpacing="2.4" className="font-sans">
-        SORTED
-      </text>
+    <svg viewBox="16 20 68 63" aria-hidden className="h-14 w-auto text-gold" fill="currentColor">
+      <path fillRule="evenodd" d={iconGlass} />
+      <circle cx="50" cy="34" r="5.4" />
     </svg>
   );
 }

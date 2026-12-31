@@ -8,6 +8,10 @@ export const wordmark = {
   glass: "M147.27 0H166.07L158.82 9.56C158.15 10.45 157.79 11.65 157.79 13.4V16.9C157.79 19 158.92 18.15 161.67 19.04V20H151.67V19.04C154.42 18.15 155.55 19 155.55 16.9V13.4C155.55 11.65 155.19 10.45 154.51 9.56ZM150.27 1.64H163.07L156.67 9.5Z",
 };
 
+/** The glass on its own, as in icon.svg (viewBox 0 0 100 100, with a circle at 50,34 for the olive). */
+export const iconGlass =
+  "M16 20H84L57.64 51.4C55.21 54.3 53.9 58.47 53.9 64.83V70.91C53.9 79.1 58.77 76.83 69.5 79.88V83H30.5V79.88C41.23 76.83 46.1 79.1 46.1 70.91V64.83C46.1 58.47 44.79 54.3 42.36 51.4ZM28 25.4H72L50 49.5Z";
+
 export function Wordmark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox={wordmark.viewBox} fill="currentColor" role="img" aria-label="Plan My Nights" className={`h-auto ${className}`}>
