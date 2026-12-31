@@ -219,27 +219,36 @@ l20-rooftop-aesthetic  Celebration, Shoreditch, dinner and drinks, Rooftop and A
            or: Llama Inn London, Kaso Rooftop Bar & Kitchen
   18 of 18 checks pass
 
+l21-chart-camden  Friends, Camden, full night, chart and party, on foot, ££
+  Dinner   Mildreds Camden [camden] £2, Vegan and Vegetarian Restaurant
+           or: Woody Grill, Andy's Taverna, Cotton's Rhum Shack, Turtle Bay
+  Drinks   The Black Heart [camden] £2, Rock Club/Music Venue
+           or: Made in Brasil, Undersolo
+  Dancing  Electric Ballroom [camden] £2, Night Club/Music Venue
+           or: The Blues Kitchen Camden, Koko, The Devonshire Arms, Highlight Comedy Club
+  28 of 28 checks pass
+
 By check, across all cases:
     4/11  founder's pick offered
     5/11  founder's pick in our data
-   34/48  2+ alternatives
-     5/7  music
-   27/34  right kind of venue (7.2)
-   20/23  leg time
-   31/35  swaps aren't chains
+   37/51  2+ alternatives
+     6/8  music
+   29/36  right kind of venue (7.2)
+   22/25  leg time
+   34/38  swaps aren't chains
    15/16  vibe asked for
      8/8  cuisine (main)
-   48/48  in the area
-   44/44  in budget
-   30/30  swaps within a walk
-   47/47  LGBTQ+ only when asked
+   51/51  in the area
+   47/47  in budget
+   33/33  swaps within a walk
+   50/50  LGBTQ+ only when asked
    12/12  not a rejected pick
      8/8  shortlist mostly right cuisine
-   48/48  shortlist mostly in area
-   15/15  met, or says so
-   10/10  drinks before dancing
+   51/51  shortlist mostly in area
+   16/16  met, or says so
+   11/11  drinks before dancing
      4/4  travel shown as chosen
      1/1  added stop is what they asked for
      1/1  added stop is on the way
 
-Overall: 417 of 461 checks pass (90%) across 25 cases.
+Overall: 445 of 489 checks pass (91%) across 26 cases.

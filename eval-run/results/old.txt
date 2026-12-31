@@ -221,27 +221,45 @@ l20-rooftop-aesthetic  Celebration, Shoreditch, dinner and drinks, Rooftop and A
            or: Llama Inn London, Kaso Rooftop Bar & Kitchen, Queen of Hoxton
   18 of 18 checks pass
 
+l21-chart-camden  Friends, Camden, full night, chart and party, on foot, ££
+  Dinner   Dishoom [kings-cross] £2, Indian Restaurant
+           or: The Coal Office, Granary Square Brasserie, kebena Green Ethiopian Restaurant
+  Drinks   Spiritland King's Cross [kings-cross] £2, Bar/Café
+           or: nothing else
+  Dancing  Spiritland King's Cross [kings-cross] £2, Bar/Café
+           or: nothing else
+  15 of 24 checks pass
+    ✗ in the area (kings-cross)
+    ✗ in the area (kings-cross)
+    ✗ 2+ alternatives (0)
+    ✗ right kind of venue (7.2) (wanted a busy independent bar)
+    ✗ in the area (kings-cross)
+    ✗ music (no music tags)
+    ✗ 2+ alternatives (0)
+    ✗ right kind of venue (7.2) (wanted a late DJ bar or a club)
+    ✗ met, or says so (chart-party: Spiritland King's Cross)
+
 By check, across all cases:
     3/11  founder's pick offered
     5/11  founder's pick in our data
-   10/15  met, or says so
-     5/7  music
-   37/48  2+ alternatives
+   10/16  met, or says so
+     5/8  music
+   38/51  2+ alternatives
+   28/36  right kind of venue (7.2)
    13/16  vibe asked for
-   28/34  right kind of venue (7.2)
-   30/35  swaps aren't chains
-   20/23  leg time
+   31/36  swaps aren't chains
+   22/25  leg time
+   48/51  in the area
      8/8  cuisine (main)
-   48/48  in the area
-   44/44  in budget
-   30/30  swaps within a walk
-   47/47  LGBTQ+ only when asked
+   47/47  in budget
+   31/31  swaps within a walk
+   50/50  LGBTQ+ only when asked
    12/12  not a rejected pick
      8/8  shortlist mostly right cuisine
-   48/48  shortlist mostly in area
-   10/10  drinks before dancing
+   51/51  shortlist mostly in area
+   11/11  drinks before dancing
      4/4  travel shown as chosen
      1/1  added stop is what they asked for
      1/1  added stop is on the way
 
-Overall: 412 of 461 checks pass (89%) across 25 cases.
+Overall: 427 of 485 checks pass (88%) across 26 cases.
