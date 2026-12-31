@@ -1,10 +1,9 @@
 
 qa1-t1  Date night, Soho, Italian, just dinner  (founder: 4/10)
-  Dinner   Bar Remo [carnaby] £2, Italian Restaurant
+  Dinner   Bocconcino Mayfair [mayfair] £2, Italian Restaurant
            says: We couldn't find a restaurant near here that's a hidden gem and fits your night, so this is the best fit instead.
-           or: Bocconcino Mayfair, Circolo Popolare, Isola by San Carlo, Harry's Marylebone
-  10 of 14 checks pass
-    ✗ not a rejected pick (Bar Remo)
+           or: Delfino, Bar Remo, Bacchanalia, Caffè Concerto
+  11 of 14 checks pass
     ✗ founder's pick offered (Bocca di Lupo)
     ✗ vibe: hidden gem
     ✗ in our data: Bocca di Lupo
@@ -24,11 +23,12 @@ qa1-t2  Friends (6), central, Japanese, dancing to R&B  (founder: 3/10)
 qa1-t3  Celebration (8), Mayfair, steak, top budget, house music  (founder: 5/10)
   Dinner   The Guinea Grill [mayfair] £4, Steakhouse/Bar
            or: Beast, Sophie’s, Flat Iron, Flat Iron
-  Drinks   The Nest [fitzrovia] £3, Cocktail Bar/Roof Deck
-           or: Quaglino's, Connaught Bar, The Luggage Room, THE DONOVAN Bar
+  Drinks   Quaglino's [mayfair] £3, Restaurant/Cocktail Bar
+           or: The Nest, Connaught Bar, The Luggage Room, THE DONOVAN Bar
   Dancing  Maddox Club [carnaby] £3, Night Club/Restaurant
            or: Kadie’s, No.41, Amika London, Cirque le Soir
-  37 of 37 checks pass
+  36 of 37 checks pass
+    ✗ right kind of venue (7.2) (wanted a lively rooftop or a bar with a DJ)
 
 qa1-t4  Work drinks (10), Covent Garden, pub  (founder: 7/10)
   Drinks   Bow Street Tavern [covent-garden] £1, Pub
@@ -242,16 +242,16 @@ By check, across all cases:
     5/11  founder's pick in our data
    39/53  2+ alternatives
      6/8  music
-   29/37  right kind of venue (7.2)
+   28/37  right kind of venue (7.2)
    35/40  swaps aren't chains
    23/26  leg time
-   11/12  not a rejected pick
    16/17  vibe asked for
      8/8  cuisine (main)
    53/53  in the area
    49/49  in budget
    35/35  swaps within a walk
    51/51  LGBTQ+ only when asked
+   12/12  not a rejected pick
      8/8  shortlist mostly right cuisine
    53/53  shortlist mostly in area
    16/16  met, or says so
