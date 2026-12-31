@@ -31,6 +31,12 @@ for (let from = 0; ; from += 1000) {
 const places = rows.map((r) => ({ ...r.venues, band: r.venues.price_band ?? (r.fit.price || null), tags: tagsFromFit(r.fit).music }));
 const supply: Record<string, number> = {};
 for (const p of places) for (const t of ["(all)", ...p.tags]) { const k = `${p.type} ${t} £${p.band ?? "?"}`; supply[k] = (supply[k] ?? 0) + 1; }
+const hours = new Map<string, any[]>();
+{
+  const { data } = await serviceSupabase()!.from("venues").select("slug, name, venue_hours (weekday, opens, closes)").eq("published", true).eq("type", "club");
+  for (const v of data ?? []) hours.set(v.slug, [v.name, ...(v.venue_hours as any[]).filter((h) => h.weekday === 5).map((h) => `${h.opens}-${h.closes}`)]);
+}
+const why = (tag: string | null, c: { lat: number; lng: number }, bands: number[], pool: any[]) => places.filter((p) => p.type === "club" && p.tags.includes(tag) && distanceKm(p, c) <= 2 && (p.band === null || bands.includes(p.band))).map((p) => [...(hours.get(p.slug) ?? ["?"]), distanceKm(p, c).toFixed(1) + "km", pool.some((v) => v.slug === p.slug) ? "in pool" : "not in pool"].join(" "));
 const reach = (tag: string | null, c: { lat: number; lng: number }, km: number, bands: number[] | null) => places.filter((p) => p.type === "club" && p.tags.includes(tag) && distanceKm(p, c) <= km && (!bands || p.band === null || bands.includes(p.band))).length;
 let failed = 0;
 async function worker() {
@@ -45,6 +51,7 @@ async function worker() {
       out.push({
         area: j.area, name: j.name, budget: j.budget, pool: pool.length, scored: pool.filter((v) => (v as any).fit).length,
         clubsNear: a.music === "any" ? undefined : { anyPrice2km: reach(wantedMusic(a, "club"), centre, 2, null), budget2km: reach(wantedMusic(a, "club"), centre, 2, [a.budget, a.budget - 1]), budget5km: reach(wantedMusic(a, "club"), centre, 5, [a.budget, a.budget - 1]) },
+        why: a.music === "any" ? undefined : why(wantedMusic(a, "club"), centre, [a.budget, a.budget - 1], pool),
         met: target.some((s) => s.venue && has(s.venue)),
         empty: plan.stops.filter((s) => !s.venue).map((s) => s.stop),
         matchesNear: pool.filter((v) => has(v) && (a.music === "any" || v.type === "club") && distanceKm(v, centre) <= 1.5).map((v) => v.name).slice(0, 8),
