@@ -16,6 +16,8 @@ const variants: Record<string, object> = {
   "hidden, date drinks": { kind: "dinner-drinks", energy: "chilled", vibes: ["hidden"], group: "date", partySize: 2 },
   "hidden, pub": { kind: "drinks", energy: "pub", vibes: ["hidden"] },
   "aesthetic, date dinner and drinks": { kind: "dinner-drinks", energy: "buzzy", vibes: ["aesthetic"], group: "date", partySize: 2 },
+  "ordinary, full night": { kind: "full", energy: "buzzy" },
+  "ordinary, dinner and drinks": { kind: "dinner-drinks", energy: "chilled" },
   "aesthetic, just dinner": { kind: "dinner", energy: "buzzy", vibes: ["aesthetic"], group: "date", partySize: 2 },
 };
 const jobs = pick.flatMap((area) => Object.entries(variants).flatMap(([name, v]) => [2, 3].map((budget) => ({ area, name, v, budget }))));
@@ -44,12 +46,14 @@ async function worker() {
     try {
       const a = normalizeAnswers({ ...base, ...j.v, area: j.area, budget: j.budget })!;
       const pool = await planCandidates(a);
+      const t0 = performance.now();
       const plan = buildPlan(a, pool, areas);
+      const ms = Math.round(performance.now() - t0);
       const has = (v: any) => a.music !== "any" ? v.musicTags.includes(wantedMusic(a, "club")) : v.vibeTags.includes(a.vibes[0]);
       const target = a.music !== "any" ? plan.stops.filter((s) => s.stop === "club") : plan.stops.filter((s) => s.stop !== "club");
       const centre = areas.find((x) => x.slug === j!.area)!;
       out.push({
-        area: j.area, name: j.name, budget: j.budget, pool: pool.length, scored: pool.filter((v) => (v as any).fit).length,
+        ms, area: j.area, name: j.name, budget: j.budget, pool: pool.length, scored: pool.filter((v) => (v as any).fit).length,
         clubsNear: a.music === "any" ? undefined : { anyPrice2km: reach(wantedMusic(a, "club"), centre, 2, null), budget2km: reach(wantedMusic(a, "club"), centre, 2, [a.budget, a.budget - 1]), budget5km: reach(wantedMusic(a, "club"), centre, 5, [a.budget, a.budget - 1]) },
         why: a.music === "any" ? undefined : why(wantedMusic(a, "club"), centre, [a.budget, a.budget - 1], pool),
         met: target.some((s) => s.venue && has(s.venue)),

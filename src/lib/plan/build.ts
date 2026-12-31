@@ -952,6 +952,63 @@ function bestStart(
   return best?.c;
 }
 
+const looksAhead = 10; // picks weighed up at a stop, so a later stop can be what they asked for
+
+/**
+ * The night picks each stop in turn, so the best dinner or bar can be too far from the only
+ * club that plays their music (L-020). This keeps the pick when the later stops can still
+ * be what they asked for, and otherwise takes the best one from which they can.
+ */
+function pickLookingAhead(
+  first: Ranked,
+  ranked: Ranked[],
+  i: number,
+  before: Venue[],
+  answers: Answers,
+  venues: Venue[],
+  areas: Area[],
+  weekday: number,
+  tonight: boolean,
+): Ranked {
+  const order = activeStops(answers);
+  const later = order.slice(i + 1);
+  const music = musicStop(answers);
+  const room = roomStop(answers);
+  // Nothing in reach that plays it: every pick is the same, so don't weigh them up.
+  const musicAhead =
+    music !== null &&
+    later.includes(music) &&
+    venues.some((v) => stopTypes(music, answers).includes(v.type) && playsTheirMusic(v, answers, music) && withinBudget(v, answers) && inChosenArea(v, answers, areas, wideAreaKm));
+  const roomAhead = room !== null && later.includes(room);
+  const leadsOn = (c: Ranked, at: number, seen: Venue[], needs: { music: boolean; room: boolean }): boolean => {
+    const stop = order[at + 1];
+    if (!stop) return true;
+    const { leave } = stopEnd(order[at], c.arrive, c.closes, stop, answers.partySize, stayOf(answers, order[at]));
+    const moved = answers.times?.[stop];
+    const earliest = stop === "club" ? Math.max(leave, clubsFillFrom) : leave;
+    const next = rankForStop(stop, answers, venues, areas, c.v, earliest, weekday, tonight, answers.swaps?.[stop], false, moved ? nightMinutes(moved) : undefined);
+    const swapped = next.find((n) => n.v.slug === answers.swaps?.[stop]);
+    const been = [...seen, c.v];
+    return (swapped ? [swapped] : next.filter((n) => !n.spare).slice(0, looksAhead)).some(
+      (n) =>
+        (!needs.music || !musicNote(stop, answers, n.v, next)) &&
+        (!needs.room || !roomNote(stop, answers, n.v, next, been)) &&
+        leadsOn(n, at + 1, been, needs),
+    );
+  };
+  const wanted = [
+    { music: true, room: true },
+    { music: true, room: false },
+    { music: false, room: true },
+  ].filter((n) => (!n.music || musicAhead) && (!n.room || roomAhead));
+  const choices = [first, ...ranked.filter((c) => c !== first && !c.spare).slice(0, looksAhead)];
+  for (const needs of wanted) {
+    const found = choices.find((c) => leadsOn(c, i, before, needs));
+    if (found) return found;
+  }
+  return first;
+}
+
 /** What a line about these venues may say: the guest's area and the venues' own, and live music only if it's there. */
 function factsFor(answers: Answers, areas: Area[], venues: Venue[]) {
   return { areas, allowedAreas: [answers.area, ...venues.map((v) => v.areaSlug)], liveMusic: venues.some(hasLiveMusic) };
@@ -1027,11 +1084,16 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
     const bySlug = (slug?: string) => (slug ? ranked.find((c) => c.v.slug === slug) : undefined);
     const asPick = (c: Ranked | undefined) => (c?.spare ? undefined : c); // the guest can swap to a spare; we don't choose one (L-020)
     const wholePartOfTown = i === 0 && !answers.order && order.length > 1 && !areas.some((a) => a.slug === answers.area);
-    const pick =
-      bySlug(answers.swaps?.[stop]) ??
+    const swapped = bySlug(answers.swaps?.[stop]);
+    const best =
+      swapped ??
       asPick(bySlug(curated?.picks?.[stop])) ??
       (wholePartOfTown ? bestStart(ranked, activeStops(answers), answers, venues, areas, weekday, tonight) : undefined) ??
       ranked[0];
+    const pick =
+      best && !swapped && !answers.order
+        ? pickLookingAhead(best, ranked, i, stops.flatMap((s) => (s.venue ? [s.venue] : [])), answers, venues, areas, weekday, tonight)
+        : best;
 
     if (!pick) {
       stops.push({ stop, label, arrive: earliest, venue: null, alternatives: [] });
