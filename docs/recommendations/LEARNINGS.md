@@ -242,6 +242,11 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Limits:** less variety. Some nights now have one pick for a stop, with the rest as swaps. Labels are still wrong in places: Kadie's is in Swallow Street, Mayfair, but labelled Soho.
 - **Status:** Built 31 Dec.
 
+### L-024 Check that Claude's picks reach the page, not only that a plan shows
+- **Evidence:** 31 Dec, straight after L-022 went live. Looking up older versions' picks used `.in()`, which doesn't escape the quotes in a search key, so every read failed without an error. Plans showed our own ranking and standard wording, Claude ran twice for each plan, and the daily limit went twice as fast.
+- **Rule:** Look up stored picks one key at a time (`storedRow()` in `curate.ts`), and log a failed read.
+- **Rule:** After any change to `curate.ts`, plan one night signed in on the live site. The summary should be in Claude's words, and the logs should show one `[curate]` line for that night, not two.
+
 ## Venue corrections from testing
 
 What testers found out about real venues. Apply these as hand-set values (and blocked tags once L-004 allows it).
