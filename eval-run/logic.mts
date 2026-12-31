@@ -1,6 +1,7 @@
 // Temporary analysis. One yardstick for every version: of the venues it could pick, how well do they match, and are they in the area?
 import { writeFileSync } from "node:fs";
 import { normalizeAnswers } from "@/lib/plan/answers";
+import * as BB from "@/lib/plan/build";
 import { buildPlan, distanceKm, shortlist } from "@/lib/plan/build";
 import { askedOf } from "@/lib/plan/fit";
 import { isHighStreetChain } from "@/lib/plan/chains";
