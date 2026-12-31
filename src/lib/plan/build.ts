@@ -20,7 +20,7 @@ import {
   type Stop,
 } from "@/lib/plan/answers";
 import { isHighStreetChain } from "@/lib/plan/chains";
-import { fitPoints } from "@/lib/plan/fit";
+import { askedOf, fitPoints } from "@/lib/plan/fit";
 import { holidayOn } from "@/lib/plan/holidays";
 import { guestIntro, guestReason } from "@/lib/plan/reasons";
 import type { Area, Venue, VenueType } from "@/lib/types";
@@ -410,6 +410,12 @@ function matchesCuisine(venue: Venue, pattern: string | null): boolean {
   return pattern ? new RegExp(pattern, "i").test(mainCuisine(venue)) : false;
 }
 
+/** Claude (or a tester) scored it 0 for who's coming or for the energy: near isn't enough to rescue it (L-023). */
+function wrongForTheNight(venue: Venue, stop: Stop, answers: Answers): boolean {
+  const fit = venue.fit;
+  return Boolean(fit) && askedOf(stop, answers).some(([field]) => (field === answers.group || field === answers.energy) && fit![field] === 0);
+}
+
 const fastFood = /fast food/i;
 
 /**
@@ -461,7 +467,7 @@ export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | 
   // Nearer the heart of the neighbourhood ranks higher (by distance; area labels can be wrong).
   if (when.centre) s += 3 - 3 * distanceKm(venue, when.centre);
   // Being in the neighbourhood they chose counts for as much as two of their other answers (L-023).
-  if (when.centre && inNeighbourhood(venue, when.centre)) s += inAreaPoints;
+  if (when.centre && inNeighbourhood(venue, when.centre) && !wrongForTheNight(venue, stop, answers)) s += inAreaPoints;
   if (venue.verified) s += 2;
   // A high-street chain only when there's little better, or money's tight (L-014).
   if (isHighStreetChain(venue.name)) s -= answers.vibes.includes("hidden") ? 6 : answers.budget === 1 ? 1 : 4;
@@ -974,11 +980,12 @@ const aboutAsGood = 5;
  * neighbourhood they chose when there are any (L-023).
  */
 function worthPicking(ranked: Ranked[], answers: Answers, areas: Area[]): Ranked[] {
-  const list = withoutChains(ranked.filter((c) => !c.spare), answers);
-  const close = list.filter((c) => c.s >= list[0].s - aboutAsGood);
+  // The first is the best of the right kind (shape() in rankForStop), so measure from it, not the top score.
+  const closeToFirst = (list: Ranked[]) => list.filter((c) => c.s >= list[0].s - aboutAsGood);
+  const close = closeToFirst(withoutChains(ranked.filter((c) => !c.spare), answers));
   const area = areas.find((a) => a.slug === answers.area);
   const local = area ? close.filter((c) => inNeighbourhood(c.v, area)) : [];
-  return local.length ? local : close;
+  return local.length ? closeToFirst(local) : close;
 }
 
 function withoutChains(ranked: Ranked[], answers: Answers): Ranked[] {
@@ -1162,7 +1169,7 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
       swapped ??
       asPick(bySlug(curated?.picks?.[stop])) ??
       (wholePartOfTown ? bestStart(ranked, activeStops(answers), answers, venues, areas, weekday, tonight) : undefined) ??
-      withoutChains(ranked.filter((c) => !c.spare), answers)[0] ??
+      (isExtra(stop) ? undefined : worthPicking(ranked, answers, areas)[0]) ??
       ranked[0];
     const pick =
       best && !swapped && !answers.order
