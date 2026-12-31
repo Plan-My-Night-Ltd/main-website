@@ -622,7 +622,8 @@ function rankForStop(
         list = fits.filter((c) => c.v.slug !== keep).length >= 3 ? fits : [...fits, ...pool.filter((c) => !fit(c))];
       }
       // Budget is the level chosen (L-007): one below only when nothing at the level fits.
-      if (!anyPrice && list.some((c) => c.v.priceBand === answers.budget)) {
+      // A high-street chain doesn't count: one priced at £££ would push out every good ££ bar (L-022).
+      if (!anyPrice && list.some((c) => c.v.priceBand === answers.budget && (answers.budget === 1 || !isHighStreetChain(c.v.name)))) {
         list = list.filter((c) => c.v.slug === keep || c.v.priceBand === undefined || c.v.priceBand >= answers.budget);
       }
       return list;
@@ -1051,16 +1052,21 @@ function factsFor(answers: Answers, areas: Area[], venues: Venue[]) {
 
 const reallyInKm = 0.5; // near enough to a neighbourhood's centre to be in it, whatever its label says
 
+/** Where a venue really is, for the line that sums up the night: the chosen neighbourhood when it's in it, else its own area. */
+export function realArea(venue: Venue, answers: Answers, areas: Area[]): string {
+  const centre = areas.find((a) => a.slug === answers.area);
+  return centre && distanceKm(venue, centre) <= reallyInKm ? centre.slug : venue.areaSlug;
+}
+
 /** What the line that sums up the night may say about its stops, in order (L-022). */
 function nightFacts(answers: Answers, areas: Area[], stops: PlannedStop[]) {
   const venues = stops.map((s) => s.venue!);
-  const centre = areas.find((a) => a.slug === answers.area);
-  const outside = centre && venues.some((v) => v.areaSlug !== centre.slug && distanceKm(v, centre) > reallyInKm);
+  const outside = areas.some((a) => a.slug === answers.area) && venues.some((v) => realArea(v, answers, areas) !== answers.area);
   const facts = factsFor(answers, areas, venues);
   return {
     ...facts,
     // "In Brixton" isn't true of a night with dinner in Clapham.
-    allowedAreas: outside ? facts.allowedAreas.filter((slug) => slug !== centre.slug) : facts.allowedAreas,
+    allowedAreas: outside ? facts.allowedAreas.filter((slug) => slug !== answers.area) : facts.allowedAreas,
     rooftopDinner: stops.some((s) => slotStop(answers, s.stop) === "dinner" && s.venue!.rooftop),
     weekday: weekdayOf(answers.date),
   };

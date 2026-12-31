@@ -27,11 +27,14 @@ export function searchKey(a: Answers): string {
   return JSON.stringify({ ...a, swaps: undefined, times: undefined, walkIns: undefined, extras: undefined, order: undefined, stays: undefined });
 }
 
-/** "in Soho" when every stop is, "in Clapham and Brixton" for two areas, "in and around Mayfair" for more. */
+/** "in Soho" when every stop is, "in Clapham and Brixton", "just outside Marylebone, in Mayfair", or "in and around Mayfair" for more than two areas. */
 function whereWords(area: string, venueAreas: string[]): string {
   const real = [...new Set(venueAreas)];
-  if (!getArea(area) || real.every((slug) => slug === area)) return `in ${whereLabel(area)}`;
-  return real.length <= 2 ? `in ${real.map(whereLabel).join(" and ")}` : `in and around ${whereLabel(area)}`;
+  const asked = whereLabel(area);
+  if (!getArea(area) || real.every((slug) => slug === area)) return `in ${asked}`;
+  if (real.length > 2) return `in and around ${asked}`;
+  const names = real.map(whereLabel).join(" and ");
+  return real.includes(area) ? `in ${names}` : `just outside ${asked}, in ${names},`;
 }
 
 const energyWords: Record<Answers["energy"], string> = {
