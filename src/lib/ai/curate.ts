@@ -150,23 +150,22 @@ export async function saveCuration(userId: string, answers: Answers, patch: Cura
 
 /** This search's row: the newest finished one, else whatever the current version has (a run under way, or a failed one). */
 async function storedRow(userId: string, answers: Answers): Promise<Row | null> {
-  const db = serviceSupabase();
-  if (!db) return null;
-  const keys = curationKeys(answers);
-  const { data } = await db.from("plan_curations").select("search_key, status, result, updated_at").eq("user_id", userId).in("search_key", keys).returns<(Row & { search_key: string })[]>();
-  const rows = keys.map((k) => data?.find((r) => r.search_key === k));
+  // One lookup per key, not .in(): the keys hold JSON, and .in() doesn't escape the quotes
+  // inside a value, so the database turns the whole request down.
+  const rows = await Promise.all(curationKeys(answers).map((key) => readRow(userId, key)));
   return rows.find((r) => r?.status === "done") ?? rows[0] ?? null;
 }
 
 async function readRow(userId: string, key: string): Promise<Row | null> {
   const db = serviceSupabase();
   if (!db) return null;
-  const { data } = await db
+  const { data, error } = await db
     .from("plan_curations")
     .select("status, result, updated_at")
     .eq("user_id", userId)
     .eq("search_key", key)
     .maybeSingle<Row>();
+  if (error) console.error("[curate] couldn't read stored picks", error.message);
   return data;
 }
 
