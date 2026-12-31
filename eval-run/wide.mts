@@ -1,7 +1,9 @@
 // Temporary: many realistic nights on the live venue data. Reads only. Works on old and new code.
 import { writeFileSync } from "node:fs";
-import { normalizeAnswers } from "@/lib/plan/answers";
+import { normalizeAnswers, wantedMusic } from "@/lib/plan/answers";
 import { buildPlan, distanceKm } from "@/lib/plan/build";
+import { serviceSupabase } from "@/lib/supabase/service";
+import { tagsFromFit } from "@/lib/plan/fit";
 import { listAreas, planCandidates } from "@/lib/venues";
 const areas = listAreas();
 const pick = ["soho","mayfair","covent-garden","shoreditch","dalston","hackney","brixton","clapham","peckham","camden","islington","notting-hill","kings-cross","south-bank","fulham"];
@@ -18,6 +20,18 @@ const variants: Record<string, object> = {
 };
 const jobs = pick.flatMap((area) => Object.entries(variants).flatMap(([name, v]) => [2, 3].map((budget) => ({ area, name, v, budget }))));
 const out: object[] = [];
+// Counts only: how many places are known for each kind of music.
+const rows: any[] = [];
+for (let from = 0; ; from += 1000) {
+  const { data, error } = await serviceSupabase()!.from("venue_fit").select("fit, venues!inner (slug, type, area_slug, lat, lng, price_band, published)").eq("venues.published", true).order("venue_id").range(from, from + 999);
+  if (error) throw new Error(error.message);
+  rows.push(...data);
+  if (data.length < 1000) break;
+}
+const places = rows.map((r) => ({ ...r.venues, band: r.venues.price_band ?? (r.fit.price || null), tags: tagsFromFit(r.fit).music }));
+const supply: Record<string, number> = {};
+for (const p of places) for (const t of ["(all)", ...p.tags]) { const k = `${p.type} ${t} £${p.band ?? "?"}`; supply[k] = (supply[k] ?? 0) + 1; }
+const reach = (tag: string | null, c: { lat: number; lng: number }, km: number, bands: number[] | null) => places.filter((p) => p.type === "club" && p.tags.includes(tag) && distanceKm(p, c) <= km && (!bands || p.band === null || bands.includes(p.band))).length;
 let failed = 0;
 async function worker() {
   for (let j = jobs.shift(); j; j = jobs.shift()) {
@@ -25,11 +39,12 @@ async function worker() {
       const a = normalizeAnswers({ ...base, ...j.v, area: j.area, budget: j.budget })!;
       const pool = await planCandidates(a);
       const plan = buildPlan(a, pool, areas);
-      const has = (v: any) => a.music !== "any" ? v.musicTags.includes(a.music) : v.vibeTags.includes(a.vibes[0]);
+      const has = (v: any) => a.music !== "any" ? v.musicTags.includes(wantedMusic(a, "club")) : v.vibeTags.includes(a.vibes[0]);
       const target = a.music !== "any" ? plan.stops.filter((s) => s.stop === "club") : plan.stops.filter((s) => s.stop !== "club");
       const centre = areas.find((x) => x.slug === j!.area)!;
       out.push({
         area: j.area, name: j.name, budget: j.budget, pool: pool.length, scored: pool.filter((v) => (v as any).fit).length,
+        clubsNear: a.music === "any" ? undefined : { anyPrice2km: reach(wantedMusic(a, "club"), centre, 2, null), budget2km: reach(wantedMusic(a, "club"), centre, 2, [a.budget, a.budget - 1]), budget5km: reach(wantedMusic(a, "club"), centre, 5, [a.budget, a.budget - 1]) },
         met: target.some((s) => s.venue && has(s.venue)),
         empty: plan.stops.filter((s) => !s.venue).map((s) => s.stop),
         matchesNear: pool.filter((v) => has(v) && (a.music === "any" || v.type === "club") && distanceKm(v, centre) <= 1.5).map((v) => v.name).slice(0, 8),
@@ -40,4 +55,5 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: 4 }, worker));
 writeFileSync(process.argv[2], JSON.stringify(out));
+console.log(JSON.stringify(supply, Object.keys(supply).sort(), 1));
 console.log(out.length, "nights", failed, "failed");
