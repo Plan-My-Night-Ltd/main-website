@@ -51,3 +51,11 @@
  "restaurant pop-throwbacks £2": 2
 }
 300 nights 0 failed
+ADULT
+23-paul-street | 23 Paul Street | club | shoreditch | Night Club,Cocktail Bar,Restaurant | strip club
+metropolis | Metropolis | club | bethnal-green | Strip Club,Night Club | Strip Club
+rhino-at-the-windmill-soho-london | Rhino at the Windmill | Soho, London | club | soho | Night Club | strip club
+sophisticats-euston | SophistiCats Euston | club | kings-cross | Night Club | strip club
+stables-bar | Stables Bar | bar | kensington | Cocktail Bar,Lounge | gentleman's club
+stringfellows | Stringfellows | club | covent-garden | Strip Club,Night Club | Strip Club
+the-lyric | The Lyric | bar | soho | Pub | strip club
