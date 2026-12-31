@@ -68,3 +68,17 @@ await Promise.all(Array.from({ length: 4 }, worker));
 writeFileSync(process.argv[2], JSON.stringify(out));
 console.log(JSON.stringify(supply, Object.keys(supply).sort(), 1));
 console.log(out.length, "nights", failed, "failed");
+
+{
+  const hit = /strip ?club|gentlem[ae]n.?s club|lap.?danc|table.?danc|adult entertainment|striptease|sexual entertainment|swingers/i;
+  const found: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await serviceSupabase()!.from("venues").select("slug, name, type, area_slug, fsq_categories, fsq_tastes, ai_summary, description, venue_fit (fit)").eq("published", true).in("type", ["club", "bar"]).order("slug").range(from, from + 999);
+    for (const v of (data ?? []) as any[]) {
+      const m = JSON.stringify([v.name, v.fsq_categories, v.fsq_tastes, v.ai_summary, v.description, v.venue_fit]).match(hit);
+      if (m) found.push(`${v.slug} | ${v.name} | ${v.type} | ${v.area_slug} | ${v.fsq_categories} | ${m[0]}`);
+    }
+    if ((data ?? []).length < 1000) break;
+  }
+  console.log("ADULT\n" + found.join("\n"));
+}
