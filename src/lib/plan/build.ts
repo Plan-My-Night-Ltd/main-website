@@ -287,6 +287,14 @@ export function closingTimeIfOpen(venue: Venue, weekday: number, arrive: number,
   return null;
 }
 
+const reallyInKm = 0.5; // near enough to a neighbourhood's centre to be in it, whatever its label says
+const inAreaPoints = 10;
+
+/** In this neighbourhood, not just near it. inChosenArea() is the wider net: how far a stop may be at all. */
+function inNeighbourhood(venue: Venue, area: Area): boolean {
+  return venue.areaSlug === area.slug || distanceKm(venue, area) <= reallyInKm;
+}
+
 export function inChosenArea(venue: Venue, answers: Answers, areas: Area[], radiusKm = areaRadiusKm): boolean {
   if (answers.area === "anywhere") return true;
   if (answers.area.startsWith("region:")) {
@@ -377,7 +385,7 @@ export function mainCuisine(venue: Venue): string {
 const bigGroup = 6;
 const busyPercent = 70;
 
-type When = { weekday: number; arrive: number; tonight: boolean; centre?: { lat: number; lng: number } };
+type When = { weekday: number; arrive: number; tonight: boolean; centre?: Area };
 
 function bookingScore(venue: Venue, stop: Stop, answers: Answers, when: When): number {
   if (stop === "club") return 0;
@@ -452,6 +460,8 @@ export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | 
   else if (venue.priceBand === undefined) s -= 3; // could be anything; one at a known price comes first
   // Nearer the heart of the neighbourhood ranks higher (by distance; area labels can be wrong).
   if (when.centre) s += 3 - 3 * distanceKm(venue, when.centre);
+  // Being in the neighbourhood they chose counts for as much as two of their other answers (L-023).
+  if (when.centre && inNeighbourhood(venue, when.centre)) s += inAreaPoints;
   if (venue.verified) s += 2;
   // A high-street chain only when there's little better, or money's tight (L-014).
   if (isHighStreetChain(venue.name)) s -= answers.vibes.includes("hidden") ? 6 : answers.budget === 1 ? 1 : 4;
@@ -958,10 +968,17 @@ function bestStart(
 // (L-022). Variety is only ever a choice between these.
 const aboutAsGood = 5;
 
-/** The venues worth choosing between: no high-street chain while there's anywhere else (unless money's tight), and nothing clearly weaker than the best. */
-function worthPicking(ranked: Ranked[], answers: Answers): Ranked[] {
+/**
+ * The venues worth choosing between: no high-street chain while there's anywhere else (unless
+ * money's tight), nothing clearly weaker than the best, and of those, the ones in the
+ * neighbourhood they chose when there are any (L-023).
+ */
+function worthPicking(ranked: Ranked[], answers: Answers, areas: Area[]): Ranked[] {
   const list = withoutChains(ranked.filter((c) => !c.spare), answers);
-  return list.filter((c) => c.s >= list[0].s - aboutAsGood);
+  const close = list.filter((c) => c.s >= list[0].s - aboutAsGood);
+  const area = areas.find((a) => a.slug === answers.area);
+  const local = area ? close.filter((c) => inNeighbourhood(c.v, area)) : [];
+  return local.length ? local : close;
 }
 
 function withoutChains(ranked: Ranked[], answers: Answers): Ranked[] {
@@ -1050,12 +1067,10 @@ function factsFor(answers: Answers, areas: Area[], venues: Venue[]) {
   };
 }
 
-const reallyInKm = 0.5; // near enough to a neighbourhood's centre to be in it, whatever its label says
-
 /** Where a venue really is, for the line that sums up the night: the chosen neighbourhood when it's in it, else its own area. */
 export function realArea(venue: Venue, answers: Answers, areas: Area[]): string {
   const centre = areas.find((a) => a.slug === answers.area);
-  return centre && distanceKm(venue, centre) <= reallyInKm ? centre.slug : venue.areaSlug;
+  return centre && inNeighbourhood(venue, centre) ? centre.slug : venue.areaSlug;
 }
 
 /** What the line that sums up the night may say about its stops, in order (L-022). */
@@ -1257,7 +1272,7 @@ export function shortlist(
     // night's stop, so Claude can't pick dinner in Victoria and a bar in Soho (L-014).
     const around = answers.transport === "walk" && !areas.some((a) => a.slug === answers.area) ? planned.venue : null;
     const all = rankForStop(stop, answers, venues, areas, around, planned.arrive, weekday, answers.date === today, undefined, false, planned.arrive);
-    const ranked = worthPicking(all, answers);
+    const ranked = worthPicking(all, answers, areas);
     const head = ranked.slice(0, top);
     const rest = ranked.slice(top, top + pool);
     for (let i = rest.length - 1; i > 0; i--) {
