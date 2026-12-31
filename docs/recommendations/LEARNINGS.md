@@ -247,6 +247,14 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** Look up stored picks one key at a time (`storedRow()` in `curate.ts`), and log a failed read.
 - **Rule:** After any change to `curate.ts`, plan one night signed in on the live site. The summary should be in Claude's words, and the logs should show one `[curate]` line for that night, not two.
 
+### L-025 Ask each thing once, and start stops when people can book
+- **Evidence:** 31 Dec, the founder's notes. The form asked for dancing twice (kind of night, then energy), and Pub sat among the energies. Stops started at times like 10.45pm, and 45 minutes could pass between drinks and dancing for a 4-minute walk, because the walk was added to 10.30pm, the earliest a club makes sense.
+- **Rule:** Energy is Chilled or Buzzy. Pub and DJ are vibes, offered when the night has drinks (`vibeOptionsFor()`). Music is asked whenever the night has dancing. Older nights keep Pub and Dancing as energies, and `asksPub()` reads both.
+- **Rule:** Stops start on the hour or half hour (`arriveAt()` in `build.ts`). Up to ten minutes over, the stop before ends sooner. Otherwise it runs on to the next half hour (`settle()`), so there's no gap. The guest's own booking time always wins.
+- **Rule:** The line on why we picked somewhere never repeats times or walks the page already shows.
+- **Rule:** A DJ isn't live music, and nor is drag or cabaret. Of 32 venues tagged both live music and dancing, most are real gig venues; four cabaret and drag venues were corrected.
+- **Status:** On a branch, not live. The recommendation test on the live venues still has to be run before it goes live.
+
 ## Venue corrections from testing
 
 What testers found out about real venues. Apply these as hand-set values (and blocked tags once L-004 allows it).

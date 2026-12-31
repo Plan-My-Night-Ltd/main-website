@@ -480,7 +480,7 @@ export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | 
   return s;
 }
 
-function reasonFor(venue: Venue, stop: Stop, answers: Answers, travel?: Travel): string {
+function reasonFor(venue: Venue, stop: Stop, answers: Answers): string {
   const wanted = wantedTags(answers);
   const labels: Record<string, string> = {
     aesthetic: "beautiful room",
@@ -504,15 +504,10 @@ function reasonFor(venue: Venue, stop: Stop, answers: Answers, travel?: Travel):
   if (stop === "dinner" && matchesCuisine(venue, cuisinePattern(answers)) && venue.cuisine)
     parts.push(`${venue.cuisine.toLowerCase()} as you asked`);
   if (venue.rating !== undefined && venue.rating >= 8.5) parts.push(`rated ${venue.rating.toFixed(1)} out of 10 on Foursquare`);
-  if (travel) parts.push(travelPhrase(travel));
-  // No times here: the page shows when each stop starts, and the pop-up has the opening hours.
-  if (!parts.length) parts.push(venue.description.replace(/\.$/, ""));
+  // No times or walks here: the page already shows both, and the pop-up has the opening hours.
+  // "Buzzy." on its own says less than the venue's own line.
+  if (parts.length < 2) return venue.description;
   return capitalise(parts.join(", ")) + ".";
-}
-
-function travelPhrase(t: Travel): string {
-  if (t.mode === "walk") return `${t.minutes} minutes' walk from your last stop`;
-  return t.mode === "cab" ? "a short cab from your last stop" : "a short hop on the Tube from your last stop";
 }
 
 // People book tables for the hour or the half hour, so that's when each stop starts (L-025). When
@@ -1214,7 +1209,7 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
       untilLate,
       closes: pick.closes,
       travel: pick.travel,
-      reason: aiReason ?? reasonFor(pick.v, kind, answers, pick.travel),
+      reason: aiReason ?? reasonFor(pick.v, kind, answers),
       alternatives: [], // filled in below, once the stops either side are known
       // A stop they added themselves is where they asked for: nothing to explain.
       note: isExtra(stop)
