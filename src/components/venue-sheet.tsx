@@ -151,7 +151,7 @@ export function VenueSheet({
           <VenuePhoto key={venue.slug} slug={venue.slug} variant="sheet" />
 
           {/* 2. Name, type, area and price */}
-          <h2 className="pr-10 text-3xl leading-tight font-light">{venue.name}</h2>
+          <h2 className="pr-10 font-display text-3xl leading-tight font-light">{venue.name}</h2>
           <p className="mt-2 text-ash">{facts}</p>
 
           {/* 3. Vibe */}

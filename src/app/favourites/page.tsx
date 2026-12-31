@@ -40,7 +40,7 @@ export default async function FavouritesPage() {
       {items.length === 0 ? (
         <>
           <p className="mt-3 max-w-md text-ash">
-            Tap the heart on any venue in your plan and it&apos;s saved here, ready for another night.
+            Found somewhere you like? Tap the heart and we&apos;ll keep it here.
           </p>
           <Link href="/plan" className={`${button.light} mt-8`}>
             Plan a night

@@ -259,7 +259,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         const body = (await res.json().catch(() => null)) as {
           error?: string;
         } | null;
-        throw new Error(body?.error ?? "The chat didn't answer. Try again in a moment.");
+        throw new Error(body?.error ?? "That didn't go through. Try again in a moment.");
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -353,13 +353,15 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
 
   if (!open) return null;
 
+  // The two blues, as on the page: Ink behind the conversation, card blue for the header, the
+  // replies, the suggestions and the message bar, and the chosen-option blue for the guest's words.
   return (
     <section
       ref={panel}
       tabIndex={-1}
       aria-label="Chat about your night"
       style={{ transform: drag ? `translateY(${drag}px)` : undefined }}
-      className={`fixed inset-x-0 bottom-0 z-30 flex h-[min(85dvh,40rem)] flex-col overflow-hidden rounded-t-3xl border-t border-line bg-raised shadow-[0_12px_48px_rgba(0,0,0,0.6)] focus:outline-none motion-safe:animate-[sheet-up_260ms_cubic-bezier(.2,.8,.2,1)] sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[26rem] sm:rounded-3xl sm:border sm:motion-safe:animate-[drop-in_200ms_ease-out] ${
+      className={`fixed inset-x-0 bottom-0 z-30 flex h-[min(85dvh,40rem)] flex-col overflow-hidden rounded-t-3xl border-t border-line bg-black shadow-[0_12px_48px_rgba(0,0,0,0.6)] focus:outline-none motion-safe:animate-[sheet-up_260ms_cubic-bezier(.2,.8,.2,1)] sm:inset-x-auto sm:right-8 sm:bottom-8 sm:w-[26rem] sm:rounded-3xl sm:border sm:motion-safe:animate-[drop-in_200ms_ease-out] ${
         drag ? "" : "transition-transform duration-200"
       }`}
     >
@@ -369,11 +371,11 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className="relative flex touch-none items-start justify-between gap-4 border-b border-line px-5 pt-6 pb-4 sm:pt-4"
+        className="relative flex touch-none items-start justify-between gap-4 border-b border-line bg-raised px-5 pt-6 pb-4 sm:pt-4"
       >
         <span aria-hidden className="absolute top-2.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/25 sm:hidden" />
         <div>
-          <h2 className="text-lg font-light">How can I help with your night?</h2>
+          <h2 className="text-lg font-light">What would you like to change?</h2>
           <p className="text-sm text-ash">Change it, add to it or ask me anything, before you go or while you&apos;re out.</p>
         </div>
         <button
@@ -405,7 +407,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
                   <button
                     type="button"
                     onClick={() => void send(text)}
-                    className="rounded-full border border-white/25 px-4 py-2 text-left text-sm transition-colors hover:border-white/70"
+                    className="rounded-full border border-line bg-raised px-4 py-2 text-left text-sm transition-colors hover:border-white/60"
                   >
                     {text}
                   </button>
@@ -425,7 +427,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
                   <button
                     type="button"
                     onClick={() => void send(a.example)}
-                    className="w-full rounded-2xl border border-white/15 px-4 py-3 text-left transition-colors hover:border-white/60"
+                    className="w-full rounded-2xl border border-line bg-raised px-4 py-3 text-left transition-colors hover:border-white/60"
                   >
                     <span className="block text-sm text-ash">{a.title}</span>
                     <span className="mt-0.5 block text-[0.9375rem]">&ldquo;{a.example}&rdquo;</span>
@@ -438,11 +440,11 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         )}
         {messages.map((m, i) =>
           m.role === "user" ? (
-            <p key={i} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-white px-4 py-2.5 text-[0.9375rem] text-black">
+            <p key={i} className="ml-auto w-fit max-w-[85%] rounded-2xl bg-picked px-4 py-2.5 text-[0.9375rem]">
               {m.content}
             </p>
           ) : m.content ? (
-            <p key={i} className="max-w-[92%] whitespace-pre-wrap text-[0.9375rem] leading-relaxed font-light text-white/90">
+            <p key={i} className="w-fit max-w-[92%] rounded-2xl border border-line bg-raised px-4 py-3 text-[0.9375rem] leading-relaxed font-light whitespace-pre-wrap text-white/90">
               {m.content}
             </p>
           ) : null,
@@ -456,8 +458,8 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="px-3 pt-1 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
-        <div className="flex items-end gap-2 rounded-3xl border border-white/20 bg-black/30 py-1.5 pr-1.5 pl-4 transition-colors focus-within:border-white/50">
+      <form onSubmit={onSubmit} className="border-t border-line bg-raised px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex items-end gap-2 rounded-3xl border border-line bg-black py-1.5 pr-1.5 pl-4 transition-colors focus-within:border-white/50">
           <label className="sr-only" htmlFor="plan-chat-input">
             Message
           </label>
@@ -476,7 +478,7 @@ export function PlanChat({ enabled }: { enabled: boolean }) {
           <button
             type="submit"
             disabled={busy || Boolean(pending) || !draft.trim()}
-            className="shrink-0 rounded-full bg-white px-4 py-2 text-sm text-black transition-colors hover:bg-stone disabled:opacity-40"
+            className="shrink-0 rounded-full bg-white px-4 py-2 text-sm text-black transition-colors hover:bg-stone disabled:bg-picked disabled:text-ash"
           >
             Send
           </button>
@@ -492,7 +494,7 @@ function BookedWarning({ pending, onChange, onKeep }: { pending: Pending; onChan
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
   const one = pending.booked.length === 1;
   return (
-    <div role="alert" className="rounded-2xl border border-white/40 p-4">
+    <div role="alert" className="rounded-2xl border border-white/40 bg-raised p-4">
       <p className="text-[0.9375rem] leading-relaxed">
         You&apos;ve marked {list} as booked. This change replaces {one ? "it" : "them"}, so you&apos;d need to cancel with the{" "}
         {one ? "venue" : "venues"} yourself.

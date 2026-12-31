@@ -19,7 +19,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
   const compact = size === "compact";
   const c =
     tone === "onBlack"
-      ? { line: "bg-white/70", dots: "border-white/40", ring: "border-white bg-black", muted: "text-ash" }
+      ? { line: "bg-white/70", dots: "border-white/40", ring: "border-white", muted: "text-ash" }
       : { line: "bg-black/70", dots: "border-black/30", ring: "border-black bg-bone", muted: "text-ash-deep" };
   const cols = "grid grid-cols-[4.25rem_1.25rem_1fr] gap-x-3 sm:grid-cols-[5rem_1.25rem_1fr] sm:gap-x-4";
 
@@ -67,7 +67,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
 
                 {s.venue ? (
                   <>
-                    <h3 className={`mt-0.5 font-light leading-snug ${compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"}`}>
+                    <h3 className={`mt-0.5 font-display font-light leading-snug ${compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"}`}>
                       {s.venue.own ? (
                         s.venue.name
                       ) : (
@@ -83,7 +83,7 @@ export function NightLine({ stops, tone = "onBlack", size = "full", renderDetail
                     {renderDetails?.(s)}
                   </>
                 ) : (
-                  (renderEmpty?.(s) ?? <p className={`mt-1 ${c.muted}`}>Nothing in our list fits this slot yet.</p>)
+                  (renderEmpty?.(s) ?? <p className={`mt-1 ${c.muted}`}>We couldn&apos;t find a good fit for this stop.</p>)
                 )}
               </div>
             </div>

@@ -5,7 +5,7 @@ export default function AccountLoading() {
     <div className="mx-auto max-w-3xl px-4 pt-10 pb-16 sm:px-8 sm:pt-16" aria-busy="true" aria-label="Loading your nights">
       <div className={`h-10 w-64 ${bar}`} />
       <div className={`mt-4 h-4 w-52 ${bar}`} />
-      <div className="mt-8 border border-line bg-raised">
+      <div className="mt-8 overflow-hidden rounded-2xl border border-line bg-raised">
         <div className="h-48 bg-white/5 motion-safe:animate-pulse sm:h-60" />
         <div className="space-y-5 px-5 py-7 sm:px-8">
           {[0, 1, 2].map((i) => (

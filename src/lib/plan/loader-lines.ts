@@ -18,18 +18,18 @@ export function loaderLines(a: Partial<Answers>, where: string): string[] {
 
   const cuisine = a.cuisines?.length === 1 ? cuisineOptions.find((c) => c.value === a.cuisines![0]) : undefined;
   if (has("dinner"))
-    lines.push(cuisine ? `Tasting the ${cuisine.label.toLowerCase()} options…` : `Finding a table for ${a.partySize ?? 2}…`);
+    lines.push(cuisine ? `Tasting the ${cuisine.label.toLowerCase()} options…` : `Choosing dinner for ${a.partySize ?? 2}…`);
 
   if (a.vibes?.includes("rooftop")) lines.push("Finding a rooftop with a view…");
   if (a.vibes?.includes("hidden")) lines.push("Looking behind unmarked doors…");
-  if (a.vibes?.includes("live-music")) lines.push("Checking who's on stage tonight…");
+  if (a.vibes?.includes("live-music")) lines.push("Tracking down live music…");
   if (a.energy === "pub") lines.push("Pulling up a proper pint…");
 
   if (a.energy === "dancing") {
-    if (a.music === "rnb-hiphop") lines.push("Checking who's playing R&B tonight…");
-    else if (a.music === "house-electronic") lines.push("Checking who's on the decks…");
+    if (a.music === "rnb-hiphop") lines.push("Working out the best place for R&B…");
+    else if (a.music === "house-electronic") lines.push("Scouting the dance floors…");
     else if (a.music === "chart-party") lines.push("Lining up the singalongs…");
-    else lines.push("Finding the busiest dance floors…");
+    else lines.push("Looking for a good dance floor…");
   }
 
   if (a.transport === "walk" && (has("drinks") || has("club"))) lines.push("Keeping every stop a short walk apart…");

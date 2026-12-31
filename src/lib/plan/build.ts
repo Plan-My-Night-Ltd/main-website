@@ -329,6 +329,39 @@ export function hasLiveMusic(venue: Venue): boolean {
 }
 
 /**
+ * Which stop a music answer applies to (L-020): the club, or the drinks on a dancing night
+ * without one. Live music they asked for comes first at the drinks (L-014).
+ */
+export function musicStop(answers: Answers): Stop | null {
+  if (answers.music === "any") return null;
+  const stops = activeStops(answers);
+  if (stops.includes("club")) return "club";
+  return stops.includes("drinks") && liveMusicStop(answers) !== "drinks" ? "drinks" : null;
+}
+
+/** Which stop Hidden gem and Aesthetic must hold at (L-020): drinks when the night has them, else dinner. */
+export function roomStop(answers: Answers): Stop | null {
+  if (!answers.vibes.includes("hidden") && !answers.vibes.includes("aesthetic")) return null;
+  const stops = activeStops(answers);
+  return stops.includes("drinks") ? "drinks" : stops.includes("dinner") ? "dinner" : null;
+}
+
+type RoomVibe = "hidden" | "aesthetic";
+const roomVibes = (answers: Answers) => (["hidden", "aesthetic"] as const).filter((v) => answers.vibes.includes(v));
+
+/** Whether a venue is known as a hidden gem, or for its looks: a score of 2 or 3, or the tag. */
+export function hasRoomVibe(venue: Venue, vibe: RoomVibe): boolean {
+  // Without the scores, the tags count a glamorous room as Aesthetic (answers.ts).
+  return venue.vibeTags.includes(vibe) || (vibe === "aesthetic" && !venue.fit && venue.vibeTags.includes("glamorous"));
+}
+
+/** Known for the music they chose, most nights. Never a promise for one night (L-005). */
+export function playsTheirMusic(venue: Venue, answers: Answers, stop: Stop): boolean {
+  const music = musicStop(answers) === stop ? wantedMusic(answers, stop) : null;
+  return music !== null && venue.musicTags.includes(music);
+}
+
+/**
  * A restaurant's main cuisine (L-001): hand-set, else Claude's judgement of the menu
  * (venues.ts only passes that on when nothing is hand-set), else its first Foursquare
  * category. Never a side category.
@@ -480,6 +513,9 @@ type Ranked = {
   arrive: number;
   closes: number;
   s: number;
+  // Doesn't have the music, hidden gem or looks they asked for, when somewhere here does
+  // (L-020). Kept so there's something to swap to, but never the pick.
+  spare?: boolean;
 };
 
 function rankForStop(
@@ -557,21 +593,42 @@ function rankForStop(
       const live = ranked.filter((c) => c.v.slug === keep || hasLiveMusic(c.v));
       if (live.some((c) => hasLiveMusic(c.v))) ranked = live;
     }
-    // The kind of venue energy and budget call for (spec 7.2), after a rooftop they asked for. Only that kind when
-    // there's enough of it for a pick and two alternatives; otherwise that kind first, then the rest (a club when no
-    // late DJ bar is open), so a swap is always on offer.
-    // With the 0 to 3 scores, live music they asked for comes before the kind of bar (L-015).
-    if (cell && !(asksLive && ranked.some((c) => c.v.fit && hasLiveMusic(c.v)))) {
-      const fit = (c: Ranked) => c.v.slug === keep || cell.fits(c.v, c.closes);
-      const fits = ranked.filter(fit);
-      const typed = ranked.filter((c) => c.v.slug === keep || cell.types.includes(c.v.type));
-      const pool = typed.filter((c) => c.v.slug !== keep).length >= 3 ? typed : ranked;
-      ranked = fits.filter((c) => c.v.slug !== keep).length >= 3 ? fits : [...fits, ...pool.filter((c) => !fit(c))];
+    // Then the music they chose, at the stop where they'll dance, and a hidden gem or a beautiful
+    // room at its one stop (L-020), when any fits. The rest are spare: only for filling up the swaps.
+    const spares: Ranked[] = [];
+    const must = (has: (c: Ranked) => boolean) => {
+      if (!ranked.some(has)) return;
+      spares.push(...ranked.filter((c) => c.v.slug !== keep && !has(c)).map((c) => ({ ...c, spare: true })));
+      ranked = ranked.filter((c) => c.v.slug === keep || has(c));
+    };
+    if (musicStop(answers) === stop) must((c) => playsTheirMusic(c.v, answers, stop));
+    if (roomStop(answers) === stop) {
+      // They asked for a pub, or somewhere to dance, by name: a hidden gem has to be one too.
+      const named = cell && (answers.energy === "pub" || cell.energy === "dancing") ? cell : null;
+      const right = (c: Ranked) => !named || named.fits(c.v, c.closes);
+      const anyRight = ranked.some(right);
+      for (const vibe of roomVibes(answers)) must((c) => hasRoomVibe(c.v, vibe) && (!anyRight || right(c)));
     }
-    // Budget is the level chosen (L-007): one below only when nothing at the level fits.
-    if (!anyPrice && ranked.some((c) => c.v.priceBand === answers.budget)) {
-      ranked = ranked.filter((c) => c.v.slug === keep || c.v.priceBand === undefined || c.v.priceBand >= answers.budget);
-    }
+    const shape = (list: Ranked[]): Ranked[] => {
+      // The kind of venue energy and budget call for (spec 7.2), after a rooftop they asked for. Only that kind when
+      // there's enough of it for a pick and two alternatives; otherwise that kind first, then the rest (a club when no
+      // late DJ bar is open), so a swap is always on offer.
+      // With the 0 to 3 scores, live music they asked for comes before the kind of bar (L-015).
+      if (cell && !(asksLive && list.some((c) => c.v.fit && hasLiveMusic(c.v)))) {
+        const fit = (c: Ranked) => c.v.slug === keep || cell.fits(c.v, c.closes);
+        const fits = list.filter(fit);
+        const typed = list.filter((c) => c.v.slug === keep || cell.types.includes(c.v.type));
+        const pool = typed.filter((c) => c.v.slug !== keep).length >= 3 ? typed : list;
+        list = fits.filter((c) => c.v.slug !== keep).length >= 3 ? fits : [...fits, ...pool.filter((c) => !fit(c))];
+      }
+      // Budget is the level chosen (L-007): one below only when nothing at the level fits.
+      if (!anyPrice && list.some((c) => c.v.priceBand === answers.budget)) {
+        list = list.filter((c) => c.v.slug === keep || c.v.priceBand === undefined || c.v.priceBand >= answers.budget);
+      }
+      return list;
+    };
+    ranked = shape(ranked);
+    if (spares.length && ranked.filter((c) => c.v.slug !== keep).length < 3) ranked = [...ranked, ...shape(spares)];
     return ranked;
   };
 
@@ -579,7 +636,14 @@ function rankForStop(
   // they're walking, when the night stays put. buildPlan() says so in a note either way.
   const wantsLive = liveMusicStop(answers) === stop;
   const complete = (list: Ranked[]) =>
-    list.some((c) => c.v.slug !== keep && (!pattern || matchesCuisine(c.v, pattern)) && (!wantsLive || hasLiveMusic(c.v)) && (!asksLgbtq || isLgbtq(c.v)));
+    list.some(
+      (c) =>
+        c.v.slug !== keep &&
+        (!pattern || matchesCuisine(c.v, pattern)) &&
+        (!wantsLive || hasLiveMusic(c.v)) &&
+        (!asksLgbtq || isLgbtq(c.v)) &&
+        (musicStop(answers) !== stop || playsTheirMusic(c.v, answers, stop)),
+    );
   const strict = rank(false);
   if (complete(strict) || (answers.transport === "walk" && strict.length > 0)) return strict;
   const wide = rank(true);
@@ -696,10 +760,56 @@ function lgbtqNote(stop: Stop, answers: Answers, venue: Venue, ranked: Ranked[])
   return { line: `We couldn't find an LGBTQ+ ${noun} near here that fits your night, so this is the best fit instead. Soho has the most to choose from.` };
 }
 
+/** What the pick does have, when it can't also be what they asked for. Null when it's just the best fit. */
+function gotInstead(stop: Stop, answers: Answers, venue: Venue): string | null {
+  if (rooftopStop(answers) === stop && venue.rooftop) return stop === "dinner" ? "a rooftop restaurant" : "a rooftop bar";
+  if (liveMusicStop(answers) === stop && hasLiveMusic(venue)) return "somewhere known for live music";
+  if (wantsLgbtq(answers, stop) && isLgbtq(venue)) return stop === "club" ? "an LGBTQ+ club" : stop === "dinner" ? "an LGBTQ+ restaurant" : "an LGBTQ+ bar";
+  return null;
+}
+
+/** They chose a kind of music and nowhere known for it fits this stop (L-020): say so, never pretend. */
+function musicNote(stop: Stop, answers: Answers, venue: Venue, ranked: Ranked[]): PlannedStop["note"] {
+  const plays = (v: Venue) => playsTheirMusic(v, answers, stop);
+  if (musicStop(answers) !== stop || plays(venue) || ranked.some((c) => !c.spare && plays(c.v))) return undefined;
+  const music = musicLabel[answers.music];
+  const got = gotInstead(stop, answers, venue);
+  if (got) return { line: `We couldn't find ${got} near here that's also known for ${music}, so this is the best fit without it.` };
+  return { line: `We couldn't find ${stop === "club" ? "a club" : "a bar"} near here known for ${music} that fits your night, so this is the best fit instead.` };
+}
+const musicLabel: Record<Answers["music"], string> = {
+  "chart-party": "chart and party music",
+  "rnb-hiphop": "R&B and hip-hop",
+  "house-electronic": "house and electronic music",
+  any: "music",
+};
+
+/** They asked for a hidden gem or somewhere beautiful, and no stop of the night is one (L-020): say so, never pretend. */
+function roomNote(stop: Stop, answers: Answers, venue: Venue, ranked: Ranked[], before: Venue[]): PlannedStop["note"] {
+  if (roomStop(answers) !== stop) return undefined;
+  // On a pub night a hidden cocktail bar isn't the hidden gem they asked for (see rankForStop).
+  const cell = stopCell(stop, answers);
+  const named = cell && (answers.energy === "pub" || cell.energy === "dancing") && ranked.some((c) => cell.fits(c.v, c.closes)) ? cell : null;
+  const offered = ranked.filter((c) => !c.spare && (!named || named.fits(c.v, c.closes))).map((c) => c.v);
+  const has = (vibe: RoomVibe) => [venue, ...before, ...offered].some((v) => hasRoomVibe(v, vibe));
+  const missing = roomVibes(answers).filter((vibe) => !has(vibe));
+  if (missing.length === 0) return undefined;
+  const got =
+    gotInstead(stop, answers, venue) ??
+    (hasRoomVibe(venue, "hidden") && missing[0] === "aesthetic" ? "a hidden gem" : null) ??
+    (hasRoomVibe(venue, "aesthetic") && missing[0] === "hidden" && answers.vibes.includes("aesthetic") ? "anywhere especially beautiful" : null) ??
+    (answers.energy === "pub" && stop === "drinks" ? "a pub" : null);
+  const also = missing.map((v) => (v === "hidden" ? "a hidden gem" : "especially beautiful")).join(" or ");
+  if (got) return { line: `We couldn't find ${got} near here that's also ${also}, so this is the best fit without it.` };
+  // Names the stop: a beautiful restaurant nearby doesn't make "we couldn't find a bar" untrue.
+  const what = missing.map((v) => (v === "hidden" ? "a hidden gem" : "especially beautiful")).join(" or ");
+  return { line: `We couldn't find a ${stop === "dinner" ? "restaurant" : "bar"} near here that's ${what} and fits your night, so this is the best fit instead.` };
+}
+
 /** The pick is just outside the chosen neighbourhood, because nothing fitted inside it (L-002). */
 function areaNote(answers: Answers, areas: Area[], venue: Venue, ranked: Ranked[]): PlannedStop["note"] {
   const area = areas.find((a) => a.slug === answers.area);
-  if (!area || inChosenArea(venue, answers, areas) || ranked.some((c) => inChosenArea(c.v, answers, areas))) return undefined;
+  if (!area || inChosenArea(venue, answers, areas) || ranked.some((c) => !c.spare && inChosenArea(c.v, answers, areas))) return undefined;
   return { line: `Nothing that fits was open right in ${area.name} then, so this one is just outside.` };
 }
 
@@ -817,7 +927,7 @@ function bestStart(
   tonight: boolean,
 ): Ranked | undefined {
   let best: { c: Ranked; total: number } | undefined;
-  for (const c of ranked.slice(0, startsTried)) {
+  for (const c of ranked.filter((c) => !c.spare).slice(0, startsTried)) {
     let total = c.s;
     let prev = c.v;
     let clockNow = stopEnd(order[0], c.arrive, c.closes, order[1], answers.partySize).leave;
@@ -833,12 +943,70 @@ function bestStart(
       total += top.s + Math.min(next.length - 1, 2); // and somewhere to swap to
       if (liveMusicStop(answers) === stop && !hasLiveMusic(top.v)) total -= 10;
       if (rooftopStop(answers) === stop && !top.v.rooftop) total -= 10;
+      if (musicStop(answers) === stop && !playsTheirMusic(top.v, answers, stop)) total -= 10;
       prev = top.v;
       clockNow = stopEnd(stop, top.arrive, top.closes, order[i + 1], answers.partySize).leave;
     }
     if (!best || total > best.total) best = { c, total };
   }
   return best?.c;
+}
+
+const looksAhead = 10; // picks weighed up at a stop, so a later stop can be what they asked for
+
+/**
+ * The night picks each stop in turn, so the best dinner or bar can be too far from the only
+ * club that plays their music (L-020). This keeps the pick when the later stops can still
+ * be what they asked for, and otherwise takes the best one from which they can.
+ */
+function pickLookingAhead(
+  first: Ranked,
+  ranked: Ranked[],
+  i: number,
+  before: Venue[],
+  answers: Answers,
+  venues: Venue[],
+  areas: Area[],
+  weekday: number,
+  tonight: boolean,
+): Ranked {
+  const order = activeStops(answers);
+  const later = order.slice(i + 1);
+  const music = musicStop(answers);
+  const room = roomStop(answers);
+  // Nothing in reach that plays it: every pick is the same, so don't weigh them up.
+  const musicAhead =
+    music !== null &&
+    later.includes(music) &&
+    venues.some((v) => stopTypes(music, answers).includes(v.type) && playsTheirMusic(v, answers, music) && withinBudget(v, answers) && inChosenArea(v, answers, areas, wideAreaKm));
+  const roomAhead = room !== null && later.includes(room);
+  const leadsOn = (c: Ranked, at: number, seen: Venue[], needs: { music: boolean; room: boolean }): boolean => {
+    const stop = order[at + 1];
+    if (!stop) return true;
+    const { leave } = stopEnd(order[at], c.arrive, c.closes, stop, answers.partySize, stayOf(answers, order[at]));
+    const moved = answers.times?.[stop];
+    const earliest = stop === "club" ? Math.max(leave, clubsFillFrom) : leave;
+    const next = rankForStop(stop, answers, venues, areas, c.v, earliest, weekday, tonight, answers.swaps?.[stop], false, moved ? nightMinutes(moved) : undefined);
+    const swapped = next.find((n) => n.v.slug === answers.swaps?.[stop]);
+    const been = [...seen, c.v];
+    return (swapped ? [swapped] : next.filter((n) => !n.spare).slice(0, looksAhead)).some(
+      (n) =>
+        (!needs.music || !musicNote(stop, answers, n.v, next)) &&
+        (!needs.room || !roomNote(stop, answers, n.v, next, been)) &&
+        leadsOn(n, at + 1, been, needs),
+    );
+  };
+  const wanted = [
+    { music: true, room: true },
+    { music: true, room: false },
+    { music: false, room: true },
+  ].filter((n) => (!n.music || musicAhead) && (!n.room || roomAhead));
+  const choices = [first, ...ranked.filter((c) => c !== first && !c.spare).slice(0, looksAhead)];
+  for (const needs of wanted) {
+    const found = choices.find((c) => leadsOn(c, i, before, needs));
+    if (found) return found;
+  }
+  return first;
 }
 
 /** What a line about these venues may say: the guest's area and the venues' own, and live music only if it's there. */
@@ -914,12 +1082,18 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
       : rankForStop(stop, answers, pool, areas, prev, earliest, weekday, tonight, keep, false, at);
 
     const bySlug = (slug?: string) => (slug ? ranked.find((c) => c.v.slug === slug) : undefined);
+    const asPick = (c: Ranked | undefined) => (c?.spare ? undefined : c); // the guest can swap to a spare; we don't choose one (L-020)
     const wholePartOfTown = i === 0 && !answers.order && order.length > 1 && !areas.some((a) => a.slug === answers.area);
-    const pick =
-      bySlug(answers.swaps?.[stop]) ??
-      bySlug(curated?.picks?.[stop]) ??
+    const swapped = bySlug(answers.swaps?.[stop]);
+    const best =
+      swapped ??
+      asPick(bySlug(curated?.picks?.[stop])) ??
       (wholePartOfTown ? bestStart(ranked, activeStops(answers), answers, venues, areas, weekday, tonight) : undefined) ??
       ranked[0];
+    const pick =
+      best && !swapped && !answers.order
+        ? pickLookingAhead(best, ranked, i, stops.flatMap((s) => (s.venue ? [s.venue] : [])), answers, venues, areas, weekday, tonight)
+        : best;
 
     if (!pick) {
       stops.push({ stop, label, arrive: earliest, venue: null, alternatives: [] });
@@ -955,6 +1129,8 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
           lgbtqNote(stop, answers, pick.v, ranked) ??
           rooftopNote(stop, answers, venues, areas, prev, earliest, weekday, tonight, ranked) ??
           liveMusicNote(stop, answers, pick.v, ranked) ??
+          musicNote(stop, answers, pick.v, ranked) ??
+          roomNote(stop, answers, pick.v, ranked, stops.flatMap((s) => (s.venue && s.stop !== "club" ? [s.venue] : []))) ??
           areaNote(answers, areas, pick.v, ranked)),
     });
     prev = pick.v;
@@ -1020,7 +1196,7 @@ export function shortlist(
     // Walking around a whole part of town, it's everything a short walk from the scored
     // night's stop, so Claude can't pick dinner in Victoria and a bar in Soho (L-014).
     const around = answers.transport === "walk" && !areas.some((a) => a.slug === answers.area) ? planned.venue : null;
-    const ranked = rankForStop(stop, answers, venues, areas, around, planned.arrive, weekday, answers.date === today, undefined, false, planned.arrive);
+    const ranked = rankForStop(stop, answers, venues, areas, around, planned.arrive, weekday, answers.date === today, undefined, false, planned.arrive).filter((c) => !c.spare);
     const head = ranked.slice(0, top);
     const rest = ranked.slice(top, top + pool);
     for (let i = rest.length - 1; i > 0; i--) {

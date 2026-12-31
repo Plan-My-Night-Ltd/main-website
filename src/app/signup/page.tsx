@@ -20,7 +20,7 @@ export default async function SignupPage(props: PageProps<"/signup">) {
       <h1 className="text-title font-light">Create an account</h1>
       <SignInLine next={next} />
       <p className="mt-6 text-ash">
-        See the nights we plan for you, keep every one, and a record of the places you&apos;ve been.
+        Keep every night we plan for you, and everywhere you&apos;ve been.
       </p>
       <AuthForm mode="signup" next={next} error={authErrorFrom(params.error)} />
     </div>

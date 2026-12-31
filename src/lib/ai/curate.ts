@@ -20,7 +20,7 @@ import {
   type Answers,
   type Stop,
 } from "@/lib/plan/answers";
-import { hasLiveMusic, liveMusicStop, shortlist, stopCell, type Curated, type ShortlistEntry } from "@/lib/plan/build";
+import { hasLiveMusic, hasRoomVibe, liveMusicStop, musicStop, playsTheirMusic, roomStop, shortlist, stopCell, type Curated, type ShortlistEntry } from "@/lib/plan/build";
 import { usingFit } from "@/lib/plan/fit";
 import { searchKey, whereLabel } from "@/lib/plan/describe";
 import { serviceSupabase } from "@/lib/supabase/service";
@@ -41,8 +41,11 @@ type Row = { status: "pending" | "done" | "failed"; result: Curated | null; upda
 // v5: live music as a must, no notes to self in reasons (L-014).
 // v7: LGBTQ+ only when asked for, Drinks and dancing, late starts (L-016).
 // The 0 to 3 scores (L-015) give a different shortlist, so they keep their own picks.
-const curationKey = (a: Answers) => `${usingFit() ? "v7" : "v7t"}|${searchKey(a)}`;
-const lastCurationKey = (a: Answers) => `${usingFit() ? "v6" : "v5"}|${searchKey(a)}`;
+// v8: music, Hidden gem and Aesthetic as musts (L-020). Only for nights that ask for one, so
+// nobody else's stored picks are thrown away.
+const asksForMore = (a: Answers) => musicStop(a) !== null || roomStop(a) !== null;
+const curationKey = (a: Answers) => `${asksForMore(a) ? "v8" : "v7"}${usingFit() ? "" : "t"}|${searchKey(a)}`;
+const lastCurationKey = (a: Answers) => `${asksForMore(a) ? (usingFit() ? "v7" : "v7t") : usingFit() ? "v6" : "v5"}|${searchKey(a)}`;
 
 const pendingFreshMs = 25_000; // a "pending" row older than this is a crashed run
 const failedRetryMs = 10 * 60_000;
@@ -263,6 +266,7 @@ Musts. Never trade one away for variety, fame or a higher rating:
 - Cuisine: the dinner must serve a cuisine the guest chose, judged by its main cuisine (the "cuisine:" in its line, or its first category). A restaurant that only lists it as a side category doesn't count. If no venue on the dinner shortlist serves it, choose the best fit and never say it serves that cuisine.
 - Area: keep every stop in the neighbourhood asked for. Prefer the venue nearest the previous stop when they fit equally well.
 - Live music: when the guest asks for it, the stop where it applies only lists venues known for it, unless it's marked otherwise.
+- Music, hidden gem and aesthetic: when the guest asks for one, the stop where it applies only lists venues known for it, unless it's marked otherwise.
 - LGBTQ+: when the guest asks for it, choose a venue tagged lgbtq wherever the shortlist has one. When they don't, never mention it.
 - Music and live music: only say a venue plays a sound or has live music if its line says so, and never promise it on a particular night.
 - Kind of venue: where a stop says what it should be (say "a late DJ bar" or "a hotel or rooftop cocktail bar"), choose a venue of that kind when the shortlist has one.
@@ -316,6 +320,13 @@ function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Fla
     }
     if (list.length && liveMusicStop(a) === stop && !list.some((e) => hasLiveMusic(e.venue))) {
       lines.push("(Nowhere here is known for live music, and the guest is told so separately. Don't say any of these has it; choose on everything else.)");
+    }
+    if (list.length && musicStop(a) === stop && !list.some((e) => playsTheirMusic(e.venue, a, stop))) {
+      lines.push("(Nowhere here is known for the music they chose, and the guest is told so separately. Don't say any of these plays it; choose on everything else.)");
+    }
+    const missing = roomStop(a) === stop && list.length ? (["hidden", "aesthetic"] as const).filter((v) => a.vibes.includes(v) && !list.some((e) => hasRoomVibe(e.venue, v))) : [];
+    for (const vibe of missing) {
+      lines.push(`(Nowhere here is known ${vibe === "hidden" ? "as a hidden gem" : "for its looks"}, and the guest is told so separately where it matters. Don't call any of these ${vibe === "hidden" ? "hidden or tucked away" : "beautiful"}; choose on everything else.)`);
     }
     for (const e of list) {
       const extra = [

@@ -43,15 +43,15 @@ export function SignupGate({
         aria-labelledby="gate-title"
         aria-describedby="gate-summary"
         tabIndex={-1}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto border border-line bg-raised px-6 pt-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))] focus:outline-none sm:px-10 sm:pt-10 sm:pb-8"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line sm:rounded-3xl bg-raised px-6 pt-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))] focus:outline-none sm:px-10 sm:pt-10 sm:pb-8"
       >
         <p className="text-xs tracking-[0.3em] text-ash">YOUR NIGHT IS READY</p>
         <h2 id="gate-title" className="mt-3 text-title font-light">
-          {mode === "signup" ? "Create a free account to see it" : "Sign in to see your night"}
+          {mode === "signup" ? "Create a free account to see your night" : "Sign in to see your night"}
         </h2>
         {mode === "signup" && <SignInLine next={next} onSwitch={() => setMode("login")} />}
         <p id="gate-summary" className="mt-3 text-ash">
-          {summary} We&apos;ll keep it in your account, along with every night you plan after it.
+          {summary} We&apos;ll keep it for you, along with every night after it.
         </p>
 
         <AuthForm

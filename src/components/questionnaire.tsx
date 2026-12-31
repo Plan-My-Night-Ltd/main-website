@@ -232,7 +232,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
 
       <div className="mt-12 sm:mt-16" key={step}>
         {step === "where" && (
-          <Question title="Where in London?" hint="We'll keep the stops close together.">
+          <Question title="Where in London?" hint="Pick an area and we'll plan the night around it.">
             <Options>
               <Option
                 label="Anywhere central"
@@ -241,7 +241,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
                 onClick={() => update({ area: "region:central" })}
               />
             </Options>
-            <p className="mt-10 mb-4 text-sm text-ash">Or choose a neighbourhood</p>
+            <p className="mt-10 mb-4 text-sm text-ash">Or choose an area</p>
             <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {areas.map((ar) => (
                 <li key={ar.slug}>
@@ -268,7 +268,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             </Choices>
             {((passed && !start) || tooLateTonight) && (
               <p role="status" className="mt-4 text-sm text-white/85">
-                {tooLateTonight ? "Too late to plan tonight. Pick another night." : "That time has passed. Pick a new time."}
+                {tooLateTonight ? "Too late for tonight. Pick another night." : "That time has passed. Pick a new time."}
               </p>
             )}
             <label className="mt-5 flex items-center gap-3 text-sm text-ash">
@@ -310,7 +310,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
         )}
 
         {step === "who" && (
-          <Question title="Who's coming?">
+          <Question title="What's the occasion?">
             <Options>
               {groupOptions.map((g) => (
                 <Fragment key={g.value}>
@@ -325,7 +325,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
                   />
                   {/* Directly under the chosen option, so it's on screen before Continue (spec 12.1). */}
                   {a.group === g.value && g.value !== "solo" && (
-                    <div className="flex flex-wrap items-center justify-between gap-4 bg-black px-4 py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 bg-picked px-4 py-4">
                       <span className="text-lg font-light">How many of you?</span>
                       <Stepper value={a.partySize ?? 2} min={2} max={maxPartySize} onChange={(n) => update({ partySize: n })} />
                     </div>
@@ -376,7 +376,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             {energies.length > 1 && (
               <>
                 <h3 className="text-xl font-light">Energy</h3>
-                <div className="mt-5 grid grid-cols-2 gap-px border-y border-line bg-line">
+                <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
                   {energies.map((e, i, all) => (
                     <Option
                       key={e.value}
@@ -405,10 +405,10 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
         )}
 
         {step === "details" && (
-          <Question title="A few details">
+          <Question title="The finishing touches">
             {needsCuisine(a) && (
               <>
-                <h3 className="text-xl font-light">Any food you&apos;re after?</h3>
+                <h3 className="text-xl font-light">What are you craving?</h3>
                 <p className="mt-2 text-sm text-ash">Pick up to three.</p>
                 <div className="mt-5">
                   <Choices>
@@ -428,12 +428,12 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             )}
             {needsMusic(a) &&
               (needsCuisine(a) ? (
-                <SubQuestion title="What would you like to dance to?">
+                <SubQuestion title="What gets you dancing?">
                   <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
                 </SubQuestion>
               ) : (
                 <>
-                  <h3 className="text-xl font-light">What would you like to dance to?</h3>
+                  <h3 className="text-xl font-light">What gets you dancing?</h3>
                   <div className="mt-5">
                     <MusicChoices value={a.music} onChange={(m) => update({ music: m })} />
                   </div>
@@ -501,7 +501,7 @@ function Question({ title, hint, children }: { title: string; hint?: string; chi
 }
 
 function Options({ children }: { children: ReactNode }) {
-  return <div className="grid gap-px border-y border-line bg-line">{children}</div>;
+  return <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line">{children}</div>;
 }
 
 function Option({
@@ -522,17 +522,17 @@ function Option({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`${className} flex items-center justify-between gap-4 px-4 py-5 text-left transition-colors ${
-        selected ? "bg-white text-black" : "bg-black hover:bg-raised"
+      className={`${className} flex items-center justify-between gap-4 px-4 py-5 text-left transition-colors focus-visible:outline-offset-[-6px]! ${
+        selected ? "bg-picked" : "bg-raised hover:bg-[color-mix(in_oklab,var(--color-picked)_35%,var(--color-raised))]"
       }`}
     >
       <span>
         <span className="block text-xl font-light">{label}</span>
-        {hint && <span className={`mt-0.5 block text-sm ${selected ? "text-ash-deep" : "text-ash"}`}>{hint}</span>}
+        {hint && <span className={`mt-0.5 block text-sm ${selected ? "text-stone" : "text-ash"}`}>{hint}</span>}
       </span>
       <span
         aria-hidden
-        className={`size-3 shrink-0 rounded-full border ${selected ? "border-black bg-black" : "border-white/40"}`}
+        className={`size-3 shrink-0 rounded-full border ${selected ? "border-white bg-white" : "border-white/40"}`}
       />
     </button>
   );
@@ -544,7 +544,7 @@ function AreaChoice({ area, selected, onClick }: { area: AreaOption; selected: b
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`group relative block aspect-[16/10] w-full overflow-hidden text-left outline-offset-2 sm:aspect-[4/3] ${
+      className={`group relative block aspect-[16/10] w-full overflow-hidden rounded-2xl text-left outline-offset-2 sm:aspect-[4/3] ${
         selected ? "outline outline-1 outline-white" : ""
       }`}
     >
@@ -583,7 +583,7 @@ function Chip({
       disabled={disabled}
       onClick={onClick}
       className={`rounded-full border px-5 py-2.5 transition-colors disabled:opacity-30 ${
-        selected ? "border-white bg-white text-black" : "border-white/30 hover:border-white"
+        selected ? "border-white bg-picked" : "border-line bg-raised hover:border-white/60"
       }`}
     >
       {children}

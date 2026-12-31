@@ -530,6 +530,175 @@
         ]
       },
       "notes": "L-019: the chat refused this and said there was no pub nearby. The pubs were there, hidden by the ££££ budget."
+    },
+    {
+      "id": "l20-rnb-shoreditch",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Friends, Shoreditch, full night, R&B and hip-hop, on foot, ££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "19:30",
+        "area": "shoreditch",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [],
+        "kind": "full",
+        "budget": 2,
+        "energy": "dancing",
+        "music": "rnb-hiphop"
+      },
+      "notes": "The club plays R&B, or the plan says it couldn't find one."
+    },
+    {
+      "id": "l20-house-soho",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Friends, Soho, drinks and dancing, house, by Tube, £££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "21:00",
+        "area": "soho",
+        "transport": "tube",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [],
+        "kind": "drinks-dancing",
+        "budget": 3,
+        "energy": "dancing",
+        "music": "house-electronic"
+      },
+      "notes": "A house club by Tube, a little wider if need be."
+    },
+    {
+      "id": "l20-chart-clapham",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Friends, Clapham, full night, chart and party, on foot, £",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "19:30",
+        "area": "clapham",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [],
+        "kind": "full",
+        "budget": 1,
+        "energy": "dancing",
+        "music": "chart-party"
+      },
+      "notes": "A small area with few clubs, where a note is likely."
+    },
+    {
+      "id": "l20-hidden-marylebone",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Date night, Marylebone, dinner and drinks, Hidden gem, chilled, £££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "19:30",
+        "area": "marylebone",
+        "transport": "walk",
+        "group": "date",
+        "partySize": 2,
+        "cuisines": [],
+        "vibes": [
+          "hidden"
+        ],
+        "kind": "dinner-drinks",
+        "budget": 3,
+        "energy": "chilled",
+        "music": "any"
+      },
+      "notes": "Drinks at a hidden gem, or the plan says so."
+    },
+    {
+      "id": "l20-aesthetic-dinner",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Date night, Covent Garden, just dinner, Aesthetic, chilled, £££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "19:30",
+        "area": "covent-garden",
+        "transport": "walk",
+        "group": "date",
+        "partySize": 2,
+        "cuisines": [],
+        "vibes": [
+          "aesthetic"
+        ],
+        "kind": "dinner",
+        "budget": 3,
+        "energy": "chilled",
+        "music": "any"
+      },
+      "notes": "With no drinks stop, it's the dinner that has to be beautiful."
+    },
+    {
+      "id": "l20-hidden-pub",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Friends, Soho, drinks, Pub, Hidden gem, ££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "19:30",
+        "area": "soho",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [
+          "hidden"
+        ],
+        "kind": "drinks",
+        "budget": 2,
+        "energy": "pub",
+        "music": "any"
+      },
+      "notes": "A pub first: a hidden cocktail bar isn't what they asked for."
+    },
+    {
+      "id": "l20-rooftop-aesthetic",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Celebration, Shoreditch, dinner and drinks, Rooftop and Aesthetic, buzzy, £££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "19:30",
+        "area": "shoreditch",
+        "transport": "cab",
+        "group": "celebration",
+        "partySize": 6,
+        "cuisines": [],
+        "vibes": [
+          "rooftop",
+          "aesthetic"
+        ],
+        "kind": "dinner-drinks",
+        "budget": 3,
+        "energy": "buzzy",
+        "music": "any"
+      },
+      "notes": "Rooftop comes first, then the looks."
+    },
+    {
+      "id": "l21-chart-camden",
+      "round": "Music, Hidden gem and Aesthetic, 31 Dec 2026",
+      "brief": "Friends, Camden, full night, chart and party, on foot, ££",
+      "answers": {
+        "date": "2027-01-15",
+        "start": "19:30",
+        "area": "camden",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "vibes": [],
+        "kind": "full",
+        "budget": 2,
+        "energy": "dancing",
+        "music": "chart-party"
+      },
+      "notes": "Electric Ballroom's hours are stored in two halves, and dinner has to be near enough to reach it."
     }
   ]
 }

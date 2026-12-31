@@ -228,12 +228,12 @@ export function AuthForm({ mode, next, error: initialError, onSwitchMode, onSign
         </p>
       )}
       <div className="space-y-3">
-        <button type="button" onClick={() => withProvider("google")} disabled={busy} className={`${button.light} w-full gap-3`}>
+        <button type="button" onClick={() => withProvider("google")} disabled={busy} className={`${button.provider} w-full gap-3`}>
           <GoogleMark />
           Continue with Google
         </button>
         {appleEnabled && (
-          <button type="button" onClick={() => withProvider("apple")} disabled={busy} className={`${button.light} w-full gap-3`}>
+          <button type="button" onClick={() => withProvider("apple")} disabled={busy} className={`${button.provider} w-full gap-3`}>
             <AppleMark />
             Continue with Apple
           </button>

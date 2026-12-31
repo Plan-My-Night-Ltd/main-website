@@ -7,13 +7,13 @@ import { sampleVenues } from "@/lib/data/sample-venues";
 import { londonToday, weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
 import { cuisinePattern, impliedTags, isExtra, maxHopKm, nightOrder, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
-import { distanceKm, hasLiveMusic, isLgbtq, lgbtqWords, liveMusicStop, lookScore, rooftopStop, stopTypes, stopVenueType, wantsLgbtq, wideAreaKm } from "@/lib/plan/build";
+import { distanceKm, hasLiveMusic, isLgbtq, lgbtqWords, liveMusicStop, lookScore, musicStop, roomStop, rooftopStop, stopTypes, stopVenueType, wantsLgbtq, wideAreaKm } from "@/lib/plan/build";
 import { fitPoints, judgementFromFit, tagsFromFit, usingFit, type VenueFit } from "@/lib/plan/fit";
 import { fitCorrections, notForGuests } from "@/lib/data/fit-corrections";
 import { serviceSupabase } from "@/lib/supabase/service";
 import { authConfigured } from "@/lib/supabase/env";
 import { publicSupabase } from "@/lib/supabase/public";
-import type { Area, Venue, VenueJudgement, VenueType } from "@/lib/types";
+import type { Area, OpeningPeriod, Venue, VenueJudgement, VenueType } from "@/lib/types";
 
 // Data access for pages. Areas are fixed and live in code; venues come from
 // Supabase, or from the local sample data when Supabase isn't configured.
@@ -125,6 +125,12 @@ function bestByFit(stop: Stop, type: VenueType, answers: Answers, limit: number)
   const pattern = stop === "dinner" ? cuisinePattern(answers) : null;
   const cuisine = pattern ? new RegExp(pattern, "i") : null;
   const reach = wideAreaKm + maxHopKm[answers.transport];
+  const music = musicStop(answers) === stop ? wantedMusic(answers, stop) : null;
+  const room = roomStop(answers) === stop ? answers.vibes.filter((x) => x === "hidden" || x === "aesthetic") : [];
+  const hasMust = (f: VenueFit) => {
+    const tags = tagsFromFit(f);
+    return (music !== null && tags.music.includes(music)) || room.some((x) => tags.vibes.includes(x));
+  };
   return [...fits.values()]
     .filter((v) => {
       if (!wantsLgbtq(answers, stop) && lgbtqWords.test(v.fsq_categories.join(" "))) return false;
@@ -138,6 +144,8 @@ function bestByFit(stop: Stop, type: VenueType, answers: Answers, limit: number)
       const s =
         fitPoints(v.fit, stop, answers) +
         (cuisine?.test(main) ? 20 : 0) +
+        // So "we couldn't find one" is only ever said when it's true (L-020).
+        (hasMust(v.fit) ? 20 : 0) +
         ((v.price_band ?? v.fit.price) === answers.budget ? 3 : 0) +
         1.5 * ((v.rating ?? 6) - 7.5) -
         (centre ? 3 * distanceKm(v, centre) : 0);
@@ -649,12 +657,23 @@ function toVenue(r: VenueRow): Venue {
     rating: r.rating ?? undefined,
     verified: r.verified,
     source: r.source,
-    hours: (r.venue_hours ?? []).map((h) => ({
-      weekday: h.weekday,
-      opens: h.opens.slice(0, 5),
-      closes: h.closes.slice(0, 5),
-    })),
+    hours: wholeNights((r.venue_hours ?? []).map((h) => ({ weekday: h.weekday, opens: h.opens.slice(0, 5), closes: h.closes.slice(0, 5) }))),
   };
+}
+
+/**
+ * Foursquare stores some late nights in two halves: Friday 22:00 to 00:00, then Saturday
+ * 00:00 to 03:00. Joined into one Friday night, or a club looks shut at midnight (L-021).
+ */
+function wholeNights(hours: OpeningPeriod[]): OpeningPeriod[] {
+  const earlyHalf = (h: OpeningPeriod) => h.opens === "00:00" && h.closes > "00:00" && h.closes <= "12:00";
+  const startOf = (h: OpeningPeriod) => hours.find((x) => x.closes === "00:00" && x.opens !== "00:00" && x.weekday === (h.weekday + 6) % 7);
+  const joined = new Map(hours.filter(earlyHalf).flatMap((h) => {
+    const start = startOf(h);
+    return start ? [[start, h] as const] : [];
+  }));
+  const used = new Set(joined.values());
+  return hours.filter((h) => !used.has(h)).map((h) => ({ ...h, closes: joined.get(h)?.closes ?? h.closes }));
 }
 
 // Rooftop or a high floor in a name or address, or a building that's all high floors.

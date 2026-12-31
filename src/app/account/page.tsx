@@ -8,14 +8,15 @@ import { AccountTabs } from "@/components/account-tabs";
 import { AreaTile } from "@/components/area-tile";
 import { DeleteAccount } from "@/components/delete-account";
 import { NightLine } from "@/components/night-line";
+import { DoneLabel } from "@/components/stop-card";
 import { button } from "@/components/ui";
 import { contactEmail } from "@/lib/contact";
 import { launchAreaSlugs } from "@/lib/data/areas";
 import { londonToday, longDate, venueTypeLabel } from "@/lib/format";
 import { savedCuration } from "@/lib/ai/curate";
-import { isWalkIn } from "@/lib/booking/links";
+import { bookingsAt, isWalkIn } from "@/lib/booking/links";
 import { decodeAnswers, encodeAnswers, type Answers } from "@/lib/plan/answers";
-import { withBookings, type NightBooking } from "@/lib/plan/bookings";
+import { nightStatuses, withBookings, type NightBooking } from "@/lib/plan/bookings";
 import { holidayOn } from "@/lib/plan/holidays";
 import { buildPlan, pinnedVenues, type Plan } from "@/lib/plan/build";
 import { nightShape, whereLabel } from "@/lib/plan/describe";
@@ -32,6 +33,8 @@ export const metadata: Metadata = {
 type SavedPlan = { id: string; plan_key: string; answers: Answers; night_date: string; area: string; updated_at: string };
 type Visit = { venue_slug: string; visited_on: string };
 type Place = { slug: string; date: string; booked: boolean };
+/** As NightStatus, with the venues' names: those booked, and those sorted (booked or a walk-in). */
+type NightDone = { booked: string[]; sorted: string[]; stopsBooked: number; stopsSorted: number; stops: number; allSet: boolean };
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
@@ -107,15 +110,25 @@ export default async function AccountPage(props: PageProps<"/account">) {
   }
   const placeList = [...places.values()].sort((a, b) => b.date.localeCompare(a.date));
 
+  // Every night's venues, where its link pins them: a walk-in counts as sorted in the list too.
+  const nights = allPlans.map((p) => ({ id: p.id, night_date: p.night_date, answers: decodeAnswers(p.plan_key) ?? p.answers }));
+  const pinned = nights.flatMap((n) => Object.values(n.answers.swaps ?? {}));
   const [venueList, nextPlan] = await Promise.all([
-    getVenuesBySlugs([...new Set([...places.keys(), ...(bookings ?? []).map((b) => b.venue_slug)])]),
+    getVenuesBySlugs([...new Set([...places.keys(), ...(bookings ?? []).map((b) => b.venue_slug), ...pinned])]),
     next ? safeBuild(next, user.id, bookings ?? []) : null,
   ]);
   const venues = new Map(venueList.map((v) => [v.slug, v]));
-  const bookedByNight = new Map<string, string[]>();
-  for (const b of bookings ?? []) {
-    const name = venues.get(b.venue_slug)?.name;
-    if (name) bookedByNight.set(b.night_date, [...(bookedByNight.get(b.night_date) ?? []), name]);
+  const statuses = nightStatuses(nights, bookings ?? [], (slug) => {
+    const venue = venues.get(slug);
+    return Boolean(venue && bookingsAt(venue) === "walk-in");
+  });
+  const done = new Map<string, NightDone>();
+  const named = (names: (string | undefined)[]) => names.filter((n): n is string => Boolean(n));
+  for (const [id, { booked: slugs, sorted, ...status }] of statuses) {
+    const booked = named(slugs.map((slug) => venues.get(slug)?.name));
+    if (!booked.length) continue;
+    const sortedNames = named(sorted.map((s) => s.own ?? venues.get(s.slug ?? "")?.name));
+    done.set(id, { ...status, booked, sorted: sortedNames, stopsSorted: sorted.length });
   }
 
   // Your London: neighbourhoods they've actually been out in, and where to try next
@@ -153,13 +166,13 @@ export default async function AccountPage(props: PageProps<"/account">) {
         <NightList
           heading={nextPlan ? "Also coming up" : "Coming up"}
           plans={nextPlan ? upcoming.slice(1) : upcoming}
-          bookedByNight={bookedByNight}
+          done={done}
         />
       )}
       {nextPlan && upcoming.length === 1 && past.length === 0 && (
         <Empty>Your night is above. Every night you plan is kept here, the newest at the top.</Empty>
       )}
-      {past.length > 0 && <NightList heading="Past nights" plans={past} bookedByNight={bookedByNight} past />}
+      {past.length > 0 && <NightList heading="Past nights" plans={past} done={done} past />}
     </>
   );
 
@@ -247,18 +260,20 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
   const venueStops = plan.stops.filter((s) => s.venue);
   // Sorted, as on the plan (spec 13.2): booked, or a walk-in.
   const sortedCount = venueStops.filter((s) => booked.has(s.venue!.slug) || isWalkIn(s.venue!, s.stop, plan.answers)).length;
+  const allSet = sortedCount > 0 && sortedCount === venueStops.length;
   const holiday = holidayOn(saved.night_date);
   // Opens exactly the night shown here.
   const planKey = encodeAnswers({ ...plan.answers, swaps: pinnedVenues(venueStops) });
   const p = areaPhoto(saved.area);
   return (
-    <section aria-labelledby="next-night" className="mt-8 overflow-hidden border border-line bg-raised">
+    // Every stop sorted: the card gets the gold edge a booked stop has on the plan (spec 13.7).
+    <section aria-labelledby="next-night" className={`mt-8 overflow-hidden rounded-2xl border bg-raised ${allSet ? "border-gold/70" : "border-line"}`}>
       <div className="relative isolate flex h-48 items-end sm:h-60">
         {p && <Image src={p.src} alt="" fill priority sizes="(min-width: 768px) 48rem, 100vw" className="photo -z-10 object-cover" />}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-raised via-raised/55 to-black/10" />
         <div className="px-5 pb-5 sm:px-8 sm:pb-6">
           <p className="text-sm text-white/75">{when}</p>
-          <h2 id="next-night" className="mt-0.5 text-2xl font-light sm:text-3xl">
+          <h2 id="next-night" className="mt-0.5 font-display text-2xl font-light sm:text-3xl">
             {longDate(saved.night_date)} in {whereLabel(saved.area)}
           </h2>
           <p className="mt-1 text-sm text-white/75">
@@ -272,12 +287,12 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
           size="compact"
           renderDetails={(s) =>
             s.venue!.own ? null : booked.has(s.venue!.slug) ? (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-white">
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gold">
                 <Tick />
                 Booked
               </p>
             ) : isWalkIn(s.venue!, s.stop, plan.answers) ? (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-white/85">
+              <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-gold">
                 <Tick />
                 Walk-in
               </p>
@@ -287,7 +302,7 @@ function NextNight({ when, saved, plan, booked }: { when: string; saved: SavedPl
         {holiday && <p className="mt-5 text-sm leading-relaxed text-white/80">{holiday.line}</p>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-4 sm:px-8">
-        <SortedMeter sorted={sortedCount} total={venueStops.length} />
+        {allSet ? <DoneLabel>All set</DoneLabel> : <SortedMeter sorted={sortedCount} total={venueStops.length} />}
         <Link href={`/plan/${planKey}`} className={button.ghost}>
           Open plan
         </Link>
@@ -306,7 +321,7 @@ function SortedMeter({ sorted, total }: { sorted: number; total: number }) {
         ))}
       </span>
       <span className="text-sm text-ash">
-        {sorted === total ? "All set" : `${sorted} of ${total} sorted`}
+        {sorted} of {total} sorted
       </span>
     </div>
   );
@@ -316,16 +331,16 @@ function SortedMeter({ sorted, total }: { sorted: number; total: number }) {
 function PlanPrompt({ suggestion }: { suggestion?: Area }) {
   const p = (suggestion && photo(suggestion.slug)) ?? photo("hero-street");
   return (
-    <section aria-labelledby="plan-next" className="mt-8 overflow-hidden border border-line bg-raised">
+    <section aria-labelledby="plan-next" className="mt-8 overflow-hidden rounded-2xl border border-line bg-raised">
       <div className="relative isolate flex h-44 items-end sm:h-56">
         {p && <Image src={p.src} alt="" fill priority sizes="(min-width: 768px) 48rem, 100vw" className="photo -z-10 object-cover" />}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-raised via-raised/55 to-black/10" />
-        <h2 id="plan-next" className="px-5 pb-4 text-2xl font-light sm:px-8 sm:pb-5 sm:text-3xl">
+        <h2 id="plan-next" className="px-5 pb-4 font-display text-2xl font-light sm:px-8 sm:pb-5 sm:text-3xl">
           Plan your next night
         </h2>
       </div>
       <div className="px-5 pb-6 sm:px-8 sm:pb-8">
-        <p className="max-w-sm text-ash">Dinner, drinks and dancing, in the right order. A minute of questions.</p>
+        <p className="max-w-sm text-ash">Where next? It only takes a minute.</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Link href="/plan" className={button.light}>
             Plan a night
@@ -344,12 +359,12 @@ function PlanPrompt({ suggestion }: { suggestion?: Area }) {
 function NightList({
   heading,
   plans,
-  bookedByNight,
+  done,
   past = false,
 }: {
   heading: string;
   plans: SavedPlan[];
-  bookedByNight: Map<string, string[]>;
+  done: Map<string, NightDone>;
   past?: boolean;
 }) {
   return (
@@ -357,7 +372,7 @@ function NightList({
       <h3 className="text-sm text-ash">{heading}</h3>
       <ul className="mt-3 divide-y divide-line border-y border-line">
         {plans.map((p) => {
-          const booked = bookedByNight.get(p.night_date);
+          const status = done.get(p.id);
           return (
             <li key={p.id} className="flex items-center gap-3">
               <Link href={`/plan/${p.plan_key}`} className="group flex min-w-0 flex-1 items-center gap-4 py-3">
@@ -370,10 +385,20 @@ function NightList({
                   <span className="block truncate text-sm text-ash">
                     {nightShape(p.answers)}, {people(p.answers.partySize)}
                   </span>
-                  {booked && (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-sm text-white/85">
-                      <Tick />
-                      <span className="truncate">{booked.join(", ")}</span>
+                  {status && (
+                    // Gold means nothing's left to do: every stop sorted, or the night has been.
+                    <span
+                      className={`mt-0.5 flex items-center gap-1.5 text-sm ${status.allSet || past ? "text-gold" : "text-white/85"}`}
+                    >
+                      {(status.allSet || past) && <Tick />}
+                      <span className="truncate">
+                        {past || !status.stopsBooked
+                          ? "Booked: "
+                          : status.allSet
+                            ? "All set: "
+                            : `${status.stopsSorted} of ${status.stops} sorted: `}
+                        {(past || !status.stopsBooked ? status.booked : status.sorted).join(", ")}
+                      </span>
                     </span>
                   )}
                 </span>
@@ -421,7 +446,7 @@ function PlaceRow({ place, venue }: { place: Place; venue?: Venue }) {
               {venueTypeLabel[venue.type]} in {getArea(venue.areaSlug)?.name}
             </span>
           )}
-          <span className="mt-0.5 flex items-center gap-1.5 text-sm text-white/85">
+          <span className={`mt-0.5 flex items-center gap-1.5 text-sm ${place.booked ? "text-gold" : "text-white/85"}`}>
             {place.booked && <Tick />}
             {place.booked ? "Booked" : "Visited"}, {shortDate(place.date, true)}
           </span>
@@ -439,13 +464,13 @@ function YourLondon({ exploredCount, total, suggestions }: { exploredCount: numb
       </h2>
       <p className="mt-2 text-ash">
         {exploredCount === 0
-          ? "Mark venues as booked, and the neighbourhoods you've been out in add up here."
-          : `You've been out in ${exploredCount} of ${total} neighbourhoods.`}
+          ? "Mark venues as booked, and the areas you've been out in add up here."
+          : `You've been out in ${exploredCount} of ${total} areas.`}
       </p>
       <div
         className="mt-5 h-px bg-line"
         role="meter"
-        aria-label="Neighbourhoods you've been out in"
+        aria-label="Areas you've been out in"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={exploredCount}
@@ -471,7 +496,7 @@ function YourLondon({ exploredCount, total, suggestions }: { exploredCount: numb
 
 function Thumb({ photo: p, dim }: { photo?: Photo; dim?: boolean }) {
   return (
-    <span className="relative size-16 shrink-0 overflow-hidden bg-raised" aria-hidden>
+    <span className="relative size-16 shrink-0 overflow-hidden rounded-md bg-raised" aria-hidden>
       {p && <Image src={p.src} alt="" fill sizes="64px" className={`photo object-cover ${dim ? "opacity-60" : ""}`} />}
     </span>
   );

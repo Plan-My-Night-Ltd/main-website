@@ -5,14 +5,13 @@ import { contactEmail } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "What PlanMyNights collects about you, why, who we share it with, and your rights.",
+  description: "What Plan My Nights collects about you, why, who we share it with, and your rights.",
 };
 
-// TODO before the beta (1 Jan): fill in who runs PlanMyNights. The contact email comes
-// from NEXT_PUBLIC_CONTACT_EMAIL (src/lib/contact.ts).
+// The contact email comes from NEXT_PUBLIC_CONTACT_EMAIL (src/lib/contact.ts).
 // Google and Apple sign-in both ask for this page's address.
-const operator = "[Company legal name], [registered address]";
-const lastUpdated = "15 December 2026";
+const operator = "Plan My Nights Ltd";
+const lastUpdated = "30 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -22,7 +21,7 @@ export default function PrivacyPage() {
 
       <Section title="Who we are">
         <p>
-          PlanMyNights plans evenings out in London. It is run by {operator}, which is responsible for your personal
+          Plan My Nights plans evenings out in London. It is run by {operator}, which is responsible for your personal
           data (the &ldquo;controller&rdquo;). For anything about your data, email {contactEmail}.
         </p>
       </Section>
@@ -54,7 +53,7 @@ export default function PrivacyPage() {
             conversation until you close the tab.
           </li>
           <li>
-            <strong>How you use your plan.</strong> When you tap through from PlanMyNights to a venue&apos;s booking
+            <strong>How you use your plan.</strong> When you tap through from Plan My Nights to a venue&apos;s booking
             page, website, Instagram or a map, we note which venue, which link and when. We also count things like
             sharing a plan, adding it to your calendar and opening the chat. If you&apos;re signed in, this is linked to
             your account.
@@ -88,7 +87,7 @@ export default function PrivacyPage() {
             (contract).
           </li>
           <li>
-            <strong>To improve PlanMyNights.</strong> For example, seeing which areas and budgets people choose, which
+            <strong>To improve Plan My Nights.</strong> For example, seeing which areas and budgets people choose, which
             venues and booking sites they go on to, and how often they come back, so our recommendations get better. We have a legitimate interest in understanding
             how the service is used.
           </li>
@@ -104,7 +103,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="Who we share it with">
-        <p>Only the companies that help us run PlanMyNights, each under a contract that protects your data:</p>
+        <p>Only the companies that help us run Plan My Nights, each under a contract that protects your data:</p>
         <List>
           <li>Supabase, which stores our database and runs sign-in.</li>
           <li>
@@ -144,7 +143,7 @@ export default function PrivacyPage() {
           <li>Your account, plans, places, favourites and AI picks: until you delete your account.</li>
           <li>Booking requests: for two years after the night, or until you delete your account, then deleted.</li>
           <li>
-            Counts of links tapped and plan features used: kept to see how PlanMyNights is used, but no longer linked to
+            Counts of links tapped and plan features used: kept to see how Plan My Nights is used, but no longer linked to
             you once your account is deleted.
           </li>
           <li>Hosting security logs: for the short period our hosting provider keeps them.</li>
@@ -176,7 +175,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="Age">
-        <p>PlanMyNights is for people aged 18 and over. We don&apos;t knowingly collect data from anyone younger.</p>
+        <p>Plan My Nights is for people aged 18 and over. We don&apos;t knowingly collect data from anyone younger.</p>
       </Section>
 
       <Section title="Changes">
@@ -188,7 +187,7 @@ export default function PrivacyPage() {
 
       <p className="mt-16 text-sm text-ash">
         <Link href="/" className="hover:text-white">
-          Back to PlanMyNights
+          Back to Plan My Nights
         </Link>
       </p>
     </div>
@@ -198,7 +197,7 @@ export default function PrivacyPage() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-12 border-t border-line pt-8 leading-relaxed text-white/85">
-      <h2 className="mb-4 text-2xl font-light text-white">{title}</h2>
+      <h2 className="mb-4 font-display text-2xl font-light text-white">{title}</h2>
       {children}
     </section>
   );

@@ -66,7 +66,7 @@ export function AccountMenu() {
     return (
       <Link
         href="/signup"
-        className="rounded-full border border-white/35 px-4 py-1.5 text-white transition-colors hover:border-white"
+        className="rounded-full border border-white/35 px-4 py-1.5 whitespace-nowrap text-white transition-colors hover:border-white"
       >
         Sign in
       </Link>

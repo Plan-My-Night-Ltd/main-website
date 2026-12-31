@@ -2,7 +2,7 @@
 
 This file is the memory of the recommendation engine. Every round of testing adds to it, and every change to the engine, the venue tags or Claude's prompts should start here. The aim is simple: **the night we plan must match what the guest answered in the form.**
 
-Last updated: 30 Dec 2026, after the founder's chat test (L-019). Before that, 29 Dec, with the owner's adjustments D-50 to D-59 (L-008, L-016, L-017, L-018). Before that, 26 Dec, after the founder's live-site test of 22 Dec (L-014). Before that, 15 Dec, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
+Last updated: 31 Dec 2026, music, Hidden gem and Aesthetic as musts (L-020). Before that, 30 Dec, after the founder's chat test (L-019). Before that, 29 Dec, with the owner's adjustments D-50 to D-59 (L-008, L-016, L-017, L-018). Before that, 26 Dec, after the founder's live-site test of 22 Dec (L-014). Before that, 15 Dec, after QA round 1 (founder's tests 1–8, run 13 Dec) and the first round of engine fixes. Founder's average score: **4/10** (before the fixes). Regression checks passing: **60% before, 81% after the engine fixes**, see [scoreboard.md](scoreboard.md). What's left is mostly data (L-004, L-005, L-009).
 
 ## The loop
 
@@ -41,12 +41,12 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 | Budget | Price band = the level chosen (one below only when nothing at the level fits). | | ✓ The exact level when any fits. 469 venues have no price at all. |
 | Energy | Chilled = conversation level. Pub = a proper pub. Dancing = a DJ or dance floor at the late stop. | | Tags only. ~ |
 | Vibe: Rooftop | A rooftop at the stop where it makes sense (drinks, if the night has drinks). | | ✓ The drinks stop, or dinner on a dinner-only night, after cuisine. |
-| Vibe: Hidden gem | Never a chain or a famous name. | | Tag only; chains aren't known. ✗ |
+| Vibe: Hidden gem | A hidden gem at one stop (drinks, else dinner), or a note when none fits. Never a chain or a famous name. | Hidden gems at the other stops. | ✓ (L-020), as far as the scores are right. |
 | Vibe: Live music | Live music **on that night**. | | A must at one stop, for venues known for it (L-014). Which nights isn't known. ~ |
 | Vibe: LGBTQ+ | An LGBTQ+ venue at the drinks and dancing stops, or a note when none fits. Never suggested when it wasn't asked for. | | ✓ (L-016) |
-| Vibe: Aesthetic | A design-led room. | | Tag only, and "glamorous" also counts. ~ |
+| Vibe: Aesthetic | A design-led room at one stop (drinks, else dinner), or a note when none fits. | Design-led rooms at the other stops. | ✓ (L-020), as far as the scores are right. |
 | Cuisine | The dinner's **main** cuisine is one asked for. If none is nearby, widen the area or say so. Never claim a cuisine the venue doesn't serve. | | ✓ A must on the main cuisine; a note when none fits. Limited by data: missing venues and 190 restaurants with no specific cuisine. |
-| Music | The club plays that music **that night**. | Alternatives for the late stop. | 21 of 120 clubs have any music tag. ✗ |
+| Music | The club plays that music **that night**. | Alternatives for the late stop. | A must for venues known for it, or a note when none fits (L-020). Which nights isn't known (L-005). ~ |
 | Date and time | Open on arrival for the whole stop. Stop lengths per spec 7.3. | | ✓ |
 | Energy + budget (spec 7.2) | Dancing band 1 → a late DJ bar, not a club; band 3–4 with 4+ → a club. Chilled band 3 → a hotel or rooftop cocktail bar. Pub band 1 → a proper pub. | | The late stop is always a club. ✗ (L-013) |
 
@@ -205,6 +205,23 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** Say only what we know. No claims about how busy a place is now, and no walking times a tool didn't give.
 - **How:** A night is an ordered list of stops: the form's, plus up to four added (`extras`, `order` and `stays` in `answers.ts`, `rankExtra()` in `build.ts`). They stay out of `searchKey()`, so it's still the same saved night. `nearbyVenues()` in `venues.ts` ignores the brief. LGBTQ+ venues still only when asked (L-016), and nothing moves into the past (D-51).
 - **Status:** Done 30 Dec, case `chat1-pub-before-club`. The chat itself was tried on six conversations (planning, ideas, during the night, late food, a place that isn't ours), not in the eval.
+
+### L-020 Music, Hidden gem and Aesthetic are musts, and a miss is never quiet
+- **Evidence:** 31 Dec, the founder asked what these answers do. They only moved the score, so a nearer or better-rated house club could beat an R&B one, and the plan said nothing when it missed. Rooftop, Live music and LGBTQ+ already had a must and a note.
+- **Rule:** Music is a must at the club, or at the drinks on a dancing night without one. Hidden gem and Aesthetic are a must at one stop: drinks, else dinner. "Known for it" is a score of 2 or 3. When nowhere fits, say so on that stop. Never say it when somewhere did fit.
+- **Rule:** An answer given by name comes first. Cuisine, LGBTQ+, Rooftop and Live music are applied before these, and on a Pub night a hidden cocktail bar doesn't count as the hidden gem.
+- **How:** `musicStop()`, `roomStop()`, `must()` in `rankForStop()`, `musicNote()` and `roomNote()` in `build.ts`. With fewer than three matches, other venues fill up the swaps, marked `spare`: they're never picked for the guest and Claude never sees them. `bestByFit()` in `venues.ts` fetches every match in reach. A rule in Claude's prompt (key `v8`, only for nights that ask for one, so other stored picks stay).
+- **Checks:** `music`, `vibe asked for`, `met, or says so`, cases `l20-*`.
+- **Limits:** only as good as the scores, and 848 of 2,858 venues were scored with low confidence. Nothing here knows what's on that night (L-005).
+- **Rule:** Earlier stops leave room for it. The best dinner or bar can be too far from the only club that plays their music, so `pickLookingAhead()` in `build.ts` takes the best one from which it can still be reached.
+- **Tested on the live venues, 31 Dec:** 240 nights across 15 areas. What they asked for was met on 105 before and 157 after; quiet misses went from 135 to none (7 nights find no club at all). R&B and hip-hop is the weak one: only 14 clubs in London are known for it, 12 of them £££, so 35 of 60 nights say so.
+- **Status:** Built 31 Dec. Nights that ask for none of the three are chosen as before, apart from L-021.
+
+### L-021 A late night stored in two halves, and strip clubs listed as night clubs
+- **Evidence:** 31 Dec, testing L-020 on the live venues. Electric Ballroom, Koko and Infernos looked shut at midnight, so Camden got SophistiCats (a strip club) and Clapham £££ got no club.
+- **Root causes:** Foursquare stores some nights as 22:00 to 00:00, then 00:00 to 03:00 the next day, and we read only the first half. Foursquare also files some strip clubs under Night Club.
+- **Rule:** Join the halves when a venue is loaded (`wholeNights()` in `venues.ts`), so plans and the hours we show are both right. Strip clubs go in `notForGuests` (`fit-corrections.ts`): never suggested in a plan. Check new imports for them.
+- **Status:** Done 31 Dec, case `l21-chart-camden`. 5 of 60 ordinary nights changed, all to a club that's really open.
 
 ## Venue corrections from testing
 

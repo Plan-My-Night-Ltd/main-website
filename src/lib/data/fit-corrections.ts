@@ -32,4 +32,9 @@ export const notForGuests = new Set([
   "18-cheryl-cole-street", // no sign that it exists
   "teds-place", // cruising bars, like Vault 139
   "vault-139",
+  "23-paul-street", // strip clubs, listed as night clubs (L-021)
+  "metropolis",
+  "rhino-at-the-windmill-soho-london",
+  "sophisticats-euston",
+  "stringfellows",
 ]);

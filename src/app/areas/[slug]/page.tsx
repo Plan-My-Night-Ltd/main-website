@@ -23,7 +23,7 @@ export async function generateMetadata(props: PageProps<"/areas/[slug]">): Promi
   if (!area) return {};
   const title = `Best nights out in ${area.name}`;
   const description =
-    area.blurb ?? `Restaurants, bars and clubs in ${area.name}, London, with dress codes, door policies and closing times.`;
+    area.blurb ?? `Where to eat, drink and dance in ${area.name}, London, for the kind of night you want.`;
   const p = photo(slug);
   return {
     title,
@@ -88,7 +88,7 @@ export default async function AreaPage(props: PageProps<"/areas/[slug]">) {
                       <li key={v.slug}>
                         <Link href={`/venues/${v.slug}`} className="group block py-6">
                           <span className="flex items-baseline justify-between gap-4">
-                            <span className="text-2xl font-light underline-offset-[6px] group-hover:underline">
+                            <span className="font-display text-2xl font-light underline-offset-[6px] group-hover:underline">
                               {v.name}
                             </span>
                             {v.priceBand && <span className="text-sm text-ash">{priceBandLabel(v.priceBand)}</span>}

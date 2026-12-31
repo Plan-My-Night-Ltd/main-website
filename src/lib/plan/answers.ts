@@ -109,8 +109,8 @@ export const transportOptions: { value: Transport; label: string; hint: string }
 ];
 
 export const groupOptions: { value: Group; label: string; hint: string }[] = [
-  { value: "date", label: "Date night", hint: "Somewhere you can talk" },
-  { value: "friends", label: "Friends", hint: "Lively, easy, good value" },
+  { value: "date", label: "Date night", hint: "First date or keeping the flame alive" },
+  { value: "friends", label: "Friends", hint: "Catching up or going all out" },
   { value: "celebration", label: "Celebration", hint: "Birthdays, anniversaries, big news" },
   { value: "work", label: "Work", hint: "Team drinks, clients, leaving dos" },
   { value: "solo", label: "Just me", hint: "Bar seats and good company" },
