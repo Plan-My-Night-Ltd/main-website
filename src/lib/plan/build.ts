@@ -439,7 +439,35 @@ function judgementScore(venue: Venue, stop: Stop, answers: Answers): number {
   return s;
 }
 
+const P = process.env.SCORE100 === "1";
+export function parts100(venue: Venue, stop: Stop, answers: Answers, prev: Venue | null, when: When) {
+  const fit = venue.fit;
+  const value = [0, 0.3, 0.8, 1];
+  const trustIn = { high: 1, medium: 0.9, low: 0.6 };
+  let match = 0.4;
+  if (fit) {
+    const asked = askedOf(stop, answers);
+    const sum = asked.reduce((t, [f, w]) => t + w * (0.5 + (value[fit[f] as number] - 0.5) * trustIn[fit.confidence]), 0);
+    match = asked.length ? sum / asked.reduce((t, [, w]) => t + w, 0) : 0.5;
+  }
+  const near = (km: number, zero: number) => Math.max(0, 1 - km / zero);
+  const reach = answers.transport === "walk" ? 1 : answers.transport === "tube" ? 2.5 : 4;
+  const hop = prev ? near(distanceKm(prev, venue), reach) : null;
+  const area = when.centre ? (inNeighbourhood(venue, when.centre) ? (wrongForTheNight(venue, stop, answers) ? 0.5 : 1) : 0.5 * near(distanceKm(venue, when.centre), 1.8)) : null;
+  const location = area === null ? (hop ?? 0.5) : hop === null ? area : 0.75 * area + 0.25 * hop;
+  const quality = venue.rating === undefined ? 0.4 : Math.min(1, Math.max(0, (venue.rating - 6) / 3.2));
+  let practical = venue.priceBand === answers.budget ? 1 : venue.priceBand === undefined ? 0.3 : 0.6;
+  if (fit && answers.partySize > fit.largest_group) practical -= 0.6;
+  if (fit?.bookings === "walk-in" && stop !== "club" && (answers.partySize >= bigGroup || (stop === "dinner" && when.weekday >= 4))) practical -= 0.5;
+  if (venue.websiteGone) practical -= 0.6;
+  return { match: 50 * match, location: 25 * location, quality: 15 * quality, practical: 10 * Math.max(-1, practical) };
+}
+
 export function score(venue: Venue, stop: Stop, answers: Answers, prev: Venue | null, when: When): number {
+  if (P) {
+    const x = parts100(venue, stop, answers, prev, when);
+    return x.match + x.location + x.quality + x.practical - (isHighStreetChain(venue.name) && answers.budget > 1 ? 15 : 0);
+  }
   const wanted = wantedTags(answers);
   const implied = impliedTags(answers);
   let s = 0;
@@ -584,7 +612,7 @@ function rankForStop(
         const minStay = minOpenAfterArrival(stop, answers.partySize, arrive, nextStop, stay);
         // A booking they've moved stays, even at a time our hours say is tight.
         const closes = closingTimeIfOpen(v, weekday, arrive, minStay) ?? (at !== undefined && v.slug === keep ? arrive + minStay : null);
-        const s = closes === null ? 0 : score(v, stop, answers, prev, { weekday, arrive, tonight, centre }) + (cell?.fits(v, closes) && !(v.fit && asksLive) ? 5 : 0);
+        const s = closes === null ? 0 : score(v, stop, answers, prev, { weekday, arrive, tonight, centre }) + (cell?.fits(v, closes) && !(v.fit && asksLive) ? (P ? 10 : 5) : 0);
         return { v, travel, arrive, closes, s };
       })
       .filter((c): c is Ranked => c.closes !== null)
@@ -954,14 +982,14 @@ function bestStart(
       const next = rankForStop(stop, answers, venues, areas, prev, earliest, weekday, tonight, answers.swaps?.[stop]);
       const top = next.find((n) => n.v.slug === answers.swaps?.[stop]) ?? next[0];
       if (!top) {
-        total -= 20;
+        total -= P ? 60 : 20;
         continue;
       }
       total += top.s + Math.min(next.length - 1, 2); // and somewhere to swap to
-      if (liveMusicStop(answers) === stop && !hasLiveMusic(top.v)) total -= 10;
-      if (rooftopStop(answers) === stop && !top.v.rooftop) total -= 10;
-      if (musicStop(answers) === stop && !playsTheirMusic(top.v, answers, stop)) total -= 10;
-      if (wantsLgbtq(answers, stop) && !isLgbtq(top.v)) total -= 10;
+      if (liveMusicStop(answers) === stop && !hasLiveMusic(top.v)) total -= P ? 30 : 10;
+      if (rooftopStop(answers) === stop && !top.v.rooftop) total -= P ? 30 : 10;
+      if (musicStop(answers) === stop && !playsTheirMusic(top.v, answers, stop)) total -= P ? 30 : 10;
+      if (wantsLgbtq(answers, stop) && !isLgbtq(top.v)) total -= P ? 30 : 10;
       prev = top.v;
       clockNow = stopEnd(stop, top.arrive, top.closes, order[i + 1], answers.partySize).leave;
     }
@@ -972,7 +1000,7 @@ function bestStart(
 
 // How far below the best match a venue can score and still count as fitting about as well
 // (L-022). Variety is only ever a choice between these.
-const aboutAsGood = 5;
+const aboutAsGood = process.env.SCORE100 === "1" ? 10 : 5;
 
 /**
  * The venues worth choosing between: no high-street chain while there's anywhere else (unless
