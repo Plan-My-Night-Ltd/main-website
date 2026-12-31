@@ -213,8 +213,9 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
         <section aria-label="Your night">
           {stillCurating && <CurationWatcher planKey={id} />}
           <PlanItinerary
-            blurb={plan.intro ?? nightBlurb(answers)}
-            plainBlurb={nightBlurb(answers)}
+            blurb={plan.intro ?? nightBlurb(answers, filledStops.map((s) => s.venue!.areaSlug))}
+            // For any swap on the page, so every option's area counts.
+            plainBlurb={nightBlurb(answers, filledStops.flatMap((s) => [s.venue!, ...s.alternatives]).map((v) => v.areaSlug))}
             admin={adminView}
             top={
               friendOnShare && (

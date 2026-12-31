@@ -41,26 +41,24 @@ type Row = { status: "pending" | "done" | "failed"; result: Curated | null; upda
 // v5: live music as a must, no notes to self in reasons (L-014).
 // v7: LGBTQ+ only when asked for, Drinks and dancing, late starts (L-016).
 // The 0 to 3 scores (L-015) give a different shortlist, so they keep their own picks.
-// v8: music, Hidden gem and Aesthetic as musts (L-020). Only for nights that ask for one, so
-// nobody else's stored picks are thrown away.
-const asksForMore = (a: Answers) => musicStop(a) !== null || roomStop(a) !== null;
-const curationKey = (a: Answers) => `${asksForMore(a) ? "v8" : "v7"}${usingFit() ? "" : "t"}|${searchKey(a)}`;
-const lastCurationKey = (a: Answers) => `${asksForMore(a) ? (usingFit() ? "v7" : "v7t") : usingFit() ? "v6" : "v5"}|${searchKey(a)}`;
+// v8: music, Hidden gem and Aesthetic as musts (L-020), for nights that asked for one.
+// v9: only venues that fit about as well as the best, and no chains (L-022). Nights planned
+// before a version keep their picks: storedRow() falls back to the older keys.
+const versions = () => (usingFit() ? ["v9", "v8", "v7", "v6"] : ["v9t", "v8t", "v7t", "v5"]);
+const curationKeys = (a: Answers) => versions().map((v) => `${v}|${searchKey(a)}`);
+const curationKey = (a: Answers) => curationKeys(a)[0];
 
 const pendingFreshMs = 25_000; // a "pending" row older than this is a crashed run
 const failedRetryMs = 10 * 60_000;
 
 /** Stored result for this person's search, without calling Claude. */
 export async function cachedCuration(userId: string, answers: Answers): Promise<Curated | null> {
-  const row = await readRow(userId, curationKey(answers));
+  const row = await storedRow(userId, answers);
   return row?.status === "done" ? row.result : null;
 }
 
-/** For My nights: this search's picks, even from before the last change to the rules, so the card shows the night as it was saved. */
-export async function savedCuration(userId: string, answers: Answers): Promise<Curated | null> {
-  const [now, last] = await Promise.all([readRow(userId, curationKey(answers)), readRow(userId, lastCurationKey(answers))]);
-  return [now, last].find((r) => r?.status === "done")?.result ?? null;
-}
+/** For My nights: this search's picks, so the card shows the night as it was saved. */
+export const savedCuration = cachedCuration;
 
 /** Whether a run for this person's search is under way, so the page can pick it up when it lands. */
 export async function curationPending(userId: string, answers: Answers): Promise<boolean> {
@@ -102,7 +100,7 @@ export async function curateNight(
   const key = curationKey(answers);
   const deadline = Date.now() + waitMs;
 
-  const [row, allowed] = await Promise.all([readRow(userId, key), underDailyCap(userId, "curate")]);
+  const [row, allowed] = await Promise.all([storedRow(userId, answers), underDailyCap(userId, "curate")]);
   if (row?.status === "done") return row.result;
   const age = row ? Date.now() - new Date(row.updated_at).getTime() : Infinity;
   if (row?.status === "pending" && age < pendingFreshMs) return pollRow(userId, key, Date.now() + pendingWaitMs);
@@ -135,7 +133,7 @@ export async function saveCuration(userId: string, answers: Answers, patch: Cura
   const db = serviceSupabase();
   if (!db) return;
   const key = curationKey(answers);
-  const current = (await readRow(userId, key))?.result ?? {};
+  const current = (await storedRow(userId, answers))?.result ?? {};
   const merged: Curated = {
     picks: { ...current.picks, ...patch.picks },
     alternatives: { ...current.alternatives, ...patch.alternatives },
@@ -148,6 +146,16 @@ export async function saveCuration(userId: string, answers: Answers, patch: Cura
       { user_id: userId, search_key: key, answers, status: "done", result: merged, updated_at: new Date().toISOString() },
       { onConflict: "user_id,search_key" },
     );
+}
+
+/** This search's row: the newest finished one, else whatever the current version has (a run under way, or a failed one). */
+async function storedRow(userId: string, answers: Answers): Promise<Row | null> {
+  const db = serviceSupabase();
+  if (!db) return null;
+  const keys = curationKeys(answers);
+  const { data } = await db.from("plan_curations").select("search_key, status, result, updated_at").eq("user_id", userId).in("search_key", keys).returns<(Row & { search_key: string })[]>();
+  const rows = keys.map((k) => data?.find((r) => r.search_key === k));
+  return rows.find((r) => r?.status === "done") ?? rows[0] ?? null;
 }
 
 async function readRow(userId: string, key: string): Promise<Row | null> {
@@ -281,7 +289,7 @@ How to read the request:
 
 Choosing:
 - The stops follow in order. Keep consecutive stops in the same neighbourhood or near the same Tube where you can, and close together if they're walking.
-- Vary it. Don't default to the highest-rated or most famous name. Among venues that fit about equally well, prefer one not marked "often picked lately", and pass over anything marked "already suggested to this guest" or "guest has been" unless it's clearly the best fit. Across the night, mix somewhere well known with somewhere less obvious.
+- What they asked for comes first, variety second. Choose the venue that best matches their answers. Only when two match equally well, prefer the one not marked "often picked lately", "already suggested to this guest" or "guest has been". Never give a guest a weaker match because they've seen the better one.
 - Use only slugs from that stop's shortlist.
 
 Writing:
@@ -291,7 +299,8 @@ Writing:
 - Leave out opening and closing times: the page shows them.
 - Only say a venue is in the neighbourhood given in its line.
 - Never say a venue suits the budget unless its price in the line is within it. Prefer venues with a known price; choose a "price unknown" one only when it's clearly the better fit.
-- intro: one sentence summing up the night, mentioning only the stops in the request. Name no venues, and no neighbourhood other than the one asked for.`;
+- Say what the venue does well. Never say it's a fallback, a chain or less than they asked for: the page tells them separately when something couldn't be found.
+- intro: one sentence summing up the night, mentioning only the stops in the request. Write it from the venues you chose, not from what was asked for: only say hidden, rooftop or live music if the venue you chose at that stop is. Name no venues and no neighbourhood, and never say two stops are in the same place.`;
 
 function curatePrompt(a: Answers, lists: Map<Stop, ShortlistEntry[]>, flags: Flags): string {
   const label = <T extends { value: string; label: string }>(list: T[], v: string) => list.find((o) => o.value === v)?.label ?? v;
