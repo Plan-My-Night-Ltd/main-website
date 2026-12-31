@@ -7,7 +7,7 @@ import { sampleVenues } from "@/lib/data/sample-venues";
 import { londonToday, weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
 import { cuisinePattern, impliedTags, isExtra, maxHopKm, nightOrder, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
-import { distanceKm, hasLiveMusic, isLgbtq, lgbtqWords, liveMusicStop, lookScore, rooftopStop, stopTypes, stopVenueType, wantsLgbtq, wideAreaKm } from "@/lib/plan/build";
+import { distanceKm, hasLiveMusic, isLgbtq, lgbtqWords, liveMusicStop, lookScore, musicStop, roomStop, rooftopStop, stopTypes, stopVenueType, wantsLgbtq, wideAreaKm } from "@/lib/plan/build";
 import { fitPoints, judgementFromFit, tagsFromFit, usingFit, type VenueFit } from "@/lib/plan/fit";
 import { fitCorrections, notForGuests } from "@/lib/data/fit-corrections";
 import { serviceSupabase } from "@/lib/supabase/service";
@@ -125,6 +125,12 @@ function bestByFit(stop: Stop, type: VenueType, answers: Answers, limit: number)
   const pattern = stop === "dinner" ? cuisinePattern(answers) : null;
   const cuisine = pattern ? new RegExp(pattern, "i") : null;
   const reach = wideAreaKm + maxHopKm[answers.transport];
+  const music = musicStop(answers) === stop ? wantedMusic(answers, stop) : null;
+  const room = roomStop(answers) === stop ? answers.vibes.filter((x) => x === "hidden" || x === "aesthetic") : [];
+  const hasMust = (f: VenueFit) => {
+    const tags = tagsFromFit(f);
+    return (music !== null && tags.music.includes(music)) || room.some((x) => tags.vibes.includes(x));
+  };
   return [...fits.values()]
     .filter((v) => {
       if (!wantsLgbtq(answers, stop) && lgbtqWords.test(v.fsq_categories.join(" "))) return false;
@@ -138,6 +144,8 @@ function bestByFit(stop: Stop, type: VenueType, answers: Answers, limit: number)
       const s =
         fitPoints(v.fit, stop, answers) +
         (cuisine?.test(main) ? 20 : 0) +
+        // So "we couldn't find one" is only ever said when it's true (L-020).
+        (hasMust(v.fit) ? 20 : 0) +
         ((v.price_band ?? v.fit.price) === answers.budget ? 3 : 0) +
         1.5 * ((v.rating ?? 6) - 7.5) -
         (centre ? 3 * distanceKm(v, centre) : 0);
