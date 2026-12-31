@@ -257,7 +257,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** A pub or a DJ asked for by name is a must at the drinks, and earlier stops leave room for it. When nowhere fits, `barNote()` says so.
 - **Rule:** A bar is right for Chilled by its noise score, not because it's a cocktail bar: Mr Fogg's Residence is one, and it's loud.
 - **Still open:** R&B clubs are few (19 of 54 nights find one; the page says so on the rest). That's venue data, not the engine.
-- **Status:** On a branch, not live. Tested on the live venues on 31 Dec: 521 of 568 checks (92%).
+- **Status:** Live from 31 Dec. Tested on the live venues first: 521 of 568 checks (92%).
 
 ## Venue corrections from testing
 
