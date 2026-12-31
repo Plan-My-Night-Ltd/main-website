@@ -254,7 +254,10 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** The line on why we picked somewhere never repeats times or walks the page already shows.
 - **Rule:** A DJ isn't live music, and nor is drag or cabaret. Of 32 venues tagged both live music and dancing, most are real gig venues; four cabaret and drag venues were corrected.
 - **Tested:** 31 Dec, on invented bars with one made for each choice: Chilled, Buzzy, Pub, DJ, Live music, Hidden gem and Aesthetic each led to their own bar on 1,080 of 1,080 nights (three budgets, five groups). At £££, Buzzy leads to a bar with a DJ or a rooftop, by the 7.2 grid. Three cases and a Pub and DJ check added to the recommendation test.
-- **Status:** On a branch, not live. The recommendation test on the live venues still has to be run before it goes live.
+- **Rule:** A pub or a DJ asked for by name is a must at the drinks, and earlier stops leave room for it. When nowhere fits, `barNote()` says so.
+- **Rule:** A bar is right for Chilled by its noise score, not because it's a cocktail bar: Mr Fogg's Residence is one, and it's loud.
+- **Still open:** R&B clubs are few (19 of 54 nights find one; the page says so on the rest). That's venue data, not the engine.
+- **Status:** On a branch, not live. Tested on the live venues on 31 Dec: 521 of 568 checks (92%).
 
 ## Venue corrections from testing
 
