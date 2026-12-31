@@ -1,4 +1,4 @@
-import { regionLabel } from "@/lib/data/areas";
+import { regionLabel, shownArea } from "@/lib/data/areas";
 import { activeStops, asksPub, cuisineLabel, nightOrder, slotStop, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
 import { nightName, weekdayNames } from "@/lib/format";
 import type { Region } from "@/lib/types";
@@ -8,7 +8,7 @@ import { getArea } from "@/lib/venues";
 export function whereLabel(area: string): string {
   if (area === "anywhere") return "London";
   if (area.startsWith("region:")) return `${regionLabel[area.slice("region:".length) as Region]} London`;
-  return getArea(area)?.name ?? "London";
+  return getArea(shownArea(area))?.name ?? "London";
 }
 
 /** "Dinner, drinks and dancing" for the stops chosen. */
@@ -28,7 +28,8 @@ export function searchKey(a: Answers): string {
 }
 
 /** "in Soho" when every stop is, "in Clapham and Brixton", "just outside Marylebone, in Mayfair", or "in and around Mayfair" for more than two areas. */
-function whereWords(area: string, venueAreas: string[]): string {
+function whereWords(answer: string, venueAreas: string[]): string {
+  const area = shownArea(answer);
   const real = [...new Set(venueAreas)];
   const asked = whereLabel(area);
   if (!getArea(area) || real.every((slug) => slug === area)) return `in ${asked}`;

@@ -21,6 +21,7 @@ import {
   type Slot,
   type Stop,
 } from "@/lib/plan/answers";
+import { labelsIn, shownArea } from "@/lib/data/areas";
 import { isHighStreetChain } from "@/lib/plan/chains";
 import { askedOf, fitPoints } from "@/lib/plan/fit";
 import { guestIntro, guestReason } from "@/lib/plan/reasons";
@@ -1073,7 +1074,7 @@ function pickLookingAhead(
 function factsFor(answers: Answers, areas: Area[], venues: Venue[]) {
   return {
     areas,
-    allowedAreas: [answers.area, ...venues.map((v) => v.areaSlug)],
+    allowedAreas: [answers.area, ...venues.map((v) => v.areaSlug)].flatMap((slug) => labelsIn(shownArea(slug))),
     liveMusic: venues.some(hasLiveMusic),
     rooftop: venues.some((v) => v.rooftop),
     hidden: venues.some((v) => hasRoomVibe(v, "hidden")),
@@ -1083,18 +1084,18 @@ function factsFor(answers: Answers, areas: Area[], venues: Venue[]) {
 /** Where a venue really is, for the line that sums up the night: the chosen neighbourhood when it's in it, else its own area. */
 export function realArea(venue: Venue, answers: Answers, areas: Area[]): string {
   const centre = areas.find((a) => a.slug === answers.area);
-  return centre && inNeighbourhood(venue, centre) ? centre.slug : venue.areaSlug;
+  return centre && inNeighbourhood(venue, centre) ? shownArea(centre.slug) : venue.areaSlug;
 }
 
 /** What the line that sums up the night may say about its stops, in order (L-022). */
 function nightFacts(answers: Answers, areas: Area[], stops: PlannedStop[]) {
   const venues = stops.map((s) => s.venue!);
-  const outside = areas.some((a) => a.slug === answers.area) && venues.some((v) => realArea(v, answers, areas) !== answers.area);
+  const outside = areas.some((a) => a.slug === answers.area) && venues.some((v) => realArea(v, answers, areas) !== shownArea(answers.area));
   const facts = factsFor(answers, areas, venues);
   return {
     ...facts,
     // "In Brixton" isn't true of a night with dinner in Clapham.
-    allowedAreas: outside ? facts.allowedAreas.filter((slug) => slug !== answers.area) : facts.allowedAreas,
+    allowedAreas: outside ? facts.allowedAreas.filter((slug) => shownArea(slug) !== shownArea(answers.area)) : facts.allowedAreas,
     rooftopDinner: stops.some((s) => slotStop(answers, s.stop) === "dinner" && s.venue!.rooftop),
     weekday: weekdayOf(answers.date),
   };

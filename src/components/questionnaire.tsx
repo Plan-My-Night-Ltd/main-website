@@ -250,18 +250,25 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
               />
             </Options>
             <p className="mt-10 mb-4 text-sm text-ash">Or choose an area</p>
-            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {areas.filter((ar, i) => allAreas || i < formAreaCount || ar.slug === a.area).map((ar) => (
                 <li key={ar.slug}>
                   <AreaChoice area={ar} selected={a.area === ar.slug} onClick={() => update({ area: ar.slug })} />
                 </li>
               ))}
+              {/* Fills the last space in the grid. */}
+              {!allAreas && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setAllAreas(true)}
+                    className="flex size-full min-h-24 items-center justify-center rounded-2xl border border-line bg-raised p-3 text-[0.9375rem] transition-colors hover:border-white/60 sm:text-base"
+                  >
+                    See all {areas.length} areas
+                  </button>
+                </li>
+              )}
             </ul>
-            {!allAreas && (
-              <button type="button" onClick={() => setAllAreas(true)} className="mt-4 py-3 text-sm text-white/75 underline underline-offset-8 hover:text-white">
-                See all {areas.length} areas
-              </button>
-            )}
           </Question>
         )}
 

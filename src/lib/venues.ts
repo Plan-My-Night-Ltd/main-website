@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { isBookingPlatform } from "@/lib/booking/platforms";
-import { areas, shownAreaSlugs } from "@/lib/data/areas";
+import { areas, labelsIn, shownArea, shownAreaSlugs } from "@/lib/data/areas";
 import { closedVenues } from "@/lib/data/closed-venues";
 import { deadLinks } from "@/lib/data/dead-links";
 import { sampleVenues } from "@/lib/data/sample-venues";
@@ -270,7 +270,7 @@ export async function venuesInArea(areaSlug: string, perType = 12): Promise<Venu
       const { data, error } = await db()
         .from("venues")
         .select(await listColumns())
-        .eq("area_slug", areaSlug)
+        .in("area_slug", labelsIn(areaSlug))
         .eq("type", type)
         .order("verified", { ascending: false })
         .order("rating", { ascending: false, nullsFirst: false })
@@ -292,7 +292,7 @@ export async function venueCountsByArea(): Promise<Map<string, number>> {
   }
   const { data, error } = await db().from("area_venue_counts").select("area_slug, venues");
   if (error) fail("venue counts", error);
-  for (const row of data) counts.set(row.area_slug, row.venues);
+  for (const row of data) counts.set(shownArea(row.area_slug), (counts.get(shownArea(row.area_slug)) ?? 0) + row.venues);
   return counts;
 }
 
@@ -623,7 +623,7 @@ function toVenue(r: VenueRow): Venue {
     slug: r.slug,
     name: r.name,
     type: r.type,
-    areaSlug: r.area_slug,
+    areaSlug: shownArea(r.area_slug),
     address: r.address ?? "",
     lat: r.lat,
     lng: r.lng,
@@ -715,7 +715,7 @@ const genericWords =
 // Until someone writes a description: "Cocktail bar and speakeasy in Soho."
 function describeFromCategories(r: VenueRow): string {
   const kinds = r.fsq_categories.slice(0, 2).map((c) => c.replace(genericWords, (w) => w.toLowerCase()));
-  const area = getArea(r.area_slug)?.name ?? "London";
+  const area = getArea(shownArea(r.area_slug))?.name ?? "London";
   if (kinds.length === 0) return `In ${area}.`;
   const text = `${kinds.join(" and ")} in ${area}.`;
   return text.charAt(0).toUpperCase() + text.slice(1);

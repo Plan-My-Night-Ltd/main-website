@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Questionnaire, type DateOption } from "@/components/questionnaire";
+import { shownArea } from "@/lib/data/areas";
 import { decodeAnswers, type Answers } from "@/lib/plan/answers";
 import { anyStartLeft, londonNow, type Now } from "@/lib/plan/past";
 import { getArea, shownAreas } from "@/lib/venues";
@@ -40,7 +41,9 @@ export default async function PlanPage(props: PageProps<"/plan">) {
   const now = londonNow();
   // "Plan again" on a past night keeps the answers and picks no date (D-51). The form
   // drops a start time that has gone by itself.
-  const repeat: Partial<Answers> | null = edit && !anyStartLeft(edit.date, now) ? { ...edit, date: undefined } : edit;
+  const again: Partial<Answers> | null = edit && !anyStartLeft(edit.date, now) ? { ...edit, date: undefined } : edit;
+  // A night in an area that's now part of another opens on the bigger one.
+  const repeat = again?.area ? { ...again, area: shownArea(again.area) } : again;
 
   // Every area on the site, most popular first, plus the one a plan being changed is in when
   // we've since stopped listing it.
