@@ -20,7 +20,7 @@ const marcellus = Marcellus({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Your night in London, planned in a minute | Plan My Nights",
+    default: "Plan My Nights | Your night in London, planned in a minute",
     template: "%s | Plan My Nights",
   },
   description:
