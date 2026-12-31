@@ -52,7 +52,7 @@ export function bookingTarget(venue: Venue): BookingTarget {
   const platform = venue.bookingPlatform;
 
   if (venue.bookingUrl) {
-    const label = tickets ? "Get tickets" : venue.type === "restaurant" ? "Check availability" : "Book a table";
+    const label = tickets ? "See tickets" : "Check availability";
     return { href: venue.bookingUrl, label, kind: "book", platform };
   }
   if (venue.websiteUrl) {
@@ -89,7 +89,7 @@ export function isWalkIn(venue: Venue, stop: Slot, answers: Pick<Answers, "walkI
 export type StopBooking = Omit<BookingTarget, "kind"> & {
   kind: BookingTarget["kind"] | "phone";
   card: string; // the button on the stop card
-  sheet: string; // the main button in the venue pop-up
+  sheet: string; // the main button in the venue pop-up, with the time when it's about a table
   sure: boolean; // false when we don't know whether they take bookings
 };
 
@@ -97,7 +97,8 @@ export type StopBooking = Omit<BookingTarget, "kind"> & {
  * How a stop on the plan is booked (spec 13.4, D-57), or null for a known walk-in, which
  * counts as sorted straight away. With no booking link it's their website, then their
  * phone number, then their Google Maps listing, which has the number. A club's website
- * sells its tickets.
+ * sells its tickets. The buttons say "check", never "book": we can't see what's free yet, so
+ * nothing here promises a table.
  */
 export function stopBooking(venue: Venue, night?: BookingNight): StopBooking | null {
   const known = bookingsAt(venue);
@@ -107,13 +108,14 @@ export function stopBooking(venue: Venue, night?: BookingNight): StopBooking | n
   const to = (href: string, kind: StopBooking["kind"], card: string, sheet = card): StopBooking => ({ href, kind, label: card, card, sheet, sure });
   if (venue.bookingUrl) {
     const href = prefilled(venue.bookingUrl, venue.bookingPlatform, night);
-    return { ...to(href, "book", club ? "Get tickets" : "Book a table", club ? "Tickets on their website" : "Check availability"), platform: venue.bookingPlatform };
+    const sheet = night ? `Check availability for ${friendlyTime(clock(night.arrive))}` : "Check availability";
+    return { ...to(href, "book", club ? "See tickets" : "Check availability", club ? "See tickets on their website" : sheet), platform: venue.bookingPlatform };
   }
   if (venue.websiteUrl) {
-    if (club) return to(venue.websiteUrl, "website", "Get tickets", "Tickets on their website");
-    return to(venue.websiteUrl, "website", sure ? "Book on their website" : "Check their website");
+    if (club) return to(venue.websiteUrl, "website", "See tickets", "See tickets on their website");
+    return to(venue.websiteUrl, "website", "Check their website");
   }
-  if (venue.phone) return to(`tel:${venue.phone.replace(/[^+\d]/g, "")}`, "phone", sure ? "Call to book" : "Call to check");
+  if (venue.phone) return to(`tel:${venue.phone.replace(/[^+\d]/g, "")}`, "phone", "Call to check");
   return to(mapsSearch(venue), "maps", sure ? "Find their number" : "Look them up");
 }
 

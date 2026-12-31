@@ -15,7 +15,8 @@ import type { Venue } from "@/lib/types";
 
 // The venue pop-up (spec 8.3): a card that slides up over the plan and closes back to
 // it, never a separate page. Swipe down from the grab bar, tap outside, the X, Escape or
-// the phone's back gesture close it. In order: the venue's photo, name and price, vibe,
+// the phone's back gesture close it. In order: the venue's photo, name, when
+// it's for and price, vibe,
 // why we picked it, dress code, that night's opening hours, the address (a choice of
 // Apple or Google Maps), then the buttons (spec 13.4): a row of small outlined buttons
 // (Menu, Instagram, and Website for walk-in bars) with the heart, then one full-width
@@ -26,6 +27,8 @@ const closeDragPx = 120;
 export type SheetVenue = {
   venue: Venue;
   reason?: string;
+  /** Which stop it's for, so nobody closes this to check: "Dinner at 9pm, table for 4". */
+  when?: string;
   /** Where the stop stands on the plan: a gold bar replaces the booking button once it's sorted. */
   status?: { kind: "booked" | "walk-in"; text: string } | null;
   /** The booking link was opened (for "Did you book it?" on return). */
@@ -139,7 +142,8 @@ export function VenueSheet({
           type="button"
           onClick={close}
           aria-label="Close"
-          className="absolute top-3 right-3 flex size-10 items-center justify-center rounded-full text-ash hover:text-white"
+          // See-through, over the corner of the photo, and always on top of what scrolls under it.
+          className="absolute top-10 right-8 z-20 flex size-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 sm:right-10"
         >
           <svg aria-hidden viewBox="0 0 12 12" className="size-3.5">
             <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.4" />
@@ -152,7 +156,8 @@ export function VenueSheet({
 
           {/* 2. Name, type, area and price */}
           <h2 className="pr-10 font-display text-3xl leading-tight font-light">{venue.name}</h2>
-          <p className="mt-2 text-ash">{facts}</p>
+          {open?.when && <p className="mt-2 text-lg font-light text-white">{open.when}</p>}
+          <p className={open?.when ? "mt-1 text-ash" : "mt-2 text-ash"}>{facts}</p>
 
           {/* 3. Vibe */}
           {tags.length > 0 && (

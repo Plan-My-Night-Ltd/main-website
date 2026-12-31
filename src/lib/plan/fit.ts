@@ -1,4 +1,4 @@
-import type { Answers, Music, Stop } from "@/lib/plan/answers";
+import { asksDj, type Answers, type Music, type Stop } from "@/lib/plan/answers";
 import type { VenueJudgement } from "@/lib/types";
 
 // Claude's 0 to 3 score for a venue against each answer in the form, made by
@@ -59,6 +59,9 @@ export function askedOf(stop: Stop, a: Answers): [FitScore, number][] {
     // Before a club the drinks are buzzy pre-drinks; a pub night's dinner has no energy of its own.
     if (a.energy === "dancing") asked.push([a.stops.includes("club") || stop === "dinner" ? "buzzy" : "dancing", 1]);
     else if (a.energy !== "pub" || stop === "drinks") asked.push([a.energy, 1]);
+    // A pub or a DJ they chose as a vibe is about the drinks (L-025).
+    if (stop === "drinks" && a.vibes.includes("pub") && a.energy !== "pub") asked.push(["pub", 1.5]);
+    if (stop === "drinks" && asksDj(a) && a.energy !== "dancing") asked.push(["dancing", 1.5]);
     if (a.vibes.includes("aesthetic")) asked.push(["aesthetic", 1]);
     if (a.vibes.includes("hidden")) asked.push(["hidden", 1]);
     if (a.vibes.includes("live-music") && stop === liveStop) asked.push(["live_music", 1.5]);

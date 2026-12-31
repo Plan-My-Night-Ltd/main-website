@@ -21,7 +21,7 @@ export type Group = "date" | "friends" | "celebration" | "work" | "solo";
 export type Transport = "walk" | "tube" | "cab";
 export type Kind = "dinner" | "drinks" | "dinner-drinks" | "drinks-dancing" | "full";
 export type Energy = "chilled" | "buzzy" | "pub" | "dancing";
-export type Vibe = "aesthetic" | "hidden" | "rooftop" | "live-music" | "lgbtq";
+export type Vibe = "aesthetic" | "hidden" | "rooftop" | "live-music" | "dj" | "pub" | "lgbtq";
 export type Music = "chart-party" | "rnb-hiphop" | "house-electronic" | "any";
 export type Cuisine =
   | "any"
@@ -51,7 +51,7 @@ export type Answers = {
   energy: Energy;
   vibes: Vibe[];
   cuisines: Cuisine[]; // up to three; empty means "Anything good". Only asked when dinner is part of the night
-  music: Music; // only asked when they'll be dancing (needsMusic)
+  music: Music; // only asked when the night has dancing (needsMusic)
   swaps?: Partial<Record<Slot, string>>; // stop -> venue slug the guest (or the chat) picked instead
   times?: Partial<Record<Slot, string>>; // stop -> HH:MM, the time a stop is booked for or set to (spec 13.6, D-50)
   walkIns?: Partial<Record<Slot, string>>; // stop -> venue slug the guest says they'll walk in to (D-57)
@@ -103,37 +103,39 @@ export const maxPartySize = 20;
 // ---------- Options shown in the questionnaire ----------
 
 export const transportOptions: { value: Transport; label: string; hint: string }[] = [
-  { value: "walk", label: "Walk", hint: "Every stop a short walk from the last" },
-  { value: "tube", label: "Tube", hint: "Happy to hop a stop or two" },
-  { value: "cab", label: "Cab", hint: "Distance doesn't matter" },
+  { value: "walk", label: "Walk", hint: "About 12 minutes at most between stops" },
+  { value: "tube", label: "Tube", hint: "A stop or two between places" },
+  { value: "cab", label: "Cab", hint: "Up to about 15 minutes between stops" },
 ];
 
 export const groupOptions: { value: Group; label: string; hint: string }[] = [
-  { value: "date", label: "Date night", hint: "First date or keeping the flame alive" },
-  { value: "friends", label: "Friends", hint: "Catching up or going all out" },
-  { value: "celebration", label: "Celebration", hint: "Birthdays, anniversaries, big news" },
+  { value: "date", label: "Date night", hint: "First or fiftieth" },
+  { value: "friends", label: "Friends", hint: "A quiet catch-up or a big one" },
+  { value: "celebration", label: "Celebration", hint: "Birthdays, anniversaries, good news" },
   { value: "work", label: "Work", hint: "Team drinks, clients, leaving dos" },
-  { value: "solo", label: "Just me", hint: "Bar seats and good company" },
+  { value: "solo", label: "Just me", hint: "Places that are easy on your own" },
 ];
 
 export const kindOptions: { value: Kind; label: string; hint: string; stops: Stop[] }[] = [
-  { value: "dinner", label: "Just dinner", hint: "One great table", stops: ["dinner"] },
+  { value: "dinner", label: "Just dinner", hint: "One good table, no rush", stops: ["dinner"] },
   { value: "drinks", label: "Drinks only", hint: "A bar worth the trip", stops: ["drinks"] },
   { value: "dinner-drinks", label: "Dinner and drinks", hint: "Dinner, then a bar nearby", stops: ["dinner", "drinks"] },
   { value: "drinks-dancing", label: "Drinks and dancing", hint: "A bar, then a dance floor", stops: ["drinks", "club"] },
-  { value: "full", label: "Full night out", hint: "Dinner, drinks, then dancing", stops: ["dinner", "drinks", "club"] },
+  { value: "full", label: "Full night out", hint: "All three, in that order", stops: ["dinner", "drinks", "club"] },
 ];
 
-// Quietest first (D-52).
+// The form asks Chilled or Buzzy: the kind of night already says whether there's dancing, and a
+// pub is a vibe (L-025). Pub and Dancing stay for nights planned before that, and for the chat.
 export const energyOptions: { value: Energy; label: string; hint: string }[] = [
-  { value: "chilled", label: "Chilled", hint: "Easy conversation" },
+  { value: "chilled", label: "Chilled", hint: "You can hear each other" },
+  { value: "buzzy", label: "Buzzy", hint: "A full room, good noise" },
   { value: "pub", label: "Pub", hint: "Pints and proper pubs" },
-  { value: "buzzy", label: "Buzzy", hint: "A room with some noise" },
   { value: "dancing", label: "Dancing", hint: "A DJ and a dance floor" },
 ];
+const formEnergies: Energy[] = ["chilled", "buzzy"];
 
-// Which energies each kind of night offers (spec 7.1, fix 4). Dancing needs a late stop,
-// and a pub isn't a dinner.
+// Which energies a night can carry, from the form, an older link or the chat (spec 7.1, fix 4).
+// Dancing needs a late stop, and a pub isn't a dinner.
 const energyByKind: Record<Kind, Energy[]> = {
   dinner: ["chilled", "buzzy"],
   drinks: ["chilled", "buzzy", "pub", "dancing"],
@@ -144,9 +146,9 @@ const energyByKind: Record<Kind, Energy[]> = {
 
 /** The energies to offer. A night that's only a club has one, so the form doesn't ask. */
 export function energyOptionsFor(kind: Kind | undefined, start?: string) {
-  if (!kind) return energyOptions;
+  if (!kind) return energyOptions.filter((e) => formEnergies.includes(e.value));
   if (stopsFor(kind, start).every((s) => s === "club")) return energyOptions.filter((e) => e.value === "dancing");
-  return energyOptions.filter((e) => energyByKind[kind].includes(e.value));
+  return energyOptions.filter((e) => formEnergies.includes(e.value));
 }
 
 /** The energy to use when the kind of night no longer offers the one chosen. */
@@ -163,8 +165,21 @@ export const vibeOptions: { value: Vibe; label: string }[] = [
   { value: "hidden", label: "Hidden gem" },
   { value: "rooftop", label: "Rooftop" },
   { value: "live-music", label: "Live music" },
+  { value: "dj", label: "DJ" },
+  { value: "pub", label: "Pub" },
   { value: "lgbtq", label: "LGBTQ+" },
 ];
+
+/** The vibes to offer: a pub or a DJ is about the drinks, so only when the night has some. */
+export function vibeOptionsFor(kind: Kind | undefined, start?: string) {
+  const drinks = !kind || stopsFor(kind, start).includes("drinks");
+  return vibeOptions.filter((v) => drinks || (v.value !== "pub" && v.value !== "dj"));
+}
+
+/** They want a pub for the drinks: the vibe, or the energy on a night planned before it was one (L-025). */
+export const asksPub = (a: Pick<Answers, "energy" | "vibes">) => a.energy === "pub" || a.vibes.includes("pub");
+/** They want a DJ at the drinks stop. A pub, asked for by name, comes first. */
+export const asksDj = (a: Pick<Answers, "energy" | "vibes">) => a.vibes.includes("dj") && !asksPub(a);
 
 export const musicOptions: { value: Music; label: string }[] = [
   { value: "chart-party", label: "Chart and party" },
@@ -267,7 +282,9 @@ export function kindOptionsFor(start: string | undefined) {
 }
 
 export const needsCuisine = (a: Partial<Answers>) => a.kind !== undefined && stopsFor(a.kind).includes("dinner");
-export const needsMusic = (a: Partial<Answers>) => a.energy === "dancing" || a.kind === "drinks-dancing";
+/** The music question comes with dancing, whatever the energy (L-025). */
+export const needsMusic = (a: Partial<Answers>) =>
+  a.energy === "dancing" || (a.kind !== undefined && stopsFor(a.kind).includes("club"));
 
 // ---------- What the answers mean for venues ----------
 
@@ -285,6 +302,8 @@ const vibeTags: Record<Vibe, string[]> = {
   hidden: ["hidden"],
   rooftop: ["views"],
   "live-music": ["live-music"],
+  dj: ["dancing"],
+  pub: ["classic"],
   lgbtq: ["lgbtq"],
 };
 const groupTags: Record<Group, string[]> = {
@@ -317,7 +336,7 @@ export function impliedTags(a: Answers): string[] {
  */
 export function wantedMusic(a: Answers, stop: Stop): string | null {
   if (stop === "dinner") return null;
-  if (a.vibes.includes("live-music") && (stop === "drinks" || a.energy !== "dancing")) return "live-jazz";
+  if (a.vibes.includes("live-music") && stop === "drinks") return "live-jazz";
   return musicTag[a.music];
 }
 
@@ -466,7 +485,7 @@ export function normalizeAnswers(raw: unknown): Answers | null {
     energy,
     vibes: (vibes as Vibe[]).slice(0, maxVibes),
     cuisines,
-    music: energy === "dancing" || kind === "drinks-dancing" || legacy ? music : "any",
+    music: energy === "dancing" || stopsFor(kind).includes("club") || legacy ? music : "any",
     ...(swaps && Object.keys(swaps).length ? { swaps } : {}),
     ...(times && Object.keys(times).length ? { times } : {}),
     ...(walkIns && Object.keys(walkIns).length ? { walkIns } : {}),

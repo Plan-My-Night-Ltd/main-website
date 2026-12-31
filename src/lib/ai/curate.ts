@@ -282,7 +282,7 @@ Musts. Never trade one away for variety, fame or a higher rating:
 How to read the request:
 - Who's coming sets the tone. Date night: intimate, somewhere you can talk, flattering rather than harsh; avoid rowdy and sports bars. Friends: lively, good value, easy for a group. Celebration: a sense of occasion, takes bookings, room for the group. Work: easy to talk, bookable for groups, polished but not stuffy. Just me: bar or counter seating, a friendly room.
 - Energy. Chilled: conversation-level noise. Buzzy: a full, lively room. Pub: a proper pub for the drinks stop. Dancing: a DJ or dance floor; prefer bars that get going late.
-- Vibe. Aesthetic: a beautiful, design-led room. Hidden gem: tucked away and missed by tourists (a speakeasy, a basement, a side street), not the famous names. Rooftop: a venue marked "ROOFTOP" in its line. When a stop's shortlist has rooftops, every venue on it is one. Live music: live bands, jazz or a piano.
+- Vibe. Aesthetic: a beautiful, design-led room. Hidden gem: tucked away and missed by tourists (a speakeasy, a basement, a side street), not the famous names. Rooftop: a venue marked "ROOFTOP" in its line. When a stop's shortlist has rooftops, every venue on it is one. Live music: live bands, jazz or a piano. DJ: a bar with a DJ for the drinks stop, which isn't live music. Pub: a proper pub for the drinks stop.
 - Budget is per person for the whole night. Match the level of venue to it and to the energy: a top budget with Chilled points to hotel bars and grand dining rooms; a low budget with Buzzy points to lively, casual places.
 - Six or more people need places that take bookings and have room. Don't pick one marked "walk-in only" for them.
 

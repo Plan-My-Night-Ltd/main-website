@@ -26,7 +26,7 @@ import type { Area, Venue } from "@/lib/types";
 import { getArea, getVenuesBySlugs, listAreas, planCandidates } from "@/lib/venues";
 
 export const metadata: Metadata = {
-  title: "Your nights",
+  title: "My nights",
   robots: { index: false },
 };
 
@@ -220,7 +220,7 @@ export default async function AccountPage(props: PageProps<"/account">) {
         <AccountTabs
           initial={initialTab}
           tabs={[
-            { id: "nights", label: "Your nights", count: allPlans.length, content: nightsPanel },
+            { id: "nights", label: "My nights", count: allPlans.length, content: nightsPanel },
             { id: "places", label: "Places you've been", count: placeList.length, content: placesPanel },
           ]}
         />

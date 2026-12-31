@@ -1,4 +1,4 @@
-import { cuisineOptions, type Answers } from "@/lib/plan/answers";
+import { cuisineOptions, needsMusic, type Answers } from "@/lib/plan/answers";
 
 // The lines under the cocktail glass while a night is planned (spec 8.1). Built from
 // the guest's own answers so it feels like their night being put together. All the
@@ -23,9 +23,9 @@ export function loaderLines(a: Partial<Answers>, where: string): string[] {
   if (a.vibes?.includes("rooftop")) lines.push("Finding a rooftop with a view…");
   if (a.vibes?.includes("hidden")) lines.push("Looking behind unmarked doors…");
   if (a.vibes?.includes("live-music")) lines.push("Tracking down live music…");
-  if (a.energy === "pub") lines.push("Pulling up a proper pint…");
+  if (a.energy === "pub" || a.vibes?.includes("pub")) lines.push("Pulling up a proper pint…");
 
-  if (a.energy === "dancing") {
+  if (needsMusic(a)) {
     if (a.music === "rnb-hiphop") lines.push("Working out the best place for R&B…");
     else if (a.music === "house-electronic") lines.push("Scouting the dance floors…");
     else if (a.music === "chart-party") lines.push("Lining up the singalongs…");

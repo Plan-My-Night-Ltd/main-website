@@ -13,6 +13,11 @@ const keepSeconds = 3600;
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/venue-photo/[slug]">) {
   const { slug } = await ctx.params;
+  if (usingSampleData) {
+    // Sample venues aren't on Google: their neighbourhood's photo stands in, so tiles can be judged.
+    const area = (await getVenue(slug))?.areaSlug;
+    return area ? Response.json({ src: `/images/${area}.jpg`, match: "place", author: { name: "a stand-in" } }) : none(60);
+  }
   if (!placesConfigured) return none(60); // short, so photos appear soon after the key is set
 
   const venue = await venueFor(slug);

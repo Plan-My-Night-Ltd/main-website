@@ -1,5 +1,5 @@
 import { regionLabel } from "@/lib/data/areas";
-import { activeStops, cuisineLabel, nightOrder, slotStop, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
+import { activeStops, asksPub, cuisineLabel, nightOrder, slotStop, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
 import { nightName, weekdayNames } from "@/lib/format";
 import type { Region } from "@/lib/types";
 import { getArea } from "@/lib/venues";
@@ -53,9 +53,9 @@ export function nightBlurb(a: Answers, venueAreas: string[] = []): string {
   const parts: string[] = [];
   const stops = activeStops(a);
   if (stops.includes("dinner")) parts.push(a.cuisines.length ? `${cuisineLabel(a)} dinner` : "dinner");
-  if (stops.includes("drinks")) parts.push(a.energy === "pub" ? "proper pubs" : "drinks");
+  if (stops.includes("drinks")) parts.push(asksPub(a) ? "proper pubs" : "drinks");
   if (stops.includes("club") || a.energy === "dancing") parts.push("dancing");
-  else if (a.energy !== "pub") parts.push(energyWords[a.energy]);
+  else if (!asksPub(a)) parts.push(energyWords[a.energy]);
   const what = [...new Set(parts)];
   const list = what.length > 1 ? `${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}` : what[0];
   const name = nightName(a.date);
