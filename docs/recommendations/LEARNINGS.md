@@ -234,6 +234,14 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Limits:** Not tried with Claude's own picks before release. A score is only as good as its data, and some prices are wrong (Côte, Flat Iron, Be At One).
 - **Status:** Built 31 Dec.
 
+### L-023 The area they chose counts for much more
+- **Evidence:** 31 Dec, preview of L-022. Test 3 (Mayfair, steak) always gave Beast in Marylebone. It scored 23.5 to The Guinea Grill's 15.3, and location was worth 3 points at most. The founder asked for location to count heavily.
+- **Rule:** A venue in the chosen neighbourhood (`inNeighbourhood()` in `build.ts`: its label, or within 0.5 km of the centre) scores 10 more, about two of their other answers. Of the venues that fit about as well as the best, only the ones in the neighbourhood are picked, when there are any.
+- **Rule:** Nearby can't rescue a venue that's wrong for the night: no extra points for one scored 0 for who's coming or the energy. Without this, Test 1 went back to Bar Remo.
+- **Tested on the live venues:** stops in the area by name went from 72% to 88% on 120 nights. L-022's figures didn't change.
+- **Limits:** less variety. Some nights now have one pick for a stop, with the rest as swaps. Labels are still wrong in places: Kadie's is in Swallow Street, Mayfair, but labelled Soho.
+- **Status:** Built 31 Dec.
+
 ## Venue corrections from testing
 
 What testers found out about real venues. Apply these as hand-set values (and blocked tags once L-004 allows it).
