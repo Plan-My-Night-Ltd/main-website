@@ -140,9 +140,9 @@ export function VenueSheet({
           onClick={close}
           aria-label="Close"
           // See-through, over the corner of the photo, and always on top of what scrolls under it.
-          className="absolute top-10 right-8 z-20 flex size-10 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur-md transition-colors hover:bg-black/50 sm:right-10"
+          className="absolute top-10 right-8 z-20 flex size-10 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-[1px] transition-colors hover:bg-black/50 sm:right-10"
         >
-          <svg aria-hidden viewBox="0 0 12 12" className="size-3.5">
+          <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 overflow-visible drop-shadow-[0_0_1.5px_rgb(0_0_0/0.9)]">
             <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.4" />
           </svg>
         </button>
