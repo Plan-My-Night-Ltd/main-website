@@ -15,10 +15,9 @@ qa1-t2  Friends (6), central, Japanese, dancing to R&B  (founder: 3/10)
            or: nothing else
   Dancing  The LA Club [covent-garden] price unknown, Night Club
            or: The Social, Stereo Covent Garden, Cahoots, Zoo Bar & Club
-  25 of 29 checks pass
+  26 of 29 checks pass
     ✗ founder's pick offered (Aqua Kyoto)
     ✗ 2+ alternatives (0)
-    ✗ drinks before dancing (88 min)
     ✗ in our data: Aqua Kyoto
 
 qa1-t3  Celebration (8), Mayfair, steak, top budget, house music  (founder: 5/10)
@@ -28,9 +27,8 @@ qa1-t3  Celebration (8), Mayfair, steak, top budget, house music  (founder: 5/10
            or: The Nest, Connaught Bar, The Luggage Room, THE DONOVAN Bar
   Dancing  Maddox Club [soho] £3, Night Club/Restaurant
            or: Kadie’s, No.41, Amika London, Cirque le Soir
-  35 of 37 checks pass
+  36 of 37 checks pass
     ✗ right kind of venue (7.2) (wanted a lively rooftop or a bar with a DJ)
-    ✗ drinks before dancing (82 min)
 
 qa1-t4  Work drinks (10), Covent Garden, pub  (founder: 7/10)
   Drinks   Bow Street Tavern [covent-garden] £1, Pub
@@ -99,8 +97,7 @@ grid-dancing-b4  Friends of 6, Shoreditch, full night, Dancing, ££££ — dri
            or: Ballie Ballerson, The Cocktail Club, Be At One, Simmons Bar
   Dancing  Concrete [shoreditch] price unknown, Night Club
            or: Q Shoreditch, On The Rocks, Trafik, Avalon
-  24 of 25 checks pass
-    ✗ drinks before dancing (83 min)
+  25 of 25 checks pass
 
 grid-chilled-b3  Date night, Mayfair, drinks only, Chilled, £££ — a hotel or rooftop cocktail bar
   Drinks   The Coburg Bar [mayfair] £3, Cocktail Bar/Hotel Bar
@@ -149,10 +146,9 @@ d53-club-11pm  Friends, Soho, drinks and dancing from 11pm, £££
            or: Be At One
   Dancing  Cirque le Soir [soho] £3, Night Club
            or: Maddox Club, Tape London, No.41, Roxx Club
-  15 of 18 checks pass
+  16 of 18 checks pass
     ✗ 2+ alternatives (1)
     ✗ swaps aren't chains (Be At One)
-    ✗ drinks before dancing (50 min)
 
 d53-club-midnight  Friends, Shoreditch, straight to a club at midnight, ££
   Dancing  Xoyo [shoreditch] £2, Night Club
@@ -178,8 +174,7 @@ l20-rnb-shoreditch  Friends, Shoreditch, full night, R&B and hip-hop, on foot, �
   Dancing  Strongroom Bar & Kitchen [shoreditch] £2, Pub/Music Venue
            says: We couldn't find a club near here known for R&B and hip-hop that fits your night, so this is the best fit instead.
            or: Xoyo, The Old Blue Last, The Book Club, Barrio Shoreditch
-  26 of 28 checks pass
-    ✗ drinks before dancing (88 min)
+  27 of 28 checks pass
     ✗ music (house-techno)
 
 l20-house-soho  Friends, Soho, drinks and dancing, house, by Tube, £££
@@ -196,9 +191,8 @@ l20-chart-clapham  Friends, Clapham, full night, chart and party, on foot, £
            or: The Alexandra, The Pig's Head, The Rose and Crown, Off With His Head
   Dancing  O'Neill's [clapham] price unknown, Irish Pub
            or: No 32 The Old Town, The Alexandra, The Rose and Crown, Off With His Head
-  22 of 24 checks pass
+  23 of 24 checks pass
     ✗ right kind of venue (7.2) (wanted a lively bar)
-    ✗ drinks before dancing (86 min)
 
 l20-hidden-marylebone  Date night, Marylebone, dinner and drinks, Hidden gem, chilled, £££
   Dinner   Sunday in Brooklyn [marylebone] £3, New American Restaurant
@@ -232,8 +226,7 @@ l21-chart-camden  Friends, Camden, full night, chart and party, on foot, ££
            or: Made in Brasil, The Camden Assembly, Undersolo
   Dancing  Electric Ballroom [camden] £2, Night Club/Music Venue
            or: The Blues Kitchen Camden, Koko, The Devonshire Arms, Highlight Comedy Club
-  27 of 28 checks pass
-    ✗ drinks before dancing (88 min)
+  28 of 28 checks pass
 
 l22-lgbtq-marylebone  Date night, Marylebone, dinner and drinks, LGBTQ+, on foot, ££
   Dinner   The Ivy Cafe Marylebone [marylebone] £2, English Restaurant
@@ -269,7 +262,6 @@ l25-full-buzzy-rnb  Friends, Soho, full night, Buzzy, DJ, R&B and hip-hop, ££
     ✗ leg time (13 min walk)
 
 By check, across all cases:
-    5/12  drinks before dancing
     5/11  founder's pick offered
     5/11  founder's pick in our data
    31/41  right kind of venue (7.2)
@@ -287,8 +279,9 @@ By check, across all cases:
      8/8  shortlist mostly right cuisine
    60/60  shortlist mostly in area
    17/17  met, or says so
+   12/12  drinks before dancing
      4/4  travel shown as chosen
      1/1  added stop is what they asked for
      1/1  added stop is on the way
 
-Overall: 514 of 568 checks pass (90%) across 30 cases.
+Overall: 521 of 568 checks pass (92%) across 30 cases.

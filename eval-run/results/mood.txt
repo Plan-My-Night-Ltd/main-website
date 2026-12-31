@@ -1,12 +1,12 @@
 Aesthetic
-  pick right 47/54, wrong but the page says so 4, shortlist right 81%
-  misses: brixton ££: Cattivo; brixton £££: The Shrub and Shutter; hackney £££: Raos Bar and Restarant (page says so); hammersmith £££: Toro Gordo (page says so); fulham ££: Barnaby's (page says so); fulham £££: Kona Kai (page says so); stoke-newington ££: Pequeño
+  pick right 47/54, wrong but the page says so 4, shortlist right 85%
+  misses: brixton ££: Trinity Arms; brixton £££: The Shrub and Shutter; hackney £££: Raos Bar and Restarant (page says so); hammersmith £££: Toro Gordo (page says so); fulham ££: Barnaby's (page says so); fulham £££: Kona Kai (page says so); stoke-newington ££: Babble.jar
 Full night + DJ: a bar with a DJ
-  pick right 30/54, wrong but the page says so 0, shortlist right 49%
-  misses: notting-hill ££: The Churchill Arms; chelsea ££: The Phene; chelsea £££: Barts; brixton £££: The Shrub and Shutter; camden £££: Spiritual Bar; islington ££: The Wenlock Arms; islington £££: Homeboy; borough ££: The Bar at Flat Iron Square; borough £££: The Duke of Clarence Public House; south-bank ££: The Kings Arms; south-bank £££: Skylon; hackney £££: Rasputin; marylebone ££: The Marylebone; bankside ££: The Bar at Flat Iron Square; bermondsey ££: The Barrel Project; kensington £££: High Spirit Cocktail Bar; victoria ££: Vagabond Wines; victoria £££: Brooklands Bar; hammersmith ££: The Craft Beer Co.; hammersmith £££: Smith's Bar; fulham ££: McGettigan's; fulham £££: Kona Kai; stoke-newington ££: Stokey Karaoke; stoke-newington £££: Wind Rush Bar & Restaurant
+  pick right 49/54, wrong but the page says so 5, shortlist right 92%
+  misses: notting-hill ££: The Churchill Arms (page says so); chelsea ££: The Phene (page says so); victoria £££: Brooklands Bar (page says so); hammersmith £££: Smith's Bar (page says so); stoke-newington £££: Wind Rush Bar & Restaurant (page says so)
 Hidden gem
-  pick right 46/54, wrong but the page says so 7, shortlist right 84%
-  misses: clapham £££: Red Vine (page says so); brixton ££: Trinity Arms; victoria ££: Vagabond Wines (page says so); hammersmith £££: Smith's Bar (page says so); fulham ££: Barnaby's (page says so); fulham £££: Kona Kai (page says so); stoke-newington ££: Pequeño (page says so); stoke-newington £££: 18 Victory Mansion (page says so)
+  pick right 46/54, wrong but the page says so 7, shortlist right 85%
+  misses: clapham £££: Red Vine (page says so); brixton ££: Trinity Arms; victoria ££: The Queens Arms (page says so); hammersmith £££: Smith's Bar (page says so); fulham ££: Barnaby's (page says so); fulham £££: Kona Kai (page says so); stoke-newington ££: Babble.jar (page says so); stoke-newington £££: 18 Victory Mansion (page says so)
 Live music
   pick right 41/54, wrong but the page says so 13, shortlist right 65%
   misses: clapham ££: Venn Street Records (page says so); clapham £££: The Little Orange Door (page says so); chelsea ££: The Phene (page says so); chelsea £££: Barts (page says so); kings-cross £££: The Rooftop at The Standard (page says so); brixton £££: Chip Shop (page says so); islington ££: Albert & Pearl (page says so); islington £££: Homeboy (page says so); bankside £££: Core Bar (page says so); hammersmith ££: The Craft Beer Co. (page says so); hammersmith £££: Toro Gordo (page says so); fulham ££: Sports Bar London (page says so); fulham £££: Kona Kai (page says so)
@@ -23,14 +23,14 @@ Rooftop
   pick right 36/54, wrong but the page says so 18, shortlist right 56%
   misses: clapham ££: Venn Street Records (page says so); clapham £££: The Little Orange Door (page says so); notting-hill ££: The Tiroler Hut (page says so); notting-hill £££: Viajante87 (page says so); chelsea ££: The Phene (page says so); chelsea £££: Barts (page says so); hackney ££: Oslo (page says so); hackney £££: Rasputin (page says so); bethnal-green ££: Satan's Whiskers (page says so); bethnal-green £££: The Cocktail Club (page says so); kensington ££: Piano Kensington (page says so); kensington £££: High Spirit Cocktail Bar (page says so); hammersmith ££: The Craft Beer Co. (page says so); hammersmith £££: Toro Gordo (page says so); fulham ££: Sports Bar London (page says so); fulham £££: Kona Kai (page says so); stoke-newington ££: Stokey Karaoke (page says so); stoke-newington £££: Wind Rush Bar & Restaurant (page says so)
 buzzy + DJ: a bar with a DJ
-  pick right 30/54, wrong but the page says so 0, shortlist right 48%
-  misses: notting-hill ££: The Churchill Arms; chelsea ££: The Phene; chelsea £££: Barts; brixton £££: The Shrub and Shutter; camden £££: Spiritual Bar; islington ££: The Wenlock Arms; islington £££: Homeboy; borough ££: The Bar at Flat Iron Square; borough £££: That's Food; south-bank ££: The Kings Arms; south-bank £££: Skylon; hackney £££: Rasputin; marylebone ££: The Marylebone; bankside ££: The Bar at Flat Iron Square; bermondsey ££: The Barrel Project; kensington £££: High Spirit Cocktail Bar; victoria ££: Vagabond Wines; victoria £££: Brooklands Bar; hammersmith ££: The Craft Beer Co.; hammersmith £££: Toro Gordo; fulham ££: McGettigan's; fulham £££: Kona Kai; stoke-newington ££: Stokey Karaoke; stoke-newington £££: Wind Rush Bar & Restaurant
+  pick right 49/54, wrong but the page says so 5, shortlist right 92%
+  misses: notting-hill ££: The Churchill Arms (page says so); chelsea ££: The Phene (page says so); victoria £££: Brooklands Bar (page says so); hammersmith £££: Toro Gordo (page says so); stoke-newington £££: Wind Rush Bar & Restaurant (page says so)
 buzzy + DJ: scored for dancing
-  pick right 29/54, wrong but the page says so 0, shortlist right 44%
-  misses: notting-hill ££: The Churchill Arms; chelsea ££: The Phene; chelsea £££: Barts; brixton £££: The Shrub and Shutter; camden £££: Spiritual Bar; islington ££: The Wenlock Arms; borough ££: The Bar at Flat Iron Square; borough £££: That's Food; south-bank ££: The Kings Arms; south-bank £££: Skylon; hackney £££: Rasputin; marylebone ££: The Marylebone; bankside ££: The Bar at Flat Iron Square; bermondsey ££: The Barrel Project; bermondsey £££: Electric Shuffle; bethnal-green ££: Satan's Whiskers; kensington £££: High Spirit Cocktail Bar; victoria ££: Vagabond Wines; victoria £££: Brooklands Bar; hammersmith ££: The Craft Beer Co.; hammersmith £££: Toro Gordo; fulham ££: McGettigan's; fulham £££: Kona Kai; stoke-newington ££: Stokey Karaoke; stoke-newington £££: Wind Rush Bar & Restaurant
+  pick right 38/54, wrong but the page says so 5, shortlist right 75%
+  misses: notting-hill ££: The Churchill Arms (page says so); chelsea ££: The Phene (page says so); borough ££: St Christopher's Inn London; borough £££: Electric Shuffle; marylebone ££: Slug & Lettuce; bankside ££: St Christopher's Inn London; bermondsey ££: St Christopher's Inn London; bermondsey £££: Electric Shuffle; bethnal-green ££: Satan's Whiskers; victoria ££: Flight Club; victoria £££: Brooklands Bar (page says so); hammersmith ££: Belushi's; hammersmith £££: Toro Gordo (page says so); fulham ££: Mare Moto; fulham £££: Mare Moto; stoke-newington £££: Wind Rush Bar & Restaurant (page says so)
 buzzy + Pub: a pub
-  pick right 50/54, wrong but the page says so 0, shortlist right 95%
-  misses: clapham £££: The Little Orange Door; chelsea £££: Barts; peckham £££: Near & Far; hackney £££: Rasputin
+  pick right 54/54, wrong but the page says so 0, shortlist right 100%
+  misses: 
 buzzy: dinner
   pick right 43/54, wrong but the page says so 0, shortlist right 75%
   misses: camden £££: Mamak Don; dalston £££: The Prince Arthur; fitzrovia £££: Pierre Victoire; peckham ££: Ganapati; hackney ££: The Spurstowe Arms; hackney £££: Empress Market; bethnal-green ££: Love Shack; bethnal-green £££: Garbos Pizza; kensington £££: La Palombe; hammersmith £££: Los Molinos; fulham £££: Cock Tavern
@@ -38,17 +38,17 @@ buzzy: drinks
   pick right 48/54, wrong but the page says so 0, shortlist right 87%
   misses: borough £££: That's Food; south-bank £££: Skylon; hackney £££: Rasputin; kensington £££: High Spirit Cocktail Bar; victoria £££: Brooklands Bar; hammersmith ££: The Craft Beer Co.
 chilled + DJ: a bar with a DJ
-  pick right 28/54, wrong but the page says so 0, shortlist right 26%
-  misses: mayfair ££: Mr Fogg’s Residence; notting-hill ££: Windsor Castle; chelsea ££: The Phene; brixton £££: The Shrub and Shutter; camden £££: Spiritual Bar; islington ££: The Drapers Arms; islington £££: Homeboy; borough ££: The Lord Clyde; borough £££: Old School Yard; south-bank ££: BFI Bar & Kitchen; south-bank £££: Skylon; fitzrovia ££: Bricklayers Arms; hackney £££: Raos Bar and Restarant; marylebone ££: Clarette; bankside ££: The Corner; bermondsey ££: The Dean Swift; bethnal-green £££: The Cocktail Trading Co.; kensington £££: Stables Bar; victoria ££: The Queens Arms; victoria £££: The Orange Pub & Boutique Hotel Belgravia; hammersmith ££: The Craft Beer Co.; hammersmith £££: Smith's Bar; fulham ££: Barnaby's; fulham £££: Kona Kai; stoke-newington ££: Stokey Record Bar; stoke-newington £££: Wind Rush Bar & Restaurant
+  pick right 50/54, wrong but the page says so 4, shortlist right 82%
+  misses: notting-hill ££: Windsor Castle (page says so); victoria £££: The Orange Pub & Boutique Hotel Belgravia (page says so); hammersmith £££: Smith's Bar (page says so); stoke-newington £££: Wind Rush Bar & Restaurant (page says so)
 chilled + DJ: scored for dancing
-  pick right 27/54, wrong but the page says so 0, shortlist right 24%
-  misses: mayfair ££: Mr Fogg’s Residence; notting-hill ££: Windsor Castle; chelsea ££: The Phene; brixton £££: The Shrub and Shutter; camden £££: Spiritual Bar; islington ££: The Drapers Arms; borough ££: The Lord Clyde; borough £££: Old School Yard; south-bank ££: BFI Bar & Kitchen; south-bank £££: Skylon; fitzrovia ££: Bricklayers Arms; hackney £££: Raos Bar and Restarant; marylebone ££: Clarette; bankside ££: The Corner; bermondsey ££: The Dean Swift; bermondsey £££: Electric Shuffle; bethnal-green ££: Satan's Whiskers; bethnal-green £££: The Cocktail Trading Co.; kensington £££: Stables Bar; victoria ££: The Queens Arms; victoria £££: The Orange Pub & Boutique Hotel Belgravia; hammersmith ££: The Craft Beer Co.; hammersmith £££: Smith's Bar; fulham ££: Barnaby's; fulham £££: Kona Kai; stoke-newington ££: Stokey Record Bar; stoke-newington £££: Wind Rush Bar & Restaurant
+  pick right 39/54, wrong but the page says so 4, shortlist right 67%
+  misses: notting-hill ££: Windsor Castle (page says so); borough ££: St Christopher's Inn London; borough £££: Electric Shuffle; marylebone ££: Slug & Lettuce; bankside ££: St Christopher's Inn London; bermondsey ££: St Christopher's Inn London; bermondsey £££: Electric Shuffle; bethnal-green ££: Satan's Whiskers; victoria ££: Flight Club; victoria £££: The Orange Pub & Boutique Hotel Belgravia (page says so); hammersmith ££: Belushi's; hammersmith £££: Smith's Bar (page says so); fulham ££: Mare Moto; fulham £££: Mare Moto; stoke-newington £££: Wind Rush Bar & Restaurant (page says so)
 chilled + Pub: a pub
-  pick right 51/54, wrong but the page says so 0, shortlist right 98%
-  misses: clapham £££: Red Vine; chelsea £££: Barts; peckham £££: The CLF Art Lounge
+  pick right 54/54, wrong but the page says so 0, shortlist right 100%
+  misses: 
 chilled: dinner
   pick right 46/54, wrong but the page says so 0, shortlist right 65%
   misses: mayfair ££: Delfino; mayfair £££: Cecconi's; brixton £££: Gremio de Brixton; south-bank ££: The Anchor & Hope; peckham £££: Miss Tapas; marylebone £££: Sunday in Brooklyn; bankside £££: Burger & Lobster Bread Street; stoke-newington £££: Escocesa
 chilled: drinks
-  pick right 36/54, wrong but the page says so 0, shortlist right 61%
-  misses: soho ££: Mr Fogg’s Residence; covent-garden ££: Freud; mayfair ££: Mr Fogg’s Residence; clapham £££: Red Vine; chelsea £££: Barts; kings-cross £££: Double Standard; brixton ££: Cattivo; brixton £££: The Shrub and Shutter; islington £££: Homeboy; fitzrovia ££: Mr Fogg’s Residence; peckham £££: Skylight; hackney £££: Raos Bar and Restarant; bethnal-green £££: The Cocktail Trading Co.; kensington ££: Piano Kensington; victoria ££: Vagabond Wines; hammersmith £££: Smith's Bar; fulham £££: Kona Kai; stoke-newington ££: Pequeño
+  pick right 45/54, wrong but the page says so 0, shortlist right 70%
+  misses: clapham £££: Red Vine; chelsea £££: Barts; brixton £££: The Shrub and Shutter; islington £££: Homeboy; hackney £££: Raos Bar and Restarant; bethnal-green £££: The Cocktail Trading Co.; hammersmith £££: Smith's Bar; fulham £££: Kona Kai; stoke-newington ££: Babble.jar
