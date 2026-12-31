@@ -1,0 +1,14 @@
+dinner The Guinea Grill [mayfair] 25.3
+drinks Quaglino's [mayfair] 23.3 | Connaught Bar [mayfair] 20.2 | The Luggage Room [mayfair] 13.7 | THE DONOVAN Bar [mayfair] 13.0 | Dover Yard [mayfair] 12.2 | Library Bar [mayfair] 11.2
+club Maddox Club [carnaby] 30.3
+dinner PICK The Guinea Grill mayfair undefined undefined SWAPS Beast, Sophie’s, Flat Iron, Flat Iron
+drinks PICK The Nest fitzrovia 8 undefined SWAPS Quaglino's, Connaught Bar, The Luggage Room, THE DONOVAN Bar
+club PICK Maddox Club carnaby 8 undefined SWAPS Kadie’s, No.41, Amika London, Cirque le Soir
+{
+  'The Guinea Grill > Connaught Bar > Maddox Club': 13,
+  'The Guinea Grill > The Luggage Room > Maddox Club': 14,
+  'The Guinea Grill > Dover Yard > Maddox Club': 13,
+  'The Guinea Grill > THE DONOVAN Bar > Maddox Club': 5,
+  'The Guinea Grill > Library Bar > Maddox Club': 6,
+  "The Guinea Grill > Quaglino's > Maddox Club": 9
+}

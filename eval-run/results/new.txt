@@ -1,9 +1,10 @@
 
 qa1-t1  Date night, Soho, Italian, just dinner  (founder: 4/10)
-  Dinner   Bocconcino Mayfair [mayfair] £2, Italian Restaurant
+  Dinner   Bar Remo [carnaby] £2, Italian Restaurant
            says: We couldn't find a restaurant near here that's a hidden gem and fits your night, so this is the best fit instead.
-           or: Delfino, Bar Remo, Bacchanalia, Caffè Concerto
-  11 of 14 checks pass
+           or: Bocconcino Mayfair, Circolo Popolare, Isola by San Carlo, Harry's Marylebone
+  10 of 14 checks pass
+    ✗ not a rejected pick (Bar Remo)
     ✗ founder's pick offered (Bocca di Lupo)
     ✗ vibe: hidden gem
     ✗ in our data: Bocca di Lupo
@@ -21,27 +22,25 @@ qa1-t2  Friends (6), central, Japanese, dancing to R&B  (founder: 3/10)
     ✗ in our data: Aqua Kyoto
 
 qa1-t3  Celebration (8), Mayfair, steak, top budget, house music  (founder: 5/10)
-  Dinner   Beast [marylebone] £4, Steakhouse/Seafood Restaurant
-           or: The Guinea Grill, Sophie’s, Flat Iron, Flat Iron
+  Dinner   The Guinea Grill [mayfair] £4, Steakhouse/Bar
+           or: Beast, Sophie’s, Flat Iron, Flat Iron
   Drinks   The Nest [fitzrovia] £3, Cocktail Bar/Roof Deck
-           or: Quaglino's, Connaught Bar, Disrepute, Lobby Bar
+           or: Quaglino's, Connaught Bar, The Luggage Room, THE DONOVAN Bar
   Dancing  Maddox Club [carnaby] £3, Night Club/Restaurant
-           or: Kadie’s, Cirque le Soir, The Box Soho, The Cuckoo Club
+           or: Kadie’s, No.41, Amika London, Cirque le Soir
   37 of 37 checks pass
 
 qa1-t4  Work drinks (10), Covent Garden, pub  (founder: 7/10)
-  Drinks   Cittie of Yorke [clerkenwell] £1, Pub
-           or: The Edgar Wallace, The Ship Tavern, The Pregnant Man, Princess Louise
-  8 of 9 checks pass
-    ✗ founder's pick offered (Mr Fogg's Tavern)
+  Drinks   Bow Street Tavern [covent-garden] £1, Pub
+           or: The Ship & Shovell, Mr Fogg's Tavern, The Ship Tavern, The Porcupine
+  9 of 9 checks pass
 
 qa1-t5  Just me, Soho, drinks with live music  (founder: 4/10)
   Drinks   Ain't Nothin But...The Blues Bar [carnaby] £2, Jazz and Blues Venue/Pub
            or: Cahoots, O'Neill's, O'Neill's
-  9 of 12 checks pass
+  10 of 12 checks pass
     ✗ swaps aren't chains (Cahoots, O'Neill's)
     ✗ right kind of venue (7.2) (wanted a relaxed cocktail or wine bar)
-    ✗ shortlist mostly in area (50% of 2)
 
 qa1-t6  Friends (4), Shoreditch, Indian, cheap  (founder: 3/10)
   Dinner   Indian Masala [bethnal-green] £1, Indian Restaurant
@@ -56,8 +55,8 @@ qa1-t6  Friends (4), Shoreditch, Indian, cheap  (founder: 3/10)
     ✗ in our data: Gunpowder
 
 qa1-t7  Date night, Marylebone, French, rooftop, by cab  (founder: 2/10)
-  Dinner   Sketch [carnaby] £3, Modern European Restaurant/Cocktail Bar
-           or: La Petite Maison, Mister Nice, Le Relais de Venise L’Entrecôte, 74 Duke
+  Dinner   Le Relais de Venise L’Entrecôte [marylebone] £3, French Restaurant/Steakhouse
+           or: Sketch, La Petite Maison, Mister Nice, 74 Duke
   Drinks   Eagle Bar [mayfair] £3, Rooftop Bar
            or: The Nest, Soho Sky Terrace
   24 of 26 checks pass
@@ -102,7 +101,7 @@ grid-dancing-b4  Friends of 6, Shoreditch, full night, Dancing, ££££ — dri
 
 grid-chilled-b3  Date night, Mayfair, drinks only, Chilled, £££ — a hotel or rooftop cocktail bar
   Drinks   The Coburg Bar [mayfair] £3, Cocktail Bar/Hotel Bar
-           or: Connaught Bar, The Bar at the Dorchester, The Luggage Room, The Churchill Bar
+           or: Connaught Bar, The Bar at the Dorchester, The Luggage Room, The May Fair Bar
   8 of 8 checks pass
 
 grid-pub-b1  Friends, Soho, drinks only, Pub, £ — a proper pub
@@ -136,7 +135,7 @@ qa2-live-cg  Friends, Covent Garden, dinner and drinks, live music, on foot, £�
 
 d58-lgbtq-soho  Friends, Soho, drinks and dancing, LGBTQ+, on foot, ££
   Drinks   Comptons [soho] £2, Gay Bar
-           or: Duke of Wellington, The Yard, Ku Bar, Rupert Street Bar
+           or: Duke of Wellington, The Yard, Rupert Street Bar, The Friendly Society
   Dancing  Ku Bar [covent-garden] £2, Gay Bar/Night Club
            or: Halfway 2 Heaven
   17 of 18 checks pass
@@ -146,7 +145,7 @@ d53-club-11pm  Friends, Soho, drinks and dancing from 11pm, £££
   Drinks   The Nest [fitzrovia] £3, Cocktail Bar/Roof Deck
            or: Be At One
   Dancing  Cirque le Soir [carnaby] £3, Night Club
-           or: Maddox Club, Tape London, No.41, Roxx Club
+           or: Maddox Club, No.41, Tape London, Roxx Club
   16 of 18 checks pass
     ✗ 2+ alternatives (1)
     ✗ swaps aren't chains (Be At One)
@@ -161,8 +160,8 @@ chat1-pub-before-club  Friends, Mayfair, drinks and dancing, ££££, then "add
            or: Be At One
   Pub      Ain't Nothin But...The Blues Bar [carnaby] £2, Jazz and Blues Venue/Pub
            or: The George, Argyll Arms, The Clachan, The Phoenix
-  Dancing  Cirque le Soir [carnaby] £3, Night Club
-           or: Maddox Club, Tape London, Kadie’s, The Box Soho
+  Dancing  Maddox Club [carnaby] £3, Night Club/Restaurant
+           or: No.41, Cirque le Soir, Amika London, Tape London
   18 of 20 checks pass
     ✗ 2+ alternatives (1)
     ✗ swaps aren't chains (Be At One)
@@ -196,16 +195,15 @@ l20-chart-clapham  Friends, Clapham, full night, chart and party, on foot, £
     ✗ right kind of venue (7.2) (wanted a lively bar)
 
 l20-hidden-marylebone  Date night, Marylebone, dinner and drinks, Hidden gem, chilled, £££
-  Dinner   Hush [mayfair] £3, Modern European Restaurant
-           or: The Twenty Two, Nac, La Petite Maison, ROKA Mayfair
+  Dinner   Sunday in Brooklyn [marylebone] £3, New American Restaurant
+           or: Le Relais de Venise L’Entrecôte, Hush, Nina, The Twenty Two
   Drinks   The Luggage Room [mayfair] £3, Hotel Bar
-           or: Rhum Tavern
-  17 of 18 checks pass
-    ✗ 2+ alternatives (1)
+           or: Rhum Tavern, The Churchill Bar, Regency Club Lounge, The Coburg Bar
+  18 of 18 checks pass
 
 l20-aesthetic-dinner  Date night, Covent Garden, just dinner, Aesthetic, chilled, £££
   Dinner   Clos Maggiore [covent-garden] £3, French Restaurant
-           or: Rules, Noble Rot Soho, The Savoy Grill, Toklas
+           or: Rules, The Savoy Grill, Toklas, Kerridge’s Bar & Grill
   9 of 9 checks pass
 
 l20-hidden-pub  Friends, Soho, drinks, Pub, Hidden gem, ££
@@ -228,30 +226,38 @@ l21-chart-camden  Friends, Camden, full night, chart and party, on foot, ££
            or: Made in Brasil, Undersolo
   Dancing  Electric Ballroom [camden] £2, Night Club/Music Venue
            or: The Blues Kitchen Camden, Koko, The Devonshire Arms, Highlight Comedy Club
-  27 of 28 checks pass
-    ✗ shortlist mostly in area (50% of 2)
+  28 of 28 checks pass
+
+l22-lgbtq-marylebone  Date night, Marylebone, dinner and drinks, LGBTQ+, on foot, ££
+  Dinner   The Ivy Cafe Marylebone [marylebone] £2, English Restaurant
+           or: Trishna, The Grazing Goat Pub & Boutique Hotel Marylebone, The Montagu Kitchen, Noreen Restaurant
+  Drinks   City Of Quebec [marylebone] £2, Gay Bar
+           or: nothing else
+  12 of 14 checks pass
+    ✗ 2+ alternatives (0)
+    ✗ right kind of venue (7.2) (wanted a relaxed cocktail or wine bar)
 
 By check, across all cases:
-    4/11  founder's pick offered
+    5/11  founder's pick offered
     5/11  founder's pick in our data
-   37/51  2+ alternatives
+   39/53  2+ alternatives
      6/8  music
-   29/36  right kind of venue (7.2)
-   34/39  swaps aren't chains
-   22/25  leg time
-   15/16  vibe asked for
-   49/51  shortlist mostly in area
+   29/37  right kind of venue (7.2)
+   35/40  swaps aren't chains
+   23/26  leg time
+   11/12  not a rejected pick
+   16/17  vibe asked for
      8/8  cuisine (main)
-   51/51  in the area
-   47/47  in budget
-   34/34  swaps within a walk
-   50/50  LGBTQ+ only when asked
-   12/12  not a rejected pick
+   53/53  in the area
+   49/49  in budget
+   35/35  swaps within a walk
+   51/51  LGBTQ+ only when asked
      8/8  shortlist mostly right cuisine
+   53/53  shortlist mostly in area
    16/16  met, or says so
    11/11  drinks before dancing
      4/4  travel shown as chosen
      1/1  added stop is what they asked for
      1/1  added stop is on the way
 
-Overall: 444 of 491 checks pass (90%) across 26 cases.
+Overall: 459 of 505 checks pass (91%) across 27 cases.
