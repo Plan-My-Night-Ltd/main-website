@@ -8,6 +8,7 @@
 //            --areas soho,mayfair  --slugs mister-nice,lio  --limit 100
 //            --max-usd 2             (Apify spend cap; it's about $0.005 a venue)
 //            --save found.json / --from found.json   (keep or reuse what was found)
+// Run again with the same --save file, a stopped check carries on from where it got to.
 //
 // google: the Places API, with GOOGLE_MAPS_API_KEY. One or two calls a venue, on SKUs
 //         with a free monthly allowance; check it covers a full run (about 2,900 venues)
@@ -20,7 +21,7 @@
 // are temporary closures and venues Google can't find, for someone to look at. Venues in
 // src/lib/data/closed-venues.ts are unpublished too.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { closedVenues } from "../src/lib/data/closed-venues.ts";
@@ -45,6 +46,8 @@ const limit = Number(args.limit);
 if (!(maxUsd > 0) || !(limit > 0)) throw new Error("--max-usd and --limit must be numbers above 0");
 
 const PARALLEL = 10;
+// Google allows 600 searches a minute, and the site's venue photos share that.
+const SEARCHES_A_MINUTE = 450;
 const APIFY_BATCH = 100;
 // More than this share closed means the lookup has gone wrong, not that London has.
 const MAX_CLOSED_SHARE = 0.15;
@@ -108,7 +111,8 @@ async function google<T>(path: string, mask: string, body?: object): Promise<T |
       const hint = res.status === 403 ? ' (check the key allows "Places API (New)" and billing is on)' : "";
       throw new Error(`Google Places ${res.status}${hint}: ${(await res.text()).slice(0, 300)}`);
     }
-    await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+    // Over the limit for this minute: wait for the next one.
+    await new Promise((r) => setTimeout(r, res?.status === 429 ? 20_000 : 1000 * 2 ** attempt));
   }
 }
 
@@ -124,7 +128,15 @@ async function askGoogle(v: VenueRow): Promise<Found[]> {
   return searchGoogle(v);
 }
 
+let nextSearch = 0;
+async function searchTurn() {
+  const at = Math.max(Date.now(), nextSearch);
+  nextSearch = at + 60_000 / SEARCHES_A_MINUTE;
+  await new Promise((r) => setTimeout(r, at - Date.now()));
+}
+
 async function searchGoogle(v: VenueRow): Promise<Found[]> {
+  await searchTurn();
   const res = await google<{ places?: GooglePlace[] }>("places:searchText", "places.displayName,places.location,places.businessStatus", {
     textQuery: v.address ? searchFor(v) : `${v.name}, London`,
     pageSize: 5,
@@ -135,17 +147,19 @@ async function searchGoogle(v: VenueRow): Promise<Found[]> {
 
 // ---------- Look everything up ----------
 
-const found: Record<string, Found[]> = args.from ? JSON.parse(readFileSync(args.from, "utf8")) : {};
+const earlier = args.from ?? (args.save && existsSync(args.save) ? args.save : undefined);
+const found: Record<string, Found[]> = earlier ? JSON.parse(readFileSync(earlier, "utf8")) : {};
+const toLookUp = toCheck.filter((v) => !found[v.slug]);
 const keep = () => args.save && writeFileSync(args.save, JSON.stringify(found));
 
 if (args.from) {
   console.log(`Using what was found in ${args.from}; nothing looked up.`);
 } else if (source === "google") {
   if (!process.env.GOOGLE_MAPS_API_KEY) throw new Error("GOOGLE_MAPS_API_KEY isn't set. Or use --source apify.");
-  console.log(`Asking Google about ${toCheck.length} venues...`);
+  console.log(`Asking Google about ${toLookUp.length} venues...`);
   // One first, so a refused key fails before the rest are sent.
-  if (toCheck[0]) found[toCheck[0].slug] = await askGoogle(toCheck[0]);
-  const queue = toCheck.slice(1);
+  if (toLookUp[0]) found[toLookUp[0].slug] = await askGoogle(toLookUp[0]);
+  const queue = toLookUp.slice(1);
   try {
     await Promise.all(
       Array.from({ length: PARALLEL }, async () => {
@@ -157,15 +171,15 @@ if (args.from) {
     keep();
   }
 } else {
-  console.log(`Asking Google Maps about ${toCheck.length} venues through Apify, capped at $${maxUsd}...`);
+  console.log(`Asking Google Maps about ${toLookUp.length} venues through Apify, capped at $${maxUsd}...`);
   type Place = { searchString?: string; title?: string; location?: { lat: number; lng: number }; permanentlyClosed?: boolean; temporarilyClosed?: boolean };
   let spent = 0;
-  for (let i = 0; i < toCheck.length; i += APIFY_BATCH) {
+  for (let i = 0; i < toLookUp.length; i += APIFY_BATCH) {
     if (maxUsd - spent < 0.5) {
-      console.warn(`Stopped at --max-usd ${maxUsd}: ${toCheck.length - i} venues not checked.`);
+      console.warn(`Stopped at --max-usd ${maxUsd}: ${toLookUp.length - i} venues not checked.`);
       break;
     }
-    const batch = toCheck.slice(i, i + APIFY_BATCH);
+    const batch = toLookUp.slice(i, i + APIFY_BATCH);
     const { items, usd } = await runActor<Place>(
       {
         searchStringsArray: batch.map(searchFor),

@@ -1,11 +1,13 @@
 // Picks which Google Places photo to show for a venue. Google doesn't say whether a
 // photo came from the venue or a guest, but a venue uploading through its Business
-// Profile appears as the author under its own name. So, best first:
-//   1. "owner": the author's name is the venue's name.
+// Profile appears as the author under the name its Google listing has, which isn't always
+// the name we have ("Charlies Clapham" for Charlie's Fish Bar). So, best first:
+//   1. "owner": the author's name is the venue's, as we have it or as Google does.
 //   2. "near": the closest author name that still clearly resembles the venue's.
-//   3. "other": nobody's name resembles it, so Google's own first choice.
-// Within each group, a wide photo of a decent size beats Google's order, because the
-// tile and pop-up crop to landscape.
+//   3. "other": a guest's photo, only when the venue has none of its own, and only if
+//      Google's place is really this venue and not, say, the flats at its address.
+// Within each group, the photo whose shape and size best suit our frames comes first
+// (see shape), then Google's order.
 
 export type PlacePhoto = {
   name: string; // "places/<id>/photos/<ref>": can't be stored, and expires
@@ -27,27 +29,50 @@ export type VenuePhotoResult = {
 
 const nearEnough = 0.6;
 
-export function pickPhoto(venueName: string, photos: PlacePhoto[]): { photo: PlacePhoto; match: PhotoMatch } | undefined {
+/**
+ * placeName is what Google calls the place, when it's been asked. Without it, a photo
+ * that isn't an "owner" match is a weaker guess.
+ */
+export function pickPhoto(venueName: string, photos: PlacePhoto[], placeName?: string): { photo: PlacePhoto; match: PhotoMatch } | undefined {
   if (photos.length === 0) return undefined;
-  const scored = photos.map((photo) => ({ photo, score: Math.max(0, ...authors(photo).map((a) => nameMatch(a, venueName))) }));
+  const names = placeName ? [venueName, placeName] : [venueName];
+  const scored = photos.map((photo) => ({
+    photo,
+    score: Math.max(0, ...authors(photo).flatMap((a) => names.map((n) => authorMatch(a, n)))),
+  }));
   const best = Math.max(...scored.map((s) => s.score));
+  const from = (group: PlacePhoto[], match: PhotoMatch) => ({ photo: bestShaped(group), match });
 
-  const [group, match]: [PlacePhoto[], PhotoMatch] =
-    best === 1
-      ? [scored.filter((s) => s.score === 1).map((s) => s.photo), "owner"]
-      : best >= nearEnough
-        ? [scored.filter((s) => s.score === best).map((s) => s.photo), "near"]
-        : [photos, "other"];
-  return { photo: group.find(wellShaped) ?? group[0], match };
+  if (best >= nearEnough) return from(scored.filter((s) => s.score === best).map((s) => s.photo), best === 1 ? "owner" : "near");
+  if (placeName && nameMatch(placeName, venueName) < nearEnough) return undefined;
+  return from(photos, "other");
+}
+
+// Short of the same name, one word in common isn't enough: a guest called Megan isn't Megan's.
+function authorMatch(author: string, name: string): number {
+  const score = nameMatch(author, name);
+  if (score === 1) return 1;
+  const w = words(name);
+  return new Set(words(author).filter((x) => w.includes(x))).size >= 2 ? score : 0;
 }
 
 function authors(photo: PlacePhoto): string[] {
   return (photo.authorAttributions ?? []).flatMap((a) => (a.displayName ? [a.displayName] : []));
 }
 
-// Landscape and at least 800px wide, so it fills a 16:9 tile without looking soft.
-function wellShaped(p: PlacePhoto): boolean {
-  return p.widthPx >= 800 && p.widthPx >= p.heightPx * 1.1;
+// Every frame crops to landscape (16:9 to 4:3), so the best photo is close to that shape,
+// losing little to the crop, and wide enough to stay sharp. Banners and portraits lose
+// most of the picture, so they're the last resort.
+function shape(p: PlacePhoto): number {
+  const ratio = p.widthPx / p.heightPx;
+  if (ratio >= 1.25 && ratio <= 2.1 && p.widthPx >= 1000) return 3;
+  if (ratio >= 1.1 && ratio <= 2.4 && p.widthPx >= 800) return 2;
+  if (ratio >= 0.95 && p.widthPx >= 600) return 1;
+  return 0;
+}
+
+function bestShaped(photos: PlacePhoto[]): PlacePhoto {
+  return photos.reduce((best, p) => (shape(p) > shape(best) ? p : best));
 }
 
 // Words that say nothing about which venue it is.

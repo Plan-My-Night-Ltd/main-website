@@ -26,7 +26,9 @@ export async function venuePhoto(venue: VenueForPhoto, maxWidthPx = 1200): Promi
   const details = await google<{ photos?: PlacePhoto[] }>(`${base}/places/${encodeURIComponent(placeId)}`, {
     headers: { "X-Goog-FieldMask": "photos" },
   });
-  const pick = pickPhoto(venue.name, details?.photos ?? []);
+  const photos = details?.photos ?? [];
+  let pick = pickPhoto(venue.name, photos);
+  if (pick && pick.match !== "owner") pick = pickPhoto(venue.name, photos, await placeName(placeId));
   if (!pick) return null;
 
   const media = await google<{ photoUri?: string }>(
@@ -42,6 +44,21 @@ export async function venuePhoto(venue: VenueForPhoto, maxWidthPx = 1200): Promi
     author: author?.displayName ? { name: author.displayName, url: author.uri } : undefined,
     mapsUrl: pick.photo.googleMapsUri,
   };
+}
+
+// What Google calls the place, which is the name its owner's photos are under. Without it
+// there's still a photo to show, so a failure here is only logged.
+async function placeName(placeId: string): Promise<string | undefined> {
+  try {
+    const place = await google<{ displayName?: { text?: string } }>(`${base}/places/${encodeURIComponent(placeId)}`, {
+      headers: { "X-Goog-FieldMask": "displayName" },
+    });
+    return place?.displayName?.text;
+  } catch (e) {
+    if (!(e instanceof GooglePlacesError)) throw e;
+    console.error(e.message);
+    return undefined;
+  }
 }
 
 // For venues the Google Maps enrichment hasn't reached: the nearest place by that name.

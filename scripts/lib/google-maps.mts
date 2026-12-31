@@ -18,6 +18,7 @@ function words(name: string): Set<string> {
     name
       .normalize("NFKD")
       .toLowerCase()
+      .replace(/[\u0300-\u036f'’‘`]/g, "") // "Amazónico" is Amazonico, "Queen's" is Queens
       .replace(/&/g, " and ")
       .replace(/[^a-z0-9 ]+/g, " ")
       .split(/\s+/)

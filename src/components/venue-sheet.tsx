@@ -172,11 +172,13 @@ export function VenueSheet({
             </Section>
           )}
 
-          {/* 5. Dress code: shown here only, not on the plan. */}
-          <Section title="Dress code">
-            <p className="font-light text-white/90">{venue.dressCode ?? "No dress code listed"}</p>
-            {venue.doorPolicy && <p className="mt-1 text-sm text-ash">{venue.doorPolicy}</p>}
-          </Section>
+          {/* 5. Dress code: shown here only, not on the plan, and left out when we don't have one. */}
+          {(venue.dressCode || venue.doorPolicy) && (
+            <Section title={venue.dressCode ? "Dress code" : "Door policy"}>
+              {venue.dressCode && <p className="font-light text-white/90">{venue.dressCode}</p>}
+              {venue.doorPolicy && <p className={venue.dressCode ? "mt-1 text-sm text-ash" : "font-light text-white/90"}>{venue.doorPolicy}</p>}
+            </Section>
+          )}
 
           {/* 6. Opening hours: the night of the plan only. */}
           <Section title={holiday ? `Usual ${weekdayNames[weekday]} hours` : `Open on ${weekdayNames[weekday]}`}>

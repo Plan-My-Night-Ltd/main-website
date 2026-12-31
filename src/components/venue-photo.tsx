@@ -65,10 +65,12 @@ export function VenuePhoto({ slug, variant }: { slug: string; variant: "tile" | 
   }[variant];
 
   return (
-    <figure className={variant === "tile" ? "" : "mb-6"}>
+    <figure className={variant === "tile" ? "shrink-0" : "mb-6"}>
       <div ref={box} className={`relative overflow-hidden bg-white/5 ${frame}`}>
         {photo && (
-          // Google's photo links are already sized, so next/image would only add a hop.
+          // Pinned to the frame's edges, so a photo of any shape or size fills it and is
+          // cropped, never stretched or left short. Google's photo links are already
+          // sized, so next/image would only add a hop.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photo.src}
@@ -77,7 +79,7 @@ export function VenuePhoto({ slug, variant }: { slug: string; variant: "tile" | 
             loading={variant === "tile" ? "lazy" : "eager"}
             onLoad={() => setShown(true)}
             onError={() => setPhoto(null)}
-            className={`size-full object-cover transition-opacity duration-500 ${shown ? "opacity-100" : "opacity-0"}`}
+            className={`absolute inset-0 size-full object-cover transition-opacity duration-500 ${shown ? "opacity-100" : "opacity-0"}`}
           />
         )}
         {variant === "tile" && photo && (
