@@ -18,7 +18,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { cuisinePattern, isExtra, normalizeAnswers, wantedMusic, type Answers, type Stop } from "@/lib/plan/answers";
-import { buildPlan, distanceKm, isLgbtq, lookScore, mainCuisine, shortlist, stopCell, wantsLgbtq, type PlannedStop } from "@/lib/plan/build";
+import { buildPlan, distanceKm, hasRoomVibe, isLgbtq, lookScore, mainCuisine, musicStop, playsTheirMusic, roomStop, shortlist, stopCell, wantsLgbtq, type PlannedStop } from "@/lib/plan/build";
 import type { Area, Venue } from "@/lib/types";
 import { findVenuesByName, listAreas, planCandidates, usingSampleData } from "@/lib/venues";
 
@@ -75,14 +75,28 @@ function nearArea(v: Venue, a: Answers, km = nearKm): boolean {
 
 function vibeOk(a: Answers, stops: PlannedStop[]): [string, boolean][] {
   const venues = stops.filter((s) => s.venue && s.stop !== "club").map((s) => s.venue!);
-  const first = venues[0];
   const out: [string, boolean][] = [];
   if (a.vibes.includes("rooftop")) out.push(["vibe: rooftop", venues.some((v) => v.rooftop)]);
-  if (a.vibes.includes("hidden")) out.push(["vibe: hidden gem", Boolean(first?.vibeTags.includes("hidden"))]);
+  if (a.vibes.includes("hidden")) out.push(["vibe: hidden gem", venues.some((v) => v.vibeTags.includes("hidden"))]);
   if (a.vibes.includes("aesthetic")) out.push(["vibe: aesthetic", venues.some((v) => v.vibeTags.includes("aesthetic") || v.vibeTags.includes("glamorous"))]);
   if (a.vibes.includes("live-music")) {
     const drinks = stops.find((s) => s.stop === "drinks")?.venue;
     out.push(["vibe: live music", Boolean(drinks && (drinks.vibeTags.includes("live-music") || drinks.musicTags.includes("live-jazz")))]);
+  }
+  return out;
+}
+
+/** What they chose is there, or the plan says it isn't: never a quiet miss (L-020). */
+function saysSo(a: Answers, stops: PlannedStop[]): [string, boolean, string?][] {
+  const out: [string, boolean, string?][] = [];
+  const at = (stop: string | null) => stops.find((s) => s.stop === stop && s.venue);
+  const music = at(musicStop(a));
+  if (music) out.push(["met, or says so", playsTheirMusic(music.venue!, a, musicStop(a)!) || Boolean(music.note), `${a.music}: ${music.venue!.name}`]);
+  const room = at(roomStop(a));
+  for (const vibe of ["hidden", "aesthetic"] as const) {
+    if (!room || !a.vibes.includes(vibe)) continue;
+    const met = stops.some((s) => s.venue && s.stop !== "club" && hasRoomVibe(s.venue, vibe));
+    out.push(["met, or says so", met || Boolean(room.note), `${vibe}: ${room.venue!.name}`]);
   }
   return out;
 }
@@ -122,6 +136,7 @@ for (const c of cases) {
     }
     const price = v.priceBand === undefined ? "price unknown" : `£${v.priceBand}`;
     say(`  ${label.padEnd(8)} ${v.name} [${v.areaSlug}] ${price}, ${v.categories.slice(0, 2).join("/")}`);
+    if (s.note) say(`  ${"".padEnd(8)} says: ${s.note.line}`);
     say(`  ${"".padEnd(8)} or: ${s.alternatives.map((x) => x.name).join(", ") || "nothing else"}`);
 
     // A stop the guest added in the chat follows what they said, not the form's brief (L-019).
@@ -179,6 +194,7 @@ for (const c of cases) {
     }
   }
   for (const [name, ok] of vibeOk(a, plan.stops)) checks.push([name, ok]);
+  checks.push(...saysSo(a, plan.stops));
 
   // Is the founder's better venue in our data at all (that branch, near the area)? A
   // data gap, not an engine fault.
