@@ -15,8 +15,7 @@ import type { Venue } from "@/lib/types";
 
 // The venue pop-up (spec 8.3): a card that slides up over the plan and closes back to
 // it, never a separate page. Swipe down from the grab bar, tap outside, the X, Escape or
-// the phone's back gesture close it. In order: the venue's photo, name, when
-// it's for and price, vibe,
+// the phone's back gesture close it. In order: the venue's photo, name, type and price, vibe,
 // why we picked it, dress code, that night's opening hours, the address (a choice of
 // Apple or Google Maps), then the buttons (spec 13.4): a row of small outlined buttons
 // (Menu, Instagram, and Website for walk-in bars) with the heart, then one full-width
@@ -27,8 +26,6 @@ const closeDragPx = 120;
 export type SheetVenue = {
   venue: Venue;
   reason?: string;
-  /** Which stop it's for, so nobody closes this to check: "Dinner at 9pm, table for 4". */
-  when?: string;
   /** Where the stop stands on the plan: a gold bar replaces the booking button once it's sorted. */
   status?: { kind: "booked" | "walk-in"; text: string } | null;
   /** The booking link was opened (for "Did you book it?" on return). */
@@ -156,8 +153,7 @@ export function VenueSheet({
 
           {/* 2. Name, type, area and price */}
           <h2 className="pr-10 font-display text-3xl leading-tight font-light">{venue.name}</h2>
-          {open?.when && <p className="mt-2 text-lg font-light text-white">{open.when}</p>}
-          <p className={open?.when ? "mt-1 text-ash" : "mt-2 text-ash"}>{facts}</p>
+          <p className="mt-2 text-ash">{facts}</p>
 
           {/* 3. Vibe */}
           {tags.length > 0 && (
@@ -178,10 +174,9 @@ export function VenueSheet({
           )}
 
           {/* 5. Dress code: shown here only, not on the plan, and left out when we don't have one. */}
-          {(venue.dressCode || venue.doorPolicy) && (
-            <Section title={venue.dressCode ? "Dress code" : "Door policy"}>
-              {venue.dressCode && <p className="font-light text-white/90">{venue.dressCode}</p>}
-              {venue.doorPolicy && <p className={venue.dressCode ? "mt-1 text-sm text-ash" : "font-light text-white/90"}>{venue.doorPolicy}</p>}
+          {venue.dressCode && (
+            <Section title="Dress code">
+              <p className="font-light text-white/90">{venue.dressCode}</p>
             </Section>
           )}
 

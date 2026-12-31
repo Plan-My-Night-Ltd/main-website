@@ -449,20 +449,12 @@ export function PlanItinerary({
       ? `Booked · tickets for ${init.answers.partySize}${t && plan.answers.times?.[stop] ? ` at ${friendlyTime(clock(t.arrive))}` : ""}`
       : `Booked · table for ${init.answers.partySize}${t ? ` at ${friendlyTime(clock(t.arrive))}` : ""}`;
   const walkInText = (stop: Slot, venue: Venue) => (venue.own ? "Added by you" : plan.walkIns[stop] === venue.slug ? "Walking in" : "Walk-in · no booking needed");
-  /** "Dinner at 9pm, table for 4", for the venue pop-up. */
-  const whenLine = (stop: Slot, t: TimedStop | null) => {
-    if (!t) return undefined;
-    const n = init.answers.partySize;
-    const who = n === 1 ? "just you" : isClub(stop) ? `${n} of you` : `table for ${n}`;
-    return `${dataOf(stop)?.label ?? "Your stop"} at ${friendlyTime(clock(t.arrive))}, ${who}`;
-  };
   const openSheet = (stop: Slot, venue: Venue, reason?: string) => {
     const status = plan.statusOf(stop, venue);
     const t = timed[init.stops.findIndex((s) => s.stop === stop)];
     setSheet({
       venue,
       reason,
-      when: whenLine(stop, t),
       status:
         status === "booked" && chosen.some((c) => c.venue?.slug === venue.slug)
           ? { kind: "booked", text: bookedText(stop, t) }
