@@ -213,7 +213,15 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **How:** `musicStop()`, `roomStop()`, `must()` in `rankForStop()`, `musicNote()` and `roomNote()` in `build.ts`. With fewer than three matches, other venues fill up the swaps, marked `spare`: they're never picked for the guest and Claude never sees them. `bestByFit()` in `venues.ts` fetches every match in reach. A rule in Claude's prompt (key `v8`, only for nights that ask for one, so other stored picks stay).
 - **Checks:** `music`, `vibe asked for`, `met, or says so`, cases `l20-*`.
 - **Limits:** only as good as the scores, and 848 of 2,858 venues were scored with low confidence. Nothing here knows what's on that night (L-005).
-- **Status:** Built 31 Dec. Nights that ask for none of the three plan exactly as before.
+- **Rule:** Earlier stops leave room for it. The best dinner or bar can be too far from the only club that plays their music, so `pickLookingAhead()` in `build.ts` takes the best one from which it can still be reached.
+- **Tested on the live venues, 31 Dec:** 240 nights across 15 areas. What they asked for was met on 105 before and 157 after; quiet misses went from 135 to none (7 nights find no club at all). R&B and hip-hop is the weak one: only 14 clubs in London are known for it, 12 of them £££, so 35 of 60 nights say so.
+- **Status:** Built 31 Dec. Nights that ask for none of the three are chosen as before, apart from L-021.
+
+### L-021 A late night stored in two halves, and strip clubs listed as night clubs
+- **Evidence:** 31 Dec, testing L-020 on the live venues. Electric Ballroom, Koko and Infernos looked shut at midnight, so Camden got SophistiCats (a strip club) and Clapham £££ got no club.
+- **Root causes:** Foursquare stores some nights as 22:00 to 00:00, then 00:00 to 03:00 the next day, and we read only the first half. Foursquare also files some strip clubs under Night Club.
+- **Rule:** Join the halves when a venue is loaded (`wholeNights()` in `venues.ts`), so plans and the hours we show are both right. Strip clubs go in `notForGuests` (`fit-corrections.ts`): never suggested in a plan. Check new imports for them.
+- **Status:** Done 31 Dec, case `l21-chart-camden`. 5 of 60 ordinary nights changed, all to a club that's really open.
 
 ## Venue corrections from testing
 
