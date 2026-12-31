@@ -64,6 +64,8 @@ const isCocktailBar = (v: Venue) => /cocktail|wine|lounge|speakeasy|champagne|wh
 const isHotelBar = (v: Venue) => /hotel bar/i.test(cats(v));
 const isLively = (v: Venue) =>
   v.ai?.energy ? v.ai.energy !== "chilled" : v.vibeTags.some((t) => t === "buzzy" || t === "dancing" || t === "rowdy");
+/** Somewhere you can hear each other. A cocktail bar can be as loud as any other, so the score decides (L-025). */
+const isRelaxed = (v: Venue) => !v.fit || v.fit.chilled >= 2;
 const hasDj = (v: Venue) =>
   v.ai?.energy === "dancing" ||
   v.vibeTags.includes("dancing") ||
@@ -81,8 +83,8 @@ export function stopCell(stop: Stop, answers: Answers): StopCell | null {
   if (stop === "drinks" && asksDj(answers)) return { energy, tier, types: bar, label: "a bar with a DJ", fits: (v) => hasDj(v) && !isPub(v) };
   if (energy === "chilled") {
     return tier < 3
-      ? { energy, tier, types: bar, label: "a relaxed cocktail or wine bar", fits: (v) => isCocktailBar(v) && !isPub(v) && !v.vibeTags.includes("rowdy") && v.ai?.energy !== "dancing" }
-      : { energy, tier, types: bar, label: "a hotel or rooftop cocktail bar", fits: (v) => (isHotelBar(v) || Boolean(v.rooftop)) && !isPub(v) };
+      ? { energy, tier, types: bar, label: "a relaxed cocktail or wine bar", fits: (v) => isCocktailBar(v) && isRelaxed(v) && !isPub(v) && !v.vibeTags.includes("rowdy") && v.ai?.energy !== "dancing" }
+      : { energy, tier, types: bar, label: "a hotel or rooftop cocktail bar", fits: (v) => isRelaxed(v) && (isHotelBar(v) || Boolean(v.rooftop)) && !isPub(v) };
   }
   if (energy === "pub") return { energy, tier, types: bar, label: tier === 1 ? "a proper pub" : "a good pub", fits: (v) => isPub(v) };
   if (energy === "buzzy") {
@@ -323,6 +325,9 @@ export function liveMusicStop(answers: Answers): Stop | null {
   const stops = activeStops(answers);
   return stops.includes("drinks") ? "drinks" : stops.includes("dinner") ? "dinner" : null;
 }
+
+/** They asked for the drinks to be in a pub, or somewhere with a DJ (L-025). */
+export const asksBar = (stop: Stop, answers: Answers): boolean => stop === "drinks" && (asksPub(answers) || asksDj(answers));
 
 /** An LGBTQ+ venue (D-58): Foursquare's own category, or tagged by hand (venues.ts). */
 export function isLgbtq(venue: Pick<Venue, "vibeTags">): boolean {
@@ -628,6 +633,8 @@ function rankForStop(
       ranked = ranked.filter((c) => c.v.slug === keep || has(c));
     };
     if (musicStop(answers) === stop) must((c) => playsTheirMusic(c.v, answers, stop));
+    // A pub or a DJ they asked for by name (L-025), when any fits.
+    if (cell && asksBar(stop, answers)) must((c) => cell.fits(c.v, c.closes));
     if (roomStop(answers) === stop) {
       // They asked for a pub, or somewhere to dance, by name: a hidden gem has to be one too.
       const named = cell && (asksPub(answers) || asksDj(answers) || cell.energy === "dancing") ? cell : null;
@@ -669,7 +676,8 @@ function rankForStop(
         (!pattern || matchesCuisine(c.v, pattern)) &&
         (!wantsLive || hasLiveMusic(c.v)) &&
         (!asksLgbtq || isLgbtq(c.v)) &&
-        (musicStop(answers) !== stop || playsTheirMusic(c.v, answers, stop)),
+        (musicStop(answers) !== stop || playsTheirMusic(c.v, answers, stop)) &&
+        (!cell || !asksBar(stop, answers) || cell.fits(c.v, c.closes)),
     );
   const strict = rank(false);
   if (complete(strict) || (answers.transport === "walk" && strict.length > 0)) return strict;
@@ -810,6 +818,16 @@ const musicLabel: Record<Answers["music"], string> = {
   "house-electronic": "house and electronic music",
   any: "music",
 };
+
+/** They asked for a pub or a DJ, and nowhere like that fits (L-025): say so, never pretend. */
+function barNote(stop: Stop, answers: Answers, venue: Venue, closes: number, ranked: Ranked[]): PlannedStop["note"] {
+  const cell = asksBar(stop, answers) ? stopCell(stop, answers) : null;
+  if (!cell || cell.fits(venue, closes) || ranked.some((c) => !c.spare && cell.fits(c.v, c.closes))) return undefined;
+  const what = asksPub(answers) ? "a pub" : "a bar with a DJ";
+  const got = gotInstead(stop, answers, venue);
+  if (got) return { line: `We couldn't find ${got} near here that's also ${what}, so this is the best fit without it.` };
+  return { line: `We couldn't find ${what} near here that fits your night, so this is the best fit instead.` };
+}
 
 /** They asked for a hidden gem or somewhere beautiful, and no stop of the night is one (L-020): say so, never pretend. */
 function roomNote(stop: Stop, answers: Answers, venue: Venue, ranked: Ranked[], before: Venue[]): PlannedStop["note"] {
@@ -1004,11 +1022,12 @@ function withoutChains(ranked: Ranked[], answers: Answers): Ranked[] {
 const looksAhead = 10; // picks weighed up at a stop, so a later stop can be what they asked for
 
 /** What a later stop can be asked to be, the ones asked for by name first (L-020, L-022). */
-type Ask = "lgbtq" | "rooftop" | "live" | "music" | "room";
+type Ask = "lgbtq" | "rooftop" | "live" | "bar" | "music" | "room";
 const asks: Record<Ask, { stop: (a: Answers) => Stop | null; has: (v: Venue, a: Answers, stop: Stop) => boolean }> = {
   lgbtq: { stop: (a) => activeStops(a).findLast((s) => wantsLgbtq(a, s)) ?? null, has: isLgbtq },
   rooftop: { stop: rooftopStop, has: (v) => Boolean(v.rooftop) },
   live: { stop: liveMusicStop, has: hasLiveMusic },
+  bar: { stop: (a) => (activeStops(a).includes("drinks") && asksBar("drinks", a) ? "drinks" : null), has: (v, a, stop) => stopCell(stop, a)?.fits(v, 0) ?? false },
   music: { stop: musicStop, has: playsTheirMusic },
   room: { stop: roomStop, has: (v, a) => roomVibes(a).some((vibe) => hasRoomVibe(v, vibe)) },
 };
@@ -1045,6 +1064,7 @@ function pickLookingAhead(
     lgbtq: (stop, n, next) => Boolean(lgbtqNote(stop, answers, n.v, next)),
     rooftop: (stop, n) => rooftopStop(answers) === stop && !n.v.rooftop,
     live: (stop, n, next) => Boolean(liveMusicNote(stop, answers, n.v, next)),
+    bar: (stop, n, next) => Boolean(barNote(stop, answers, n.v, n.closes, next)),
     music: (stop, n, next) => Boolean(musicNote(stop, answers, n.v, next)),
     room: (stop, n, next, been) => Boolean(roomNote(stop, answers, n.v, next, been)),
   };
@@ -1220,6 +1240,7 @@ export function buildPlan(answers: Answers, venues: Venue[], areas: Area[], toda
           rooftopNote(stop, answers, venues, areas, prev, earliest, weekday, tonight, ranked) ??
           liveMusicNote(stop, answers, pick.v, ranked) ??
           musicNote(stop, answers, pick.v, ranked) ??
+          barNote(stop, answers, pick.v, pick.closes, ranked) ??
           roomNote(stop, answers, pick.v, ranked, stops.flatMap((s) => (s.venue && s.stop !== "club" ? [s.venue] : []))) ??
           areaNote(answers, areas, pick.v, ranked)),
     });

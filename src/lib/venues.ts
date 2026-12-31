@@ -6,7 +6,7 @@ import { deadLinks } from "@/lib/data/dead-links";
 import { sampleVenues } from "@/lib/data/sample-venues";
 import { londonToday, weekdayOf } from "@/lib/format";
 import { instagramHandle } from "@/lib/instagram";
-import { cuisinePattern, impliedTags, isExtra, maxHopKm, nightOrder, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
+import { asksDj, asksPub, cuisinePattern, impliedTags, isExtra, maxHopKm, nightOrder, wantedMusic, wantedTags, type Answers, type Stop } from "@/lib/plan/answers";
 import { distanceKm, hasLiveMusic, isLgbtq, lgbtqWords, liveMusicStop, lookScore, musicStop, roomStop, rooftopStop, stopTypes, stopVenueType, wantsLgbtq, wideAreaKm } from "@/lib/plan/build";
 import { fitPoints, judgementFromFit, tagsFromFit, usingFit, type VenueFit } from "@/lib/plan/fit";
 import { fitCorrections, notForGuests } from "@/lib/data/fit-corrections";
@@ -135,7 +135,8 @@ function bestByFit(stop: Stop, type: VenueType, answers: Answers, limit: number)
   const room = roomStop(answers) === stop ? answers.vibes.filter((x) => x === "hidden" || x === "aesthetic") : [];
   const hasMust = (f: VenueFit) => {
     const tags = tagsFromFit(f);
-    return (music !== null && tags.music.includes(music)) || room.some((x) => tags.vibes.includes(x));
+    const bar = stop === "drinks" && (asksPub(answers) ? f.pub >= 2 : asksDj(answers) && (f.dancing >= 2 || tags.music.some((m) => m !== "live-jazz")));
+    return bar || (music !== null && tags.music.includes(music)) || room.some((x) => tags.vibes.includes(x));
   };
   return [...fits.values()]
     .filter((v) => {
