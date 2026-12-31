@@ -699,6 +699,28 @@
         "music": "chart-party"
       },
       "notes": "Electric Ballroom's hours are stored in two halves, and dinner has to be near enough to reach it."
+    },
+    {
+      "id": "l22-lgbtq-marylebone",
+      "round": "Fair picks, 31 Dec 2026",
+      "brief": "Date night, Marylebone, dinner and drinks, LGBTQ+, on foot, ££",
+      "answers": {
+        "date": "2027-02-04",
+        "start": "19:00",
+        "area": "marylebone",
+        "transport": "walk",
+        "group": "date",
+        "partySize": 2,
+        "cuisines": [],
+        "vibes": [
+          "lgbtq"
+        ],
+        "kind": "dinner-drinks",
+        "budget": 2,
+        "energy": "chilled",
+        "music": "any"
+      },
+      "notes": "City Of Quebec is the one LGBTQ+ bar here. Dinner has to be near enough to reach it."
     }
   ]
 }

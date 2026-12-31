@@ -16,7 +16,7 @@ import { curateNight, curationPending, savedCuration, sharedCuration } from "@/l
 import { clock, friendlyTime, londonToday, longDate } from "@/lib/format";
 import { budgetBand, decodeAnswers, encodeAnswers, slotStop, type Answers } from "@/lib/plan/answers";
 import { withBookings, type NightBooking } from "@/lib/plan/bookings";
-import { buildPlan, pinnedVenues, reasonShown, type Curated, type PlannedStop } from "@/lib/plan/build";
+import { buildPlan, pinnedVenues, realArea, reasonShown, type Curated, type PlannedStop } from "@/lib/plan/build";
 import { nightBlurb, nightShape, searchKey, whereLabel } from "@/lib/plan/describe";
 import { nightOver, startPassed } from "@/lib/plan/past";
 import { bookingsAt } from "@/lib/booking/links";
@@ -213,8 +213,9 @@ export default async function PlanResultPage(props: PageProps<"/plan/[id]">) {
         <section aria-label="Your night">
           {stillCurating && <CurationWatcher planKey={id} />}
           <PlanItinerary
-            blurb={plan.intro ?? nightBlurb(answers)}
-            plainBlurb={nightBlurb(answers)}
+            blurb={plan.intro ?? nightBlurb(answers, filledStops.map((s) => realArea(s.venue!, answers, listAreas())))}
+            // For any swap on the page, so every option's area counts.
+            plainBlurb={nightBlurb(answers, filledStops.flatMap((s) => [s.venue!, ...s.alternatives]).map((v) => realArea(v, answers, listAreas())))}
             admin={adminView}
             top={
               friendOnShare && (

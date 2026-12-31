@@ -223,6 +223,25 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** Join the halves when a venue is loaded (`wholeNights()` in `venues.ts`), so plans and the hours we show are both right. Strip clubs go in `notForGuests` (`fit-corrections.ts`): never suggested in a plan. Check new imports for them.
 - **Status:** Done 31 Dec, case `l21-chart-camden`. 5 of 60 ordinary nights changed, all to a club that's really open.
 
+### L-022 Variety never beats a better match, and the summary matches the venues
+- **Evidence:** 31 Dec, the 8 QA tests on the usual account and on a new one. The usual account got Wagamama ahead of SUSHISAMBA and Cahoots (no live music on a Tuesday) ahead of Ain't Nothin' But, because Claude was told to pass over places already suggested. The new account got Bella Italia in a "hidden-gem" summary, next to a line saying no hidden gem was found. LGBTQ+ check L3 said Marylebone has no LGBTQ+ bar; City Of Quebec is there, just out of reach of the dinner picked first.
+- **Rule:** Claude only chooses between venues that score within 5 points of the best (`worthPicking()` in `build.ts`). Variety is a choice between those, never a reason for a weaker match. A prompt can be ignored, so the shortlist enforces it.
+- **Rule:** No high-street chain is picked while anywhere else fits, except on a £ night. A chain priced at the budget level doesn't push out good places one level below.
+- **Rule:** The summary is checked against the venues picked: hidden gem, rooftop, live music, the day and the area (`guestIntro()` in `reasons.ts`). Our own line says where the night really is (`nightBlurb()`).
+- **Rule:** Earlier stops leave room for LGBTQ+, rooftop and live music too, as L-020 did for music, Hidden gem and Aesthetic.
+- **How:** Curation key `v9`. Nights already planned keep their picks (`storedRow()` in `curate.ts`).
+- **Tested on the live venues, 31 Dec:** 72 nights in 12 areas, 60 times each with a random pick from the shortlist. LGBTQ+ found on 67% (48% before), rooftop 83% (64%), live music 75% (63%). Chains: none, except O'Neill's on live music nights with nowhere else.
+- **Limits:** Not tried with Claude's own picks before release. A score is only as good as its data, and some prices are wrong (Côte, Flat Iron, Be At One).
+- **Status:** Built 31 Dec.
+
+### L-023 The area they chose counts for much more
+- **Evidence:** 31 Dec, preview of L-022. Test 3 (Mayfair, steak) always gave Beast in Marylebone. It scored 23.5 to The Guinea Grill's 15.3, and location was worth 3 points at most. The founder asked for location to count heavily.
+- **Rule:** A venue in the chosen neighbourhood (`inNeighbourhood()` in `build.ts`: its label, or within 0.5 km of the centre) scores 10 more, about two of their other answers. Of the venues that fit about as well as the best, only the ones in the neighbourhood are picked, when there are any.
+- **Rule:** Nearby can't rescue a venue that's wrong for the night: no extra points for one scored 0 for who's coming or the energy. Without this, Test 1 went back to Bar Remo.
+- **Tested on the live venues:** stops in the area by name went from 72% to 88% on 120 nights. L-022's figures didn't change.
+- **Limits:** less variety. Some nights now have one pick for a stop, with the rest as swaps. Labels are still wrong in places: Kadie's is in Swallow Street, Mayfair, but labelled Soho.
+- **Status:** Built 31 Dec.
+
 ## Venue corrections from testing
 
 What testers found out about real venues. Apply these as hand-set values (and blocked tags once L-004 allows it).

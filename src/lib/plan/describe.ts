@@ -27,6 +27,16 @@ export function searchKey(a: Answers): string {
   return JSON.stringify({ ...a, swaps: undefined, times: undefined, walkIns: undefined, extras: undefined, order: undefined, stays: undefined });
 }
 
+/** "in Soho" when every stop is, "in Clapham and Brixton", "just outside Marylebone, in Mayfair", or "in and around Mayfair" for more than two areas. */
+function whereWords(area: string, venueAreas: string[]): string {
+  const real = [...new Set(venueAreas)];
+  const asked = whereLabel(area);
+  if (!getArea(area) || real.every((slug) => slug === area)) return `in ${asked}`;
+  if (real.length > 2) return `in and around ${asked}`;
+  const names = real.map(whereLabel).join(" and ");
+  return real.includes(area) ? `in ${names}` : `just outside ${asked}, in ${names},`;
+}
+
 const energyWords: Record<Answers["energy"], string> = {
   chilled: "somewhere relaxed",
   buzzy: "a buzzy room",
@@ -36,9 +46,10 @@ const energyWords: Record<Answers["energy"], string> = {
 
 /**
  * The line under the heading when Claude hasn't written one (spec 13.1), e.g. "Italian
- * dinner and dancing in Soho this Friday, all within walking distance."
+ * dinner and dancing in Soho this Friday, all within walking distance." `venueAreas` is where
+ * the stops really are, so a night in Clapham isn't said to be in Brixton (L-022).
  */
-export function nightBlurb(a: Answers): string {
+export function nightBlurb(a: Answers, venueAreas: string[] = []): string {
   const parts: string[] = [];
   const stops = activeStops(a);
   if (stops.includes("dinner")) parts.push(a.cuisines.length ? `${cuisineLabel(a)} dinner` : "dinner");
@@ -50,5 +61,5 @@ export function nightBlurb(a: Answers): string {
   const name = nightName(a.date);
   const when = name === "tonight" ? name : weekdayNames.includes(name) ? `this ${name}` : `on ${name}`;
   const walk = a.transport === "walk" && nightOrder(a).length > 1 ? ", all within walking distance" : "";
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} in ${whereLabel(a.area)} ${when}${walk}.`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${whereWords(a.area, venueAreas)} ${when}${walk}.`;
 }
