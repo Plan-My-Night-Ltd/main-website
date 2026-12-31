@@ -253,6 +253,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** Stops start on the hour or half hour (`arriveAt()` in `build.ts`). Up to ten minutes over, the stop before ends sooner. Otherwise it runs on to the next half hour (`settle()`), so there's no gap. The guest's own booking time always wins.
 - **Rule:** The line on why we picked somewhere never repeats times or walks the page already shows.
 - **Rule:** A DJ isn't live music, and nor is drag or cabaret. Of 32 venues tagged both live music and dancing, most are real gig venues; four cabaret and drag venues were corrected.
+- **Tested:** 31 Dec, on invented bars with one made for each choice: Chilled, Buzzy, Pub, DJ, Live music, Hidden gem and Aesthetic each led to their own bar on 1,080 of 1,080 nights (three budgets, five groups). At £££, Buzzy leads to a bar with a DJ or a rooftop, by the 7.2 grid. Three cases and a Pub and DJ check added to the recommendation test.
 - **Status:** On a branch, not live. The recommendation test on the live venues still has to be run before it goes live.
 
 ## Venue corrections from testing

@@ -79,6 +79,13 @@ function vibeOk(a: Answers, stops: PlannedStop[]): [string, boolean][] {
   if (a.vibes.includes("rooftop")) out.push(["vibe: rooftop", venues.some((v) => v.rooftop)]);
   if (a.vibes.includes("hidden")) out.push(["vibe: hidden gem", venues.some((v) => v.vibeTags.includes("hidden"))]);
   if (a.vibes.includes("aesthetic")) out.push(["vibe: aesthetic", venues.some((v) => v.vibeTags.includes("aesthetic") || v.vibeTags.includes("glamorous"))]);
+  // Asked for by name, they need the kind of bar they said (L-025): stopCell() knows both.
+  for (const vibe of ["pub", "dj"] as const) {
+    if (!a.vibes.includes(vibe)) continue;
+    const s = stops.find((x) => x.stop === "drinks" && x.venue);
+    const cell = stopCell("drinks", a);
+    if (s && cell) out.push([`vibe: ${vibe}`, cell.fits(s.venue!, s.closes ?? 0)]);
+  }
   if (a.vibes.includes("live-music")) {
     const drinks = stops.find((s) => s.stop === "drinks")?.venue;
     out.push(["vibe: live music", Boolean(drinks && (drinks.vibeTags.includes("live-music") || drinks.musicTags.includes("live-jazz")))]);

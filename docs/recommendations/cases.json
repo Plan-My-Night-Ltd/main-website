@@ -721,6 +721,72 @@
         "music": "any"
       },
       "notes": "City Of Quebec is the one LGBTQ+ bar here. Dinner has to be near enough to reach it."
+    },
+    {
+      "id": "l25-dj-shoreditch",
+      "round": "Mood choices, 31 Dec 2026",
+      "brief": "Friends, Shoreditch, dinner and drinks, Buzzy, DJ, ££",
+      "answers": {
+        "date": "2027-02-05",
+        "start": "19:30",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "budget": 2,
+        "music": "any",
+        "area": "shoreditch",
+        "kind": "dinner-drinks",
+        "energy": "buzzy",
+        "vibes": [
+          "dj"
+        ]
+      },
+      "notes": "A bar with a DJ, which isn't live music."
+    },
+    {
+      "id": "l25-pub-islington",
+      "round": "Mood choices, 31 Dec 2026",
+      "brief": "Friends, Islington, dinner and drinks, Chilled, Pub, ££",
+      "answers": {
+        "date": "2027-02-05",
+        "start": "19:30",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "budget": 2,
+        "music": "any",
+        "area": "islington",
+        "kind": "dinner-drinks",
+        "energy": "chilled",
+        "vibes": [
+          "pub"
+        ]
+      },
+      "notes": "A proper pub for the drinks. Dinner is a restaurant."
+    },
+    {
+      "id": "l25-full-buzzy-rnb",
+      "round": "Mood choices, 31 Dec 2026",
+      "brief": "Friends, Soho, full night, Buzzy, DJ, R&B and hip-hop, ££",
+      "answers": {
+        "date": "2027-02-05",
+        "start": "19:30",
+        "transport": "walk",
+        "group": "friends",
+        "partySize": 4,
+        "cuisines": [],
+        "budget": 2,
+        "music": "rnb-hiphop",
+        "area": "soho",
+        "kind": "full",
+        "energy": "buzzy",
+        "vibes": [
+          "dj"
+        ]
+      },
+      "notes": "Dancing comes from the kind of night now, so the music question has to reach the club."
     }
   ]
 }
