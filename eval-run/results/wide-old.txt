@@ -50,4 +50,4 @@
  "restaurant live-jazz £4": 2,
  "restaurant pop-throwbacks £2": 2
 }
-240 nights 0 failed
+300 nights 0 failed

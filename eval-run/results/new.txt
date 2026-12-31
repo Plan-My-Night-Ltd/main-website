@@ -26,7 +26,7 @@ qa1-t3  Celebration (8), Mayfair, steak, top budget, house music  (founder: 5/10
   Drinks   The Nest [fitzrovia] £3, Cocktail Bar/Roof Deck
            or: Quaglino's, Connaught Bar, Disrepute, Lobby Bar
   Dancing  Maddox Club [carnaby] £3, Night Club/Restaurant
-           or: Cirque le Soir, The Box Soho, The Cuckoo Club, No.41
+           or: Kadie’s, Cirque le Soir, The Box Soho, The Cuckoo Club
   37 of 37 checks pass
 
 qa1-t4  Work drinks (10), Covent Garden, pub  (founder: 7/10)
@@ -85,9 +85,10 @@ qa1-t8  Friends (5), Brixton, Latin American, chart music  (founder: 4/10)
     ✗ in our data: Dogstar
 
 grid-dancing-b1  Friends, Shoreditch, drinks only, Dancing, £ — a late DJ bar
-  Drinks   The Macbeth [shoreditch] £1, Rock Club/Pub
-           or: The Griffin, Birdcage, Prince Arthur, Old Street Tavern
-  7 of 7 checks pass
+  Drinks   The Horse & Groom [shoreditch] £1, Pub
+           or: Flight Club Shoreditch
+  6 of 7 checks pass
+    ✗ 2+ alternatives (1)
 
 grid-dancing-b4  Friends of 6, Shoreditch, full night, Dancing, ££££ — drinks at a buzzy bar, then a proper club
   Dinner   Flat Iron Shoreditch [shoreditch] £4, Steakhouse
@@ -95,7 +96,7 @@ grid-dancing-b4  Friends of 6, Shoreditch, full night, Dancing, ££££ — dri
   Drinks   Old Street Records [shoreditch] £3, Lounge
            or: Ballie Ballerson, The Cocktail Club, Be At One, Simmons Bar
   Dancing  Concrete [shoreditch] price unknown, Night Club
-           or: Q Shoreditch, Trafik
+           or: Q Shoreditch, On The Rocks, Trafik, Avalon
   25 of 25 checks pass
 
 grid-chilled-b3  Date night, Mayfair, drinks only, Chilled, £££ — a hotel or rooftop cocktail bar
@@ -143,7 +144,7 @@ d53-club-11pm  Friends, Soho, drinks and dancing from 11pm, £££
   Drinks   The Nest [fitzrovia] £3, Cocktail Bar/Roof Deck
            or: Be At One
   Dancing  Cirque le Soir [carnaby] £3, Night Club
-           or: Maddox Club, No.41
+           or: Maddox Club, Tape London, No.41, Roxx Club
   16 of 18 checks pass
     ✗ 2+ alternatives (1)
     ✗ swaps aren't chains (Be At One)
@@ -159,7 +160,7 @@ chat1-pub-before-club  Friends, Mayfair, drinks and dancing, ££££, then "add
   Pub      Ain't Nothin But...The Blues Bar [carnaby] £2, Jazz and Blues Venue/Pub
            or: The George, Argyll Arms, The Clachan, The Phoenix
   Dancing  Cirque le Soir [carnaby] £3, Night Club
-           or: Maddox Club, The Box Soho, Wyld, Thirst Bar
+           or: Maddox Club, Tape London, Kadie’s, The Box Soho
   18 of 20 checks pass
     ✗ 2+ alternatives (1)
     ✗ swaps aren't chains (Be At One)
@@ -179,7 +180,7 @@ l20-house-soho  Friends, Soho, drinks and dancing, house, by Tube, £££
   Drinks   The Nest [fitzrovia] £3, Cocktail Bar/Roof Deck
            or: The Lucky Pig Cocktail Bar, Burlock, Bunga90, Be At One
   Dancing  Maddox Club [carnaby] £3, Night Club/Restaurant
-           or: Cirque le Soir, The Box Soho, Thirst Bar, Wyld
+           or: Kadie’s, The Edition Basement
   18 of 18 checks pass
 
 l20-chart-clapham  Friends, Clapham, full night, chart and party, on foot, £
@@ -188,7 +189,7 @@ l20-chart-clapham  Friends, Clapham, full night, chart and party, on foot, £
   Drinks   No 32 The Old Town [clapham] £1, Pub/Restaurant
            or: The Alexandra, The Pig's Head, The Rose and Crown, Off With His Head
   Dancing  O'Neill's [clapham] price unknown, Irish Pub
-           or: No 32 The Old Town, Off With His Head, The Belle Vue
+           or: No 32 The Old Town, The Alexandra, Off With His Head, The Belle Vue
   23 of 24 checks pass
     ✗ right kind of venue (7.2) (wanted a lively bar)
 
@@ -221,8 +222,8 @@ l20-rooftop-aesthetic  Celebration, Shoreditch, dinner and drinks, Rooftop and A
 By check, across all cases:
     4/11  founder's pick offered
     5/11  founder's pick in our data
+   34/48  2+ alternatives
      5/7  music
-   35/48  2+ alternatives
    27/34  right kind of venue (7.2)
    20/23  leg time
    31/35  swaps aren't chains
@@ -241,4 +242,4 @@ By check, across all cases:
      1/1  added stop is what they asked for
      1/1  added stop is on the way
 
-Overall: 418 of 461 checks pass (91%) across 25 cases.
+Overall: 417 of 461 checks pass (90%) across 25 cases.
