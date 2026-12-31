@@ -53,7 +53,7 @@ import { holidayOn } from "@/lib/plan/holidays";
 import { hasPassed, londonNow, minutesUntil, nightOver, startPassed } from "@/lib/plan/past";
 import { moveSavedNight } from "@/lib/plan/saved";
 import type { Venue, VenueType } from "@/lib/types";
-import { findVenuesByName, getArea, getVenue, listAreas, nearbyVenues, planCandidates } from "@/lib/venues";
+import { findVenuesByName, getArea, getVenue, listAreas, nearbyVenues, planCandidates, shownAreas } from "@/lib/venues";
 
 // The chat on the plan page, before the night and during it. The guest asks for anything
 // ("somewhere cheaper for drinks", "add a pub before the club", "this place is full") and
@@ -235,7 +235,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
 ];
 
 function systemPrompt(): string {
-  const areas = listAreas()
+  const areas = shownAreas()
     .map((a) => `${a.slug} (${a.name})`)
     .join(", ");
   return `You're the Plan My Nights concierge: the friend who knows London's restaurants, bars and clubs and sorts things out. You're talking to a guest on the page showing their night out. They might be planning it, tweaking it a week later, or out right now with a drink in hand. Whatever they ask, find a way to help and get it done.

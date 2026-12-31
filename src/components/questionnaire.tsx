@@ -7,6 +7,7 @@ import { prepareNight } from "@/app/plan/actions";
 import { logEvent } from "@/lib/events";
 import { usePlanLoader } from "@/components/plan-loader";
 import { button } from "@/components/ui";
+import { formAreaCount } from "@/lib/data/areas";
 import {
   budgetBandsFor,
   cuisineOptions,
@@ -39,7 +40,7 @@ type AreaOption = { slug: string; name: string };
 type Props = {
   dateOptions: DateOption[]; // Tonight first
   now: Now; // London time when the page was made; the form keeps it ticking
-  areas: AreaOption[]; // launch areas first
+  areas: AreaOption[]; // most popular first
   initial: Partial<Answers>;
 };
 
@@ -97,6 +98,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
   const tooLateTonight = !anyStartLeft(dateOptions[0].value, now);
   const [passed, setPassed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [allAreas, setAllAreas] = useState(false); // "See all areas" on the first screen
   // Which limit was just hit ("vibes" or "cuisines"), to show "Pick up to two" for a moment.
   const [limitHit, setLimitHit] = useState<"vibes" | "cuisines" | null>(null);
   useEffect(() => {
@@ -248,13 +250,18 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
               />
             </Options>
             <p className="mt-10 mb-4 text-sm text-ash">Or choose an area</p>
-            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-              {areas.map((ar) => (
+            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+              {areas.filter((ar, i) => allAreas || i < formAreaCount || ar.slug === a.area).map((ar) => (
                 <li key={ar.slug}>
                   <AreaChoice area={ar} selected={a.area === ar.slug} onClick={() => update({ area: ar.slug })} />
                 </li>
               ))}
             </ul>
+            {!allAreas && (
+              <button type="button" onClick={() => setAllAreas(true)} className="mt-4 py-3 text-sm text-white/75 underline underline-offset-8 hover:text-white">
+                See all {areas.length} areas
+              </button>
+            )}
           </Question>
         )}
 
@@ -362,7 +369,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
         )}
 
         {step === "budget" && a.kind && (
-          <Question title="What would you like to spend?" hint="Per person, all in: food, drinks and entry.">
+          <Question title="What would you like to spend?" hint="Per person, for the whole night.">
             <Options>
               {budgetBandsFor(a.kind, start).map((b) => (
                 <Option

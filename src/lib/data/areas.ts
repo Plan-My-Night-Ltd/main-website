@@ -249,20 +249,49 @@ export const areas: Area[] = [
   },
 ];
 
-/** The busiest tourist areas, shown first wherever neighbourhoods are listed. */
-export const launchAreaSlugs = ["soho", "mayfair", "covent-garden", "shoreditch", "south-bank"];
-
-/** The neighbourhoods offered on the form's first screen: popular Zone 1 nights out, most asked for first. */
-export const formAreaSlugs = [
+/**
+ * The areas on the site, in the order they're shown everywhere: where Londoners and visitors go
+ * most to eat, drink and dance. From the Greater London Authority's night-time footfall (2023),
+ * then Time Out's best restaurants and clubs and the UK's Top 50 Cocktail Bars (all 2026).
+ * Areas with fewer than 50 venues are left out (Wapping and Hampstead). They stay in `areas`,
+ * so nights already planned there, and the venues themselves, still work.
+ */
+export const shownAreaSlugs = [
   "soho",
-  "mayfair",
-  "covent-garden",
   "shoreditch",
-  "marylebone",
-  "fitzrovia",
-  "south-bank",
+  "covent-garden",
+  "mayfair",
+  "camden",
+  "borough",
   "kings-cross",
+  "brixton",
+  "south-bank",
+  "islington",
+  "dalston",
+  "carnaby",
+  "fitzrovia",
+  "peckham",
+  "clapham",
+  "notting-hill",
+  "hackney",
+  "marylebone",
+  "clerkenwell",
+  "bankside",
+  "bermondsey",
+  "bethnal-green",
+  "kensington",
+  "chelsea",
+  "victoria",
+  "hammersmith",
+  "fulham",
+  "stoke-newington",
 ];
+
+/** How many the form's first screen shows before "See all". */
+export const formAreaCount = 10;
+
+/** What the venue import covers when it isn't told which areas (scripts/import-venues.mts). */
+export const launchAreaSlugs = ["soho", "mayfair", "covent-garden", "shoreditch", "south-bank"];
 
 export const regionLabel = {
   central: "Central",

@@ -103,25 +103,25 @@ export const maxPartySize = 20;
 // ---------- Options shown in the questionnaire ----------
 
 export const transportOptions: { value: Transport; label: string; hint: string }[] = [
-  { value: "walk", label: "Walk", hint: "About 12 minutes at most between stops" },
+  { value: "walk", label: "Walk", hint: "Every stop a short walk from the last" },
   { value: "tube", label: "Tube", hint: "A stop or two between places" },
-  { value: "cab", label: "Cab", hint: "Up to about 15 minutes between stops" },
+  { value: "cab", label: "Cab", hint: "Distance doesn't matter" },
 ];
 
 export const groupOptions: { value: Group; label: string; hint: string }[] = [
-  { value: "date", label: "Date night", hint: "First date or fiftieth" },
-  { value: "friends", label: "Friends", hint: "A quiet catch-up or a big one" },
-  { value: "celebration", label: "Celebration", hint: "Birthdays, anniversaries, good news" },
+  { value: "date", label: "Date night", hint: "First date or keeping the flame alive" },
+  { value: "friends", label: "Friends", hint: "Catching up or going all out" },
+  { value: "celebration", label: "Celebration", hint: "Birthdays, anniversaries, big news" },
   { value: "work", label: "Work", hint: "Team drinks, clients, leaving dos" },
-  { value: "solo", label: "Just me", hint: "Places that are easy on your own" },
+  { value: "solo", label: "Just me", hint: "Bar seats and good company" },
 ];
 
 export const kindOptions: { value: Kind; label: string; hint: string; stops: Stop[] }[] = [
-  { value: "dinner", label: "Just dinner", hint: "One good table, no rush", stops: ["dinner"] },
+  { value: "dinner", label: "Just dinner", hint: "One great table", stops: ["dinner"] },
   { value: "drinks", label: "Drinks only", hint: "A bar worth the trip", stops: ["drinks"] },
   { value: "dinner-drinks", label: "Dinner and drinks", hint: "Dinner, then a bar nearby", stops: ["dinner", "drinks"] },
   { value: "drinks-dancing", label: "Drinks and dancing", hint: "A bar, then a dance floor", stops: ["drinks", "club"] },
-  { value: "full", label: "Full night out", hint: "All three, in that order", stops: ["dinner", "drinks", "club"] },
+  { value: "full", label: "Full night out", hint: "Dinner, drinks, then dancing", stops: ["dinner", "drinks", "club"] },
 ];
 
 // The form asks Chilled or Buzzy: the kind of night already says whether there's dancing, and a

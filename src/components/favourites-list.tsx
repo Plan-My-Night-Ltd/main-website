@@ -8,8 +8,8 @@ import { browserSupabase } from "@/lib/supabase/client";
 
 export type FavouriteItem = { slug: string; name: string; line: string };
 
-// The Favourites page: a tile for each saved place, its photo over a soft blue. Un-hearting a venue takes it off the list (it stays until the
-// page is left, so a mistaken tap can be undone).
+// The Favourites page: a tile for each saved place, in the same blue as the plan's tiles. Un-hearting a venue takes it off the
+// list (it stays until the page is left, so a mistaken tap can be undone).
 export function FavouritesList({ items }: { items: FavouriteItem[] }) {
   const [saved, setSaved] = useState(() => new Set(items.map((i) => i.slug)));
 
@@ -36,7 +36,7 @@ export function FavouritesList({ items }: { items: FavouriteItem[] }) {
       {items.map((item) => (
         <li
           key={item.slug}
-          className={`group relative flex flex-col overflow-hidden rounded-2xl bg-sky text-black transition-opacity ${saved.has(item.slug) ? "" : "opacity-45"}`}
+          className={`group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-raised transition-opacity ${saved.has(item.slug) ? "" : "opacity-45"}`}
         >
           <VenuePhoto slug={item.slug} variant="tile" />
           <div className="flex-1 p-4">
@@ -44,7 +44,7 @@ export function FavouritesList({ items }: { items: FavouriteItem[] }) {
             <Link href={`/venues/${item.slug}`} className="font-display text-lg leading-snug underline-offset-4 group-hover:underline after:absolute after:inset-0 sm:text-xl">
               {item.name}
             </Link>
-            <span className="mt-1 block text-sm leading-snug text-ash-deep">{item.line}</span>
+            <span className="mt-1 block text-sm leading-snug text-ash">{item.line}</span>
           </div>
           <div className="absolute top-2.5 right-2.5 z-10">
             <HeartButton name={item.name} saved={saved.has(item.slug)} onToggle={() => toggle(item.slug)} signedIn loginHref="/signup" />

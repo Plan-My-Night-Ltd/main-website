@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AreaTile } from "@/components/area-tile";
 import { regionLabel } from "@/lib/data/areas";
-import { listAreas, venueCountsByArea } from "@/lib/venues";
+import { shownAreas, venueCountsByArea } from "@/lib/venues";
 
 export const metadata: Metadata = {
   title: "London areas for a night out",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export const revalidate = 3600;
 
 export default async function AreasPage() {
-  const areas = listAreas();
+  const areas = shownAreas();
   const counts = await venueCountsByArea();
   return (
     <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-8 sm:pt-24">

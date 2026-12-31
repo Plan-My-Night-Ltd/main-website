@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { setBooked, sharePathFor } from "@/app/plan/actions";
@@ -10,7 +11,7 @@ import { OutboundLink } from "@/components/outbound-link";
 import { ChangeNightButton, chatSuggestions } from "@/components/plan-ask";
 import { askChat } from "@/components/plan-chat";
 import { SavePlan } from "@/components/save-plan";
-import { iconGlass } from "@/components/logo";
+import globe from "@/components/logo-globe.webp";
 import { DoneLabel, InstagramButton, OwnPlaceCard, StopCard, SwapTiles } from "@/components/stop-card";
 import { button } from "@/components/ui";
 import { VenueSheet, type SheetVenue } from "@/components/venue-sheet";
@@ -475,7 +476,7 @@ export function PlanItinerary({
     <>
       {/* 1–5: date, heading, blurb, saved, progress (spec 13.3). */}
       <header className="pt-10 sm:pt-16">
-        {allSet && <AllSetGlass />}
+        {allSet && <AllSetMark />}
         <p className={`text-xs tracking-[0.3em] ${allSet ? "mt-5 text-gold" : "text-ash"}`}>{longDate(init.answers.date).toUpperCase()}</p>
         <h1 className={`mt-3 text-title font-light ${gold}`}>{allSet ? `You're all set for ${day}` : "Your night is planned"}</h1>
         {allSet ? (
@@ -893,14 +894,9 @@ function Progress() {
   );
 }
 
-/** The All set mark: the logo's glass on its own, as on the phone icon, in gold. */
-function AllSetGlass() {
-  return (
-    <svg viewBox="16 20 68 63" aria-hidden className="h-14 w-auto text-gold" fill="currentColor">
-      <path fillRule="evenodd" d={iconGlass} />
-      <circle cx="50" cy="34" r="5.4" />
-    </svg>
-  );
+/** The All set mark: the symbol from the main logo, the glass in front of the globe. */
+function AllSetMark() {
+  return <Image src={globe} alt="" sizes="80px" className="-ml-1 size-20" />;
 }
 
 // "Did you book it?" (spec 13.4): the booking button opens the venue's page in a new

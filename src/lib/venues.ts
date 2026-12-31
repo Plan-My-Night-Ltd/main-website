@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { isBookingPlatform } from "@/lib/booking/platforms";
-import { areas } from "@/lib/data/areas";
+import { areas, shownAreaSlugs } from "@/lib/data/areas";
 import { closedVenues } from "@/lib/data/closed-venues";
 import { deadLinks } from "@/lib/data/dead-links";
 import { sampleVenues } from "@/lib/data/sample-venues";
@@ -20,8 +20,14 @@ import type { Area, OpeningPeriod, Venue, VenueJudgement, VenueType } from "@/li
 
 export const usingSampleData = !authConfigured;
 
+/** Every area a venue or an older night can be in. For lists guests see, use shownAreas(). */
 export function listAreas(): Area[] {
   return areas;
+}
+
+/** The areas on the site, most popular first. */
+export function shownAreas(): Area[] {
+  return shownAreaSlugs.map((slug) => areas.find((a) => a.slug === slug)!);
 }
 
 export function getArea(slug: string): Area | undefined {

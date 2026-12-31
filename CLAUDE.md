@@ -37,7 +37,8 @@ These scripts cost money or write to the live database. Never run them without b
 | Sign-up and sign-in | `src/components/auth-form.tsx`, `src/app/auth/callback/route.ts` |
 | Colours, type sizes, phone nav height | `src/app/globals.css` |
 | Button styles | `src/components/ui.ts` |
-| Logo | `src/components/logo.tsx` (header, footer, plan link preview); `src/app/icon.svg`, `favicon.ico` and `apple-icon.png` (browser tab, phone home screen) |
+| Areas on the site and their order | `src/lib/data/areas.ts` (`shownAreaSlugs`) |
+| Logo | `src/components/logo.tsx` (header, footer, plan link preview); `src/components/logo-globe.webp` (All set); `src/app/icon.svg`, `favicon.ico` and `apple-icon.png` (browser tab, phone home screen) |
 | Admin area | `src/app/control-center/` |
 | Database | `supabase/migrations/` (add a new file; never edit an old one) |
 | Monthly venue import | `.github/workflows/venue-import.yml` |
