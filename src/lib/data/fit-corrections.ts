@@ -8,6 +8,11 @@ export const fitCorrections: Record<string, Partial<VenueFit>> = {
   "the-coburg-bar": { bookings: "walk-in" },
   "the-williams-ale-and-cider-house": { chain: true, hidden: 0 },
   "the-porterhouse": { live_music: 1 }, // not on most nights
+  // Drag, cabaret or burlesque, not live music (checked 31 Dec with the DJ vibe, L-025).
+  "the-black-cap": { live_music: 1 },
+  "the-box-soho": { live_music: 1 },
+  "the-divine": { live_music: 1 },
+  "two-brewers": { live_music: 1 },
 };
 
 // Places most guests can't walk into or book (members' clubs, hotel guests' lounges), or

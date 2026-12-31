@@ -249,20 +249,65 @@ export const areas: Area[] = [
   },
 ];
 
-/** The busiest tourist areas, shown first wherever neighbourhoods are listed. */
-export const launchAreaSlugs = ["soho", "mayfair", "covent-garden", "shoreditch", "south-bank"];
-
-/** The neighbourhoods offered on the form's first screen: popular Zone 1 nights out, most asked for first. */
-export const formAreaSlugs = [
+/** The areas shown first, on the form and everywhere else, in the founder's order. */
+const firstAreaSlugs = [
   "soho",
-  "mayfair",
   "covent-garden",
+  "mayfair",
+  "clapham",
+  "notting-hill",
+  "chelsea",
   "shoreditch",
-  "marylebone",
-  "fitzrovia",
-  "south-bank",
   "kings-cross",
+  "brixton",
+  "camden",
+  "islington",
 ];
+
+/**
+ * Every area on the site, in the order they're shown. After the first ones, it's where Londoners
+ * and visitors go most to eat, drink and dance: the Greater London Authority's night-time footfall
+ * (2023), then Time Out's best restaurants and clubs and the UK's Top 50 Cocktail Bars (all 2026).
+ * Areas with fewer than 50 venues are left out (Wapping and Hampstead). They stay in `areas`,
+ * so nights already planned there, and the venues themselves, still work.
+ */
+export const shownAreaSlugs = [
+  ...firstAreaSlugs,
+  "borough",
+  "south-bank",
+  "dalston",
+  "fitzrovia",
+  "peckham",
+  "hackney",
+  "marylebone",
+  "clerkenwell",
+  "bankside",
+  "bermondsey",
+  "bethnal-green",
+  "kensington",
+  "victoria",
+  "hammersmith",
+  "fulham",
+  "stoke-newington",
+];
+
+/** How many the form's first screen shows before "See all". */
+export const formAreaCount = firstAreaSlugs.length;
+
+/**
+ * Areas shown as part of another one. The database keeps its own label (the import still uses it);
+ * guests see the bigger area. Nights planned under the old name keep working.
+ */
+const partOf: Record<string, string> = { carnaby: "soho" };
+
+/** The area a venue is shown in: "soho" for a venue labelled "carnaby". */
+export const shownArea = (slug: string): string => partOf[slug] ?? slug;
+
+/** Every database label an area covers: "soho" and "carnaby" for "soho". */
+export const labelsIn = (slug: string): string[] => [slug, ...Object.keys(partOf).filter((p) => partOf[p] === slug)];
+
+/** What the venue import covers when it isn't told which areas (scripts/import-venues.mts). */
+export const launchAreaSlugs = ["soho", "mayfair", "covent-garden", "shoreditch", "south-bank"];
 
 export const regionLabel = {
   central: "Central",

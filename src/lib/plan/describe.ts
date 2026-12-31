@@ -1,5 +1,5 @@
-import { regionLabel } from "@/lib/data/areas";
-import { activeStops, cuisineLabel, nightOrder, slotStop, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
+import { regionLabel, shownArea } from "@/lib/data/areas";
+import { activeStops, asksPub, cuisineLabel, nightOrder, slotStop, stopLabel, type Answers, type Stop } from "@/lib/plan/answers";
 import { nightName, weekdayNames } from "@/lib/format";
 import type { Region } from "@/lib/types";
 import { getArea } from "@/lib/venues";
@@ -8,7 +8,7 @@ import { getArea } from "@/lib/venues";
 export function whereLabel(area: string): string {
   if (area === "anywhere") return "London";
   if (area.startsWith("region:")) return `${regionLabel[area.slice("region:".length) as Region]} London`;
-  return getArea(area)?.name ?? "London";
+  return getArea(shownArea(area))?.name ?? "London";
 }
 
 /** "Dinner, drinks and dancing" for the stops chosen. */
@@ -28,7 +28,8 @@ export function searchKey(a: Answers): string {
 }
 
 /** "in Soho" when every stop is, "in Clapham and Brixton", "just outside Marylebone, in Mayfair", or "in and around Mayfair" for more than two areas. */
-function whereWords(area: string, venueAreas: string[]): string {
+function whereWords(answer: string, venueAreas: string[]): string {
+  const area = shownArea(answer);
   const real = [...new Set(venueAreas)];
   const asked = whereLabel(area);
   if (!getArea(area) || real.every((slug) => slug === area)) return `in ${asked}`;
@@ -53,9 +54,9 @@ export function nightBlurb(a: Answers, venueAreas: string[] = []): string {
   const parts: string[] = [];
   const stops = activeStops(a);
   if (stops.includes("dinner")) parts.push(a.cuisines.length ? `${cuisineLabel(a)} dinner` : "dinner");
-  if (stops.includes("drinks")) parts.push(a.energy === "pub" ? "proper pubs" : "drinks");
+  if (stops.includes("drinks")) parts.push(asksPub(a) ? "proper pubs" : "drinks");
   if (stops.includes("club") || a.energy === "dancing") parts.push("dancing");
-  else if (a.energy !== "pub") parts.push(energyWords[a.energy]);
+  else if (!asksPub(a)) parts.push(energyWords[a.energy]);
   const what = [...new Set(parts)];
   const list = what.length > 1 ? `${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}` : what[0];
   const name = nightName(a.date);

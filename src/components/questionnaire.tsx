@@ -7,6 +7,7 @@ import { prepareNight } from "@/app/plan/actions";
 import { logEvent } from "@/lib/events";
 import { usePlanLoader } from "@/components/plan-loader";
 import { button } from "@/components/ui";
+import { formAreaCount } from "@/lib/data/areas";
 import {
   budgetBandsFor,
   cuisineOptions,
@@ -22,7 +23,7 @@ import {
   needsMusic,
   stopsFor,
   transportOptions,
-  vibeOptions,
+  vibeOptionsFor,
   type Answers,
   type Cuisine,
   type Kind,
@@ -39,7 +40,7 @@ type AreaOption = { slug: string; name: string };
 type Props = {
   dateOptions: DateOption[]; // Tonight first
   now: Now; // London time when the page was made; the form keeps it ticking
-  areas: AreaOption[]; // launch areas first
+  areas: AreaOption[]; // most popular first
   initial: Partial<Answers>;
 };
 
@@ -52,6 +53,12 @@ const whenStep = 1; // where "when" comes in stepsFor()
 function stepsFor(a: Partial<Answers>): StepId[] {
   const details = !a.kind || needsCuisine(a) || !a.energy || needsMusic(a);
   return ["where", "when", "who", "kind", "budget", "mood", ...(details ? (["details"] as const) : [])];
+}
+
+/** A night planned when Pub and Dancing were energies, in the words the form uses now (L-025). */
+function asAsked(initial: Partial<Answers>): Partial<Answers> {
+  if (initial.energy === "pub") return { ...initial, energy: "chilled", vibes: [...new Set([...(initial.vibes ?? []).slice(0, maxVibes - 1), "pub" as const])] };
+  return initial.energy === "dancing" ? { ...initial, energy: "buzzy" } : initial;
 }
 
 export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Props) {
@@ -73,7 +80,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
       vibes: [],
       cuisines: [],
       music: "any",
-      ...initial,
+      ...asAsked(initial),
     };
   });
   const [stepIndex, setStepIndex] = useState(0);
@@ -91,6 +98,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
   const tooLateTonight = !anyStartLeft(dateOptions[0].value, now);
   const [passed, setPassed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [allAreas, setAllAreas] = useState(false); // "See all areas" on the first screen
   // Which limit was just hit ("vibes" or "cuisines"), to show "Pick up to two" for a moment.
   const [limitHit, setLimitHit] = useState<"vibes" | "cuisines" | null>(null);
   useEffect(() => {
@@ -122,15 +130,15 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
   }
 
   // A new kind of night clears answers it no longer offers: the budget bands mean
-  // something different, and Dancing or Pub may not be on the list any more.
+  // something different, and a pub or a DJ needs drinks in the night.
   function chooseKind(kind: Kind) {
     if (kind === a.kind) return;
-    const energyStays = a.energy && energyOptionsFor(kind, start).some((e) => e.value === a.energy);
+    const offered = vibeOptionsFor(kind, start).map((v) => v.value);
     update({
       kind,
       budget: undefined,
-      energy: energyStays ? a.energy : undefined,
-      music: energyStays ? a.music : "any",
+      vibes: (a.vibes ?? []).filter((v) => offered.includes(v)),
+      music: needsMusic({ kind }) ? a.music : "any",
     });
   }
 
@@ -232,22 +240,34 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
 
       <div className="mt-12 sm:mt-16" key={step}>
         {step === "where" && (
-          <Question title="Where in London?" hint="Pick an area and we'll plan the night around it.">
+          <Question title="Where in London?" hint="We'll keep the whole night around there.">
             <Options>
               <Option
                 label="Anywhere central"
-                hint="Soho, Mayfair, Covent Garden and around"
+                hint="Soho, Mayfair, Covent Garden, wherever fits best"
                 selected={a.area === "region:central"}
                 onClick={() => update({ area: "region:central" })}
               />
             </Options>
             <p className="mt-10 mb-4 text-sm text-ash">Or choose an area</p>
             <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-              {areas.map((ar) => (
+              {areas.filter((ar, i) => allAreas || i < formAreaCount || ar.slug === a.area).map((ar) => (
                 <li key={ar.slug}>
                   <AreaChoice area={ar} selected={a.area === ar.slug} onClick={() => update({ area: ar.slug })} />
                 </li>
               ))}
+              {/* Fills the last space in the grid. */}
+              {!allAreas && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setAllAreas(true)}
+                    className="flex size-full min-h-24 items-center justify-center rounded-2xl border border-line bg-raised p-3 text-[0.9375rem] transition-colors hover:border-white/60 sm:text-base"
+                  >
+                    See all {areas.length} areas
+                  </button>
+                </li>
+              )}
             </ul>
           </Question>
         )}
@@ -385,15 +405,15 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
                       selected={a.energy === e.value}
                       // An odd one out at the end takes the full row.
                       className={all.length % 2 === 1 && i === all.length - 1 ? "col-span-2" : ""}
-                      onClick={() => update({ energy: e.value, music: e.value === "dancing" ? a.music : "any" })}
+                      onClick={() => update({ energy: e.value })}
                     />
                   ))}
                 </div>
               </>
             )}
-            <SubQuestion title="Vibe" hint="Optional. Pick up to two.">
+            <SubQuestion title="Vibe" hint="Up to two, or skip it.">
               <Choices>
-                {vibeOptions.map((v) => (
+                {vibeOptionsFor(kind, start).map((v) => (
                   <Chip key={v.value} selected={a.vibes?.includes(v.value) ?? false} onClick={() => toggleVibe(v.value)}>
                     {v.label}
                   </Chip>
@@ -409,7 +429,7 @@ export function Questionnaire({ dateOptions, now: openedAt, areas, initial }: Pr
             {needsCuisine(a) && (
               <>
                 <h3 className="text-xl font-light">What are you craving?</h3>
-                <p className="mt-2 text-sm text-ash">Pick up to three.</p>
+                <p className="mt-2 text-sm text-ash">Up to three, or leave it to us.</p>
                 <div className="mt-5">
                   <Choices>
                     {cuisineOptions.map((c) => (

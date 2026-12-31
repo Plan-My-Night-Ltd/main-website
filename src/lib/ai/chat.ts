@@ -10,6 +10,7 @@ import {
   cuisineOptions,
   encodeAnswers,
   energyOptions,
+  energyOptionsFor,
   extraSlots,
   groupOptions,
   isExtra,
@@ -19,6 +20,7 @@ import {
   maxStay as longestStay,
   minStay as shortestStay,
   musicOptions,
+  needsMusic,
   nightOrder,
   normalizeAnswers,
   slotLabel,
@@ -51,7 +53,7 @@ import { holidayOn } from "@/lib/plan/holidays";
 import { hasPassed, londonNow, minutesUntil, nightOver, startPassed } from "@/lib/plan/past";
 import { moveSavedNight } from "@/lib/plan/saved";
 import type { Venue, VenueType } from "@/lib/types";
-import { findVenuesByName, getArea, getVenue, listAreas, nearbyVenues, planCandidates } from "@/lib/venues";
+import { findVenuesByName, getArea, getVenue, listAreas, nearbyVenues, planCandidates, shownAreas } from "@/lib/venues";
 
 // The chat on the plan page, before the night and during it. The guest asks for anything
 // ("somewhere cheaper for drinks", "add a pub before the club", "this place is full") and
@@ -97,7 +99,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
         stop: { type: "string", enum: [...stopEnum], description: "dinner = restaurant, drinks = bar, club = dancing" },
         area: { type: "string", description: "Area slug (see the list in the instructions), 'region:central', or 'anywhere'. Leave out to keep the plan's area." },
         budget: { type: "integer", enum: [1, 2, 3, 4], description: "Budget level, 1 lowest to 4 highest. Leave out to keep the plan's." },
-        energy: { type: "string", enum: energyOptions.map((e) => e.value) },
+        energy: { type: "string", enum: energyOptionsFor(undefined).map((e) => e.value) },
         vibes: { type: "array", items: { type: "string", enum: vibeOptions.map((v) => v.value) } },
         group: { type: "string", enum: groupOptions.map((g) => g.value) },
         cuisines: cuisinesSchema,
@@ -213,7 +215,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
             partySize: { type: "integer", minimum: 1, maximum: maxPartySize },
             kind: { type: "string", enum: kindOptions.map((k) => k.value) },
             budget: { type: "integer", enum: [1, 2, 3, 4] },
-            energy: { type: "string", enum: energyOptions.map((e) => e.value) },
+            energy: { type: "string", enum: energyOptionsFor(undefined).map((e) => e.value) },
             vibes: { type: "array", items: { type: "string", enum: vibeOptions.map((v) => v.value) } },
             cuisines: cuisinesSchema,
             music: { type: "string", enum: musicOptions.map((m) => m.value) },
@@ -233,7 +235,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
 ];
 
 function systemPrompt(): string {
-  const areas = listAreas()
+  const areas = shownAreas()
     .map((a) => `${a.slug} (${a.name})`)
     .join(", ");
   return `You're the Plan My Nights concierge: the friend who knows London's restaurants, bars and clubs and sorts things out. You're talking to a guest on the page showing their night out. They might be planning it, tweaking it a week later, or out right now with a drink in hand. Whatever they ask, find a way to help and get it done.
@@ -286,7 +288,7 @@ function describeAnswers(a: Answers): string {
     `Who: ${label(groupOptions, a.group)}, ${a.partySize} ${a.partySize === 1 ? "person" : "people"}. Kind: ${label(kindOptions, a.kind)} (kind ${a.kind}).`,
     `Budget level ${a.budget}: ${budgetBand(a).label} per person for the night. Energy: ${label(energyOptions, a.energy)}. Vibe: ${a.vibes.map((v) => label(vibeOptions, v)).join(", ") || "none"}.`,
     a.stops.includes("dinner") ? `Cuisine: ${cuisineLabel(a)}.` : "",
-    a.energy === "dancing" ? `Music: ${label(musicOptions, a.music)}.` : "",
+    needsMusic(a) ? `Music: ${label(musicOptions, a.music)}.` : "",
     startPassed(a) && !nightOver(a.date) ? "The night has started: they may well be out now." : "",
     holidayOn(a.date) ? `The night is ${holidayOn(a.date)!.name}: the opening hours we hold are usual hours and may not apply. Say so if they ask about hours.` : "",
   ]

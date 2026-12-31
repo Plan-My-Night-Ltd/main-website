@@ -11,7 +11,7 @@ function hours(days: number[], opens: string, closes: string): OpeningPeriod[] {
   return days.map((weekday) => ({ weekday, opens, closes }));
 }
 
-export const sampleVenues: Venue[] = [
+const venues: Venue[] = [
   // Soho
   {
     slug: "lantern-and-lane",
@@ -601,3 +601,6 @@ export const sampleVenues: Venue[] = [
     hours: hours([TUE, WED, THU, FRI, SAT], "17:00", "00:00"),
   },
 ];
+
+// Instagram's own account, so the button shows on their tiles.
+export const sampleVenues: Venue[] = venues.map((v) => ({ instagramHandle: "instagram", ...v }));

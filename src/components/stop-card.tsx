@@ -1,15 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { OutboundLink } from "@/components/outbound-link";
 import { VenuePhoto } from "@/components/venue-photo";
 import { areaName } from "@/lib/data/areas";
 import { priceLine, venueTypeLabel } from "@/lib/format";
+import { instagramUrl } from "@/lib/instagram";
 import { isLgbtq } from "@/lib/plan/build";
+import type { OutboundClick } from "@/lib/tracking";
 import type { Venue } from "@/lib/types";
 
 // One stop of the night as a single card (spec 13.4): the venue's photo with the heart,
 // its name, area · type · price, and why we chose it. Tapping anywhere on it opens the
-// venue pop-up; the heart and the buttons along the bottom keep their own actions.
+// venue pop-up; Instagram, the heart and the buttons along the bottom keep their own actions.
+// View details sits on the left of the bottom row and the booking (or "Booked") on the right.
 // "Swap" turns the card into a row of tiles in place (SwapTiles, spec 13.5).
 
 export function venueFacts(venue: Venue): string {
@@ -37,7 +41,7 @@ export function StopCard({
     >
       <VenuePhoto key={venue.slug} slug={venue.slug} variant="tile" />
       <div className="p-5 sm:p-6">
-        <h3 className="pr-10 font-display text-2xl leading-snug font-light sm:text-[1.75rem]">
+        <h3 className="font-display text-2xl leading-snug font-light sm:text-[1.75rem]">
           {/* The whole card opens the venue: this button stretches over it. */}
           <button type="button" onClick={onOpen} className="text-left after:absolute after:inset-0 focus-visible:outline-none">
             {venue.name}
@@ -53,7 +57,7 @@ export function StopCard({
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line px-5 py-4 sm:px-6">
         {footer}
       </div>
-      {heart && <div className="absolute top-4 right-4 z-10">{heart}</div>}
+      {heart && <div className="absolute top-4 right-4 z-10 flex gap-2">{heart}</div>}
     </div>
   );
 }
@@ -66,6 +70,25 @@ export function OwnPlaceCard({ name }: { name: string }) {
       <p className="mt-1.5 mb-4 text-sm text-ash">Your own place, so check the details with them</p>
       <DoneLabel>Added by you</DoneLabel>
     </div>
+  );
+}
+
+/** The venue's Instagram, beside the heart on its photo. Nothing when we don't have their account. */
+export function InstagramButton({ venue, click }: { venue: Venue; click: Omit<OutboundClick, "venueSlug" | "kind" | "platform"> }) {
+  if (!venue.instagramHandle) return null;
+  return (
+    <OutboundLink
+      href={instagramUrl(venue.instagramHandle)}
+      click={{ ...click, venueSlug: venue.slug, kind: "instagram" }}
+      className="relative z-10 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/70"
+    >
+      <svg aria-hidden viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <rect x="4" y="4" width="16" height="16" rx="4.5" />
+        <circle cx="12" cy="12" r="3.6" />
+        <circle cx="16.6" cy="7.4" r="0.6" fill="currentColor" />
+      </svg>
+      <span className="sr-only">{venue.name} on Instagram (opens in a new tab)</span>
+    </OutboundLink>
   );
 }
 
@@ -152,7 +175,7 @@ export function SwapTiles({
               </button>
             </div>
           </div>
-          {heart && <div className="absolute top-4 right-4 z-10">{heart(venue)}</div>}
+          {heart && <div className="absolute top-4 right-4 z-10 flex gap-2">{heart(venue)}</div>}
         </div>
       ))}
     </div>

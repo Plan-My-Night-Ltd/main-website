@@ -151,7 +151,7 @@ export default function PrivacyPage() {
         <p className="mt-4">
           You can delete your account at any time from your account page: open{" "}
           <Link href="/account" className="underline underline-offset-4">
-            Your nights
+            My nights
           </Link>{" "}
           and choose &ldquo;Delete your account&rdquo; at the bottom. It happens straight away. Copies in our database
           backups are overwritten within 30 days. You can also ask us to do it at {contactEmail}.

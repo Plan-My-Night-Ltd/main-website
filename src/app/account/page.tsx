@@ -11,7 +11,6 @@ import { NightLine } from "@/components/night-line";
 import { DoneLabel } from "@/components/stop-card";
 import { button } from "@/components/ui";
 import { contactEmail } from "@/lib/contact";
-import { launchAreaSlugs } from "@/lib/data/areas";
 import { londonToday, longDate, venueTypeLabel } from "@/lib/format";
 import { savedCuration } from "@/lib/ai/curate";
 import { bookingsAt, isWalkIn } from "@/lib/booking/links";
@@ -23,10 +22,10 @@ import { nightShape, whereLabel } from "@/lib/plan/describe";
 import { photo, type Photo } from "@/lib/photos";
 import { serverSupabase } from "@/lib/supabase/server";
 import type { Area, Venue } from "@/lib/types";
-import { getArea, getVenuesBySlugs, listAreas, planCandidates } from "@/lib/venues";
+import { getArea, getVenuesBySlugs, listAreas, planCandidates, shownAreas } from "@/lib/venues";
 
 export const metadata: Metadata = {
-  title: "Your nights",
+  title: "My nights",
   robots: { index: false },
 };
 
@@ -132,13 +131,13 @@ export default async function AccountPage(props: PageProps<"/account">) {
   }
 
   // Your London: neighbourhoods they've actually been out in, and where to try next
-  // (their usual part of town first, then our launch neighbourhoods).
-  const areas = listAreas();
+  // (their usual part of town first, then the most popular areas).
+  const areas = shownAreas();
   const explored = new Set(
     placeList.map((p) => venues.get(p.slug)?.areaSlug).filter((slug): slug is string => Boolean(slug && getArea(slug))),
   );
   const usualRegion = getArea(allPlans[0]?.area ?? "")?.region;
-  const rank = (a: Area) => (a.region === usualRegion ? 0 : 2) + (launchAreaSlugs.includes(a.slug) ? 0 : 1);
+  const rank = (a: Area) => (a.region === usualRegion ? 0 : 1);
   const planned = new Set(allPlans.map((p) => p.area));
   const suggestions = areas
     .filter((a) => !explored.has(a.slug) && !planned.has(a.slug))
@@ -220,7 +219,7 @@ export default async function AccountPage(props: PageProps<"/account">) {
         <AccountTabs
           initial={initialTab}
           tabs={[
-            { id: "nights", label: "Your nights", count: allPlans.length, content: nightsPanel },
+            { id: "nights", label: "My nights", count: allPlans.length, content: nightsPanel },
             { id: "places", label: "Places you've been", count: placeList.length, content: placesPanel },
           ]}
         />

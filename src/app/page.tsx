@@ -5,14 +5,14 @@ import { AreaTile } from "@/components/area-tile";
 import { NightLine } from "@/components/night-line";
 import { button } from "@/components/ui";
 import { VenueFacts } from "@/components/venue-facts";
-import { launchAreaSlugs, regionLabel } from "@/lib/data/areas";
+import { regionLabel } from "@/lib/data/areas";
 import { buildPlan } from "@/lib/plan/build";
 import { photo } from "@/lib/photos";
 import { impliedTags, wantedTags, type Answers } from "@/lib/plan/answers";
 import { venueTagLabels } from "@/lib/plan/venue-tags";
 import type { Venue } from "@/lib/types";
 import { hoursLine, priceLine, venueTypeLabel } from "@/lib/format";
-import { getArea, listAreas, planCandidates, venueCountsByArea } from "@/lib/venues";
+import { getArea, listAreas, planCandidates, shownAreas, venueCountsByArea } from "@/lib/venues";
 
 const SATURDAY = 5;
 
@@ -45,11 +45,7 @@ export default async function Home() {
     .filter((s) => s.venue && s.reason)
     .sort((a, b) => b.reason!.length - a.reason!.length)[0];
   const hero = photo("hero-street");
-  const allAreas = listAreas();
-  const orderedAreas = [
-    ...launchAreaSlugs.map((slug) => getArea(slug)!),
-    ...allAreas.filter((a) => !launchAreaSlugs.includes(a.slug)),
-  ];
+  const areas = shownAreas();
 
   return (
     <>
@@ -99,16 +95,16 @@ export default async function Home() {
           heading={<h2 className="text-title font-light">Areas</h2>}
           intro={
             <p className="mt-4 text-ash">
-              Thirty areas of London, from Mayfair hotel bars to Dalston basements. Pick one, or let us choose.
+              From Mayfair hotel bars to Dalston basements. Pick one, or let us choose.
             </p>
           }
           footer={
             <Link href="/areas" className="text-sm text-white/75 underline underline-offset-8 hover:text-white">
-              See all {allAreas.length} areas
+              See all {areas.length} areas
             </Link>
           }
         >
-          {orderedAreas.map((area) => {
+          {areas.map((area) => {
             const count = counts.get(area.slug) ?? 0;
             return (
               <li key={area.slug} className="w-[68vw] shrink-0 snap-start sm:w-[38vw] lg:w-[23vw] xl:w-[18.5rem]">

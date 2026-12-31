@@ -159,7 +159,7 @@ export function AccountDetails({ user, onNavigate }: { user: User; onNavigate: (
           </MenuLink>
         )}
         <MenuLink href="/account" onClick={onNavigate}>
-          Your nights
+          My nights
         </MenuLink>
         <MenuLink href="/plan" onClick={onNavigate}>
           Plan a night

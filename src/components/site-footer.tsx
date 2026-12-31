@@ -2,10 +2,10 @@ import Link from "next/link";
 import { FooterFrame, WhileBrowsing } from "@/components/footer-parts";
 import { Wordmark } from "@/components/logo";
 import { regionLabel } from "@/lib/data/areas";
-import { listAreas, usingSampleData } from "@/lib/venues";
+import { shownAreas, usingSampleData } from "@/lib/venues";
 
 export function SiteFooter() {
-  const areas = listAreas();
+  const areas = shownAreas();
   return (
     <FooterFrame>
       <div className="mx-auto max-w-7xl px-4 pt-16 pb-10 sm:px-8">

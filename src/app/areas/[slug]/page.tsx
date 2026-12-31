@@ -8,13 +8,13 @@ import { regionLabel } from "@/lib/data/areas";
 import { priceBandLabel } from "@/lib/format";
 import { photo } from "@/lib/photos";
 import type { VenueType } from "@/lib/types";
-import { getArea, listAreas, venuesInArea } from "@/lib/venues";
+import { getArea, shownAreas, venuesInArea } from "@/lib/venues";
 
 export const dynamicParams = false;
 export const revalidate = 3600;
 
 export function generateStaticParams() {
-  return listAreas().map((a) => ({ slug: a.slug }));
+  return shownAreas().map((a) => ({ slug: a.slug }));
 }
 
 export async function generateMetadata(props: PageProps<"/areas/[slug]">): Promise<Metadata> {
@@ -43,7 +43,7 @@ export default async function AreaPage(props: PageProps<"/areas/[slug]">) {
   const area = getArea(slug);
   if (!area) notFound();
   const venues = await venuesInArea(slug);
-  const nearby = listAreas()
+  const nearby = shownAreas()
     .filter((a) => a.region === area.region && a.slug !== area.slug)
     .slice(0, 4);
 

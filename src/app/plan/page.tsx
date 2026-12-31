@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Questionnaire, type DateOption } from "@/components/questionnaire";
-import { formAreaSlugs } from "@/lib/data/areas";
+import { shownArea } from "@/lib/data/areas";
 import { decodeAnswers, type Answers } from "@/lib/plan/answers";
 import { anyStartLeft, londonNow, type Now } from "@/lib/plan/past";
-import { getArea } from "@/lib/venues";
+import { getArea, shownAreas } from "@/lib/venues";
 
 export const metadata: Metadata = {
   title: "Plan my night",
@@ -36,18 +36,21 @@ function dateOptions(now: Now): DateOption[] {
 export default async function PlanPage(props: PageProps<"/plan">) {
   const params = await props.searchParams;
   const edit = typeof params.edit === "string" ? decodeAnswers(params.edit) : null;
-  const areaParam = typeof params.area === "string" && getArea(params.area) ? params.area : undefined;
+  const areaParam = typeof params.area === "string" && shownAreas().some((a) => a.slug === params.area) ? params.area : undefined;
 
   const now = londonNow();
   // "Plan again" on a past night keeps the answers and picks no date (D-51). The form
   // drops a start time that has gone by itself.
-  const repeat: Partial<Answers> | null = edit && !anyStartLeft(edit.date, now) ? { ...edit, date: undefined } : edit;
+  const again: Partial<Answers> | null = edit && !anyStartLeft(edit.date, now) ? { ...edit, date: undefined } : edit;
+  // A night in an area that's now part of another opens on the bigger one.
+  const repeat = again?.area ? { ...again, area: shownArea(again.area) } : again;
 
-  // Eight popular Zone 1 areas, plus the one they came from (an area page, or a plan
-  // being changed) when it isn't one of them.
+  // Every area on the site, most popular first, plus the one a plan being changed is in when
+  // we've since stopped listing it.
   const chosen = (repeat?.area ?? areaParam) || undefined;
-  const slugs = chosen && getArea(chosen) && !formAreaSlugs.includes(chosen) ? [...formAreaSlugs, chosen] : formAreaSlugs;
-  const ordered = slugs.map((slug) => getArea(slug)).filter((a) => a !== undefined);
+  const shown = shownAreas();
+  const past = chosen && !shown.some((a) => a.slug === chosen) ? getArea(chosen) : undefined;
+  const ordered = past ? [...shown, past] : shown;
 
   return (
     <Questionnaire

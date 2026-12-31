@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { setBooked, sharePathFor } from "@/app/plan/actions";
@@ -10,7 +11,8 @@ import { OutboundLink } from "@/components/outbound-link";
 import { ChangeNightButton, chatSuggestions } from "@/components/plan-ask";
 import { askChat } from "@/components/plan-chat";
 import { SavePlan } from "@/components/save-plan";
-import { DoneLabel, OwnPlaceCard, StopCard, SwapTiles } from "@/components/stop-card";
+import globe from "@/components/logo-globe.webp";
+import { DoneLabel, InstagramButton, OwnPlaceCard, StopCard, SwapTiles } from "@/components/stop-card";
 import { button } from "@/components/ui";
 import { VenueSheet, type SheetVenue } from "@/components/venue-sheet";
 import { isWalkIn, stopBooking, walkInTip } from "@/lib/booking/links";
@@ -430,6 +432,13 @@ export function PlanItinerary({
       size={size}
     />
   );
+  /** What sits on a venue's photo: its Instagram, when we have it, and the heart. */
+  const onPhoto = (v: Venue) => (
+    <>
+      <InstagramButton venue={v} click={{ source: "plan", nightDate: init.answers.date, partySize: init.answers.partySize, planKey: key }} />
+      {heart(v)}
+    </>
+  );
   const swapHref = (stop: Slot, slug: string) =>
     `/plan/${encodeAnswers({ ...plan.answers, swaps: { ...plan.answers.swaps, [stop]: slug } })}`;
   const dataOf = (stop: Slot) => init.stops.find((s) => s.stop === stop);
@@ -467,7 +476,7 @@ export function PlanItinerary({
     <>
       {/* 1–5: date, heading, blurb, saved, progress (spec 13.3). */}
       <header className="pt-10 sm:pt-16">
-        {allSet && <GoldGlass />}
+        {allSet && <AllSetMark />}
         <p className={`text-xs tracking-[0.3em] ${allSet ? "mt-5 text-gold" : "text-ash"}`}>{longDate(init.answers.date).toUpperCase()}</p>
         <h1 className={`mt-3 text-title font-light ${gold}`}>{allSet ? `You're all set for ${day}` : "Your night is planned"}</h1>
         {allSet ? (
@@ -522,14 +531,27 @@ export function PlanItinerary({
             : [];
           const tip = venue && t && status === "walk-in" && !init.over ? walkInTip(venue, init.weekday, t.arrive, t.leave) : undefined;
           const swapLabel = `Swap ${s.label.toLowerCase()}`;
-          const swap =
-            others.length > 0 && !init.over ? (
-              <button type="button" onClick={() => setSwapping(s.stop)} className="text-sm text-white/80 transition-colors hover:text-white">
+          // Top right of the stop: swap it, or change the booking once there is one.
+          const corner = "shrink-0 py-1 text-sm text-white/80 transition-colors hover:text-white";
+          const change =
+            !venue || venue.own || init.over || swapping === s.stop ? null : status === "booked" ? (
+              <button type="button" onClick={() => setModifying(s.stop)} className={corner}>
+                Modify booking
+              </button>
+            ) : others.length > 0 ? (
+              <button type="button" onClick={() => setSwapping(s.stop)} className={corner}>
                 {swapLabel} <span aria-hidden>→</span>
               </button>
-            ) : (
-              <span />
-            );
+            ) : null;
+          const details = venue && (
+            <button
+              type="button"
+              onClick={() => openSheet(s.stop, venue, s.reasons[venue.slug])}
+              className="min-h-10 text-sm text-white underline underline-offset-4 hover:no-underline"
+            >
+              View details
+            </button>
+          );
           const booking = venue ? stopBooking(venue, t ? { date: init.answers.date, arrive: t.arrive, partySize: init.answers.partySize } : undefined) : null;
           return (
             <li key={s.stop}>
@@ -551,7 +573,7 @@ export function PlanItinerary({
                       <span className="animate-[pmn-toast_4.5s_ease-out_forwards] text-xs tracking-[0.25em] text-white">UPDATED</span>
                     )}
                   </p>
-                  {t && <span className="shrink-0 text-sm text-ash">until {t.untilLate ? "late" : friendlyTime(clock(t.leave))}</span>}
+                  {change}
                 </header>
 
                 {s.note && index === 0 && status === "to-book" && (
@@ -599,7 +621,7 @@ export function PlanItinerary({
                       setSwapping(null);
                     }}
                     onOpen={(v) => openSheet(s.stop, v, s.reasons[v.slug])}
-                    heart={(v) => heart(v)}
+                    heart={onPhoto}
                   />
                 ) : (
                   <StopCard
@@ -607,23 +629,16 @@ export function PlanItinerary({
                     reason={s.reasons[venue.slug]}
                     done={status !== "to-book"}
                     onOpen={() => openSheet(s.stop, venue, s.reasons[venue.slug])}
-                    heart={heart(venue)}
+                    heart={onPhoto(venue)}
                     footer={
                       status === "booked" ? (
                         <>
+                          {details}
                           <DoneLabel>{bookedText(s.stop, t)}</DoneLabel>
-                          {!init.over && (
-                            <button
-                              type="button"
-                              onClick={() => setModifying(s.stop)}
-                              className="text-sm text-white/80 transition-colors hover:text-white"
-                            >
-                              Modify booking
-                            </button>
-                          )}
                         </>
                       ) : status === "walk-in" || !booking ? (
                         <>
+                          {details}
                           <span className="flex flex-wrap items-center gap-4">
                             <DoneLabel>{walkInText(s.stop, venue)}</DoneLabel>
                             {plan.walkIns[s.stop] === venue.slug && !init.over && (
@@ -636,19 +651,11 @@ export function PlanItinerary({
                               </button>
                             )}
                           </span>
-                          {swap}
                         </>
                       ) : (
                         <>
-                          <span className="flex flex-wrap items-center gap-4">
-                            <button
-                              type="button"
-                              onClick={() => openSheet(s.stop, venue, s.reasons[venue.slug])}
-                              className="text-sm text-white underline underline-offset-4 hover:no-underline"
-                            >
-                              View details
-                            </button>
-                            {!init.over && (
+                          {details}
+                          {!init.over && (
                               <OutboundLink
                                 href={booking.href}
                                 onOpen={() => asking.opened(s.stop, venue)}
@@ -675,9 +682,7 @@ export function PlanItinerary({
                                   {booking.kind === "phone" ? "" : " (opens in a new tab)"}
                                 </span>
                               </OutboundLink>
-                            )}
-                          </span>
-                          {swap}
+                          )}
                         </>
                       )
                     }
@@ -889,16 +894,9 @@ function Progress() {
   );
 }
 
-/** The All set icon: a cocktail glass, in gold. */
-function GoldGlass() {
-  return (
-    <svg viewBox="0 0 120 150" aria-hidden className="w-9 text-gold motion-safe:animate-[pmn-pop_420ms_ease-out]" fill="none">
-      <path d="M12.5 16.5 H107.5 L60 71.5 Z" fill="currentColor" opacity="0.35" />
-      <path d="M8 14 H112 L60 75 Z" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" />
-      <path d="M60 75 V134" stroke="currentColor" strokeWidth="5" />
-      <path d="M36 137 Q60 131 84 137" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
-    </svg>
-  );
+/** The All set mark: the symbol from the main logo, the glass in front of the globe. */
+function AllSetMark() {
+  return <Image src={globe} alt="" sizes="80px" className="-ml-1 size-20" />;
 }
 
 // "Did you book it?" (spec 13.4): the booking button opens the venue's page in a new

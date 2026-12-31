@@ -15,7 +15,7 @@ import type { Venue } from "@/lib/types";
 
 // The venue pop-up (spec 8.3): a card that slides up over the plan and closes back to
 // it, never a separate page. Swipe down from the grab bar, tap outside, the X, Escape or
-// the phone's back gesture close it. In order: the venue's photo, name and price, vibe,
+// the phone's back gesture close it. In order: the venue's photo, name, type and price, vibe,
 // why we picked it, dress code, that night's opening hours, the address (a choice of
 // Apple or Google Maps), then the buttons (spec 13.4): a row of small outlined buttons
 // (Menu, Instagram, and Website for walk-in bars) with the heart, then one full-width
@@ -139,9 +139,10 @@ export function VenueSheet({
           type="button"
           onClick={close}
           aria-label="Close"
-          className="absolute top-3 right-3 flex size-10 items-center justify-center rounded-full text-ash hover:text-white"
+          // See-through, over the corner of the photo, and always on top of what scrolls under it.
+          className="absolute top-10 right-8 z-20 flex size-10 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-[1px] transition-colors hover:bg-black/50 sm:right-10"
         >
-          <svg aria-hidden viewBox="0 0 12 12" className="size-3.5">
+          <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 overflow-visible drop-shadow-[0_0_1.5px_rgb(0_0_0/0.9)]">
             <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.4" />
           </svg>
         </button>
@@ -173,10 +174,9 @@ export function VenueSheet({
           )}
 
           {/* 5. Dress code: shown here only, not on the plan, and left out when we don't have one. */}
-          {(venue.dressCode || venue.doorPolicy) && (
-            <Section title={venue.dressCode ? "Dress code" : "Door policy"}>
-              {venue.dressCode && <p className="font-light text-white/90">{venue.dressCode}</p>}
-              {venue.doorPolicy && <p className={venue.dressCode ? "mt-1 text-sm text-ash" : "font-light text-white/90"}>{venue.doorPolicy}</p>}
+          {venue.dressCode && (
+            <Section title="Dress code">
+              <p className="font-light text-white/90">{venue.dressCode}</p>
             </Section>
           )}
 

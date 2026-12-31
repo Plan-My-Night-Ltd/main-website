@@ -29,8 +29,9 @@ const scoreboardFile = new URL("../docs/recommendations/scoreboard.md", import.m
 // of the neighbourhood's centre, and a leg may take at most these minutes.
 const nearKm = 1.2;
 const maxLegMinutes = { walk: 10, tube: 15, cab: 15 };
-const minDrinksBeforeDancing = 90;
-const minLateDrinks = 60; // from 11pm the bar is a quick stop on the way to the club (D-53)
+// Ten minutes less than spec 7.3: a stop may end that much sooner so the next starts on the half hour (L-025).
+const minDrinksBeforeDancing = 80;
+const minLateDrinks = 50; // from 11pm the bar is a quick stop on the way to the club (D-53)
 const maxSwapKm = 1; // from the stops either side and the pick itself, on a walking night
 const chain = /^(ask italian|all bar one|be at one|bella italia|bill'?s|c[oô]te|franco manca|o['’]?neill|pizza ?express|prezzo|simmons|slug|wagamama|zizzi)/i;
 
@@ -79,6 +80,13 @@ function vibeOk(a: Answers, stops: PlannedStop[]): [string, boolean][] {
   if (a.vibes.includes("rooftop")) out.push(["vibe: rooftop", venues.some((v) => v.rooftop)]);
   if (a.vibes.includes("hidden")) out.push(["vibe: hidden gem", venues.some((v) => v.vibeTags.includes("hidden"))]);
   if (a.vibes.includes("aesthetic")) out.push(["vibe: aesthetic", venues.some((v) => v.vibeTags.includes("aesthetic") || v.vibeTags.includes("glamorous"))]);
+  // Asked for by name, they need the kind of bar they said (L-025): stopCell() knows both.
+  for (const vibe of ["pub", "dj"] as const) {
+    if (!a.vibes.includes(vibe)) continue;
+    const s = stops.find((x) => x.stop === "drinks" && x.venue);
+    const cell = stopCell("drinks", a);
+    if (s && cell) out.push([`vibe: ${vibe}`, cell.fits(s.venue!, s.closes ?? 0)]);
+  }
   if (a.vibes.includes("live-music")) {
     const drinks = stops.find((s) => s.stop === "drinks")?.venue;
     out.push(["vibe: live music", Boolean(drinks && (drinks.vibeTags.includes("live-music") || drinks.musicTags.includes("live-jazz")))]);
