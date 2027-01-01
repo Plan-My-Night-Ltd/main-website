@@ -3,7 +3,7 @@ name: Booking pages (temporary)
 on:
   push:
     branches: [booking-run]
-    paths: [booking-run/own.txt]
+    paths: [booking-run/open.txt]
 permissions:
   contents: read
 jobs:
@@ -19,11 +19,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node booking-run/own-pages.mts
+      - run: node booking-run/open-all.mts
       - uses: actions/upload-artifact@v4
         with:
           name: own
-          path: booking-run/own-results.json
+          path: |
+            booking-run/open-results.json
+            booking-run/shots
   keep:
     needs: look
     runs-on: ubuntu-latest
@@ -38,6 +40,6 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add booking-run/own-results.json
-          git commit -m "Own pages looked at"
+          git add booking-run/open-results.json booking-run/shots
+          git commit -m "Links opened"
           git push
