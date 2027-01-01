@@ -1,0 +1,576 @@
+[
+ {
+  "id": "9e2a1782-3b2b-4bd2-b3a6-381450bd505f",
+  "slug": "black-cat",
+  "name": "Black Cat",
+  "type": "restaurant",
+  "area": "Hackney",
+  "kind": "failed",
+  "why": "status 403"
+ },
+ {
+  "id": "be440d98-1aec-4861-af7f-2d7258b30eac",
+  "slug": "cigar-lounge",
+  "name": "Cigar Lounge",
+  "type": "bar",
+  "area": "Mayfair",
+  "kind": "failed",
+  "why": "status 429"
+ },
+ {
+  "id": "e41a2685-f36c-455f-8dbf-870202996e27",
+  "slug": "cut-at-45-park-lane",
+  "name": "CUT at 45 Park Lane",
+  "type": "restaurant",
+  "area": "Mayfair",
+  "kind": "failed",
+  "why": "status 403"
+ },
+ {
+  "id": "14c523db-1b5f-4e36-b33a-19aa8eecc64e",
+  "slug": "dukes-bar",
+  "name": "Dukes Bar",
+  "type": "bar",
+  "area": "Mayfair",
+  "kind": "failed",
+  "why": "page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at https://www.dukeshotel.com/dukes-bar"
+ },
+ {
+  "id": "01955073-2865-4c25-88ca-1527f33c2780",
+  "slug": "jin-kichi",
+  "name": "Jin Kichi",
+  "type": "restaurant",
+  "area": "Hampstead",
+  "kind": "failed",
+  "why": "status 403"
+ },
+ {
+  "id": "dffa72e8-d5d2-4b09-b40a-f32e0688192f",
+  "slug": "marriott-grosvenor-house-executive-lounge",
+  "name": "Marriott Grosvenor House Executive Lounge",
+  "type": "bar",
+  "area": "Mayfair",
+  "kind": "failed",
+  "why": "status 404"
+ },
+ {
+  "id": "d1c6aff8-0707-4e06-bec2-d952d408ead5",
+  "slug": "tapping-the-admiral",
+  "name": "Tapping the Admiral",
+  "type": "bar",
+  "area": "Camden",
+  "kind": "failed",
+  "why": "status 521"
+ },
+ {
+  "id": "da9be898-8b3c-4f99-aaaa-65fef9afb27d",
+  "slug": "the-alchemist",
+  "name": "The Alchemist",
+  "type": "bar",
+  "area": "Covent Garden",
+  "kind": "failed",
+  "why": "status 404"
+ },
+ {
+  "id": "87eee4cd-8b4a-4d62-9ed7-da8534f1ebb7",
+  "slug": "the-mayor-of-scaredy-cat-town",
+  "name": "The Mayor of Scaredy Cat Town",
+  "type": "bar",
+  "area": "Shoreditch",
+  "kind": "failed",
+  "why": "page.goto: Timeout 20000ms exceeded."
+ },
+ {
+  "id": "556e04cb-8b9f-496f-aa9d-2b3c9fd342a0",
+  "slug": "wiltons-music-hall",
+  "name": "Wilton's Music Hall",
+  "type": "bar",
+  "area": "Wapping",
+  "kind": "failed",
+  "why": "took too long"
+ },
+ {
+  "id": "310d037e-e1a0-4dc2-b8d5-2323498e4f54",
+  "slug": "franco-manca-bermondsey",
+  "name": "Franco Manca",
+  "type": "restaurant",
+  "area": "Bermondsey",
+  "kind": "hosted",
+  "url": "https://eu.sevenrooms.com/reservations/francomancabermondsey?venues=francomancabermondsey,francomancalondonbridge,francomancawaterloo,francomancastpaul",
+  "platform": "sevenrooms",
+  "platformId": null,
+  "on": "https://www.francomanca.co.uk/restaurants/bermondsey/"
+ },
+ {
+  "id": "f7bc5a59-a564-450c-8d33-551cf464bb90",
+  "slug": "the-axe",
+  "name": "The Axe",
+  "type": "bar",
+  "area": "Stoke Newington",
+  "kind": "hosted",
+  "url": "https://web.dojo.app/create_booking/vendor/0xXoI3GwYrnaSajl_DoI1aQEBc3wG6DuJI8I8HpYCzI_restaurant",
+  "platform": "other",
+  "platformId": null,
+  "on": "https://www.theaxepub.com/"
+ },
+ {
+  "id": "3511667d-19e5-421a-8eb3-46821c025e7e",
+  "slug": "the-earl-of-essex",
+  "name": "The Earl of Essex",
+  "type": "bar",
+  "area": "Islington",
+  "kind": "hosted",
+  "url": "https://web.dojo.app/create_enquiry/vendor/Qbm3re4Czxur3Fj1uNCBBvmuewjYmFy3kGCDWk94YJw_restaurant",
+  "platform": "other",
+  "platformId": null,
+  "on": "https://www.earlofessex.net/"
+ },
+ {
+  "id": "35acae55-2dbc-4a51-a695-17fabcc8640d",
+  "slug": "28-church-row",
+  "name": "28 Church Row",
+  "type": "restaurant",
+  "area": "Hampstead",
+  "kind": "none",
+  "outside": [
+   "app.walkup.co"
+  ]
+ },
+ {
+  "id": "306dd90b-c731-4e8c-a7d8-86461aef1e64",
+  "slug": "40-maltby-street",
+  "name": "40 Maltby Street",
+  "type": "bar",
+  "area": "Bermondsey",
+  "kind": "none"
+ },
+ {
+  "id": "93382003-405f-4603-9c98-eba8ef140bb3",
+  "slug": "anspach-and-hobday-the-arch-house",
+  "name": "Anspach & Hobday: The Arch House",
+  "type": "bar",
+  "area": "Bermondsey",
+  "kind": "none"
+ },
+ {
+  "id": "2dfacce1-d626-45c1-a9aa-f99f8f54af74",
+  "slug": "casse-croute",
+  "name": "Casse-Croûte",
+  "type": "restaurant",
+  "area": "Bermondsey",
+  "kind": "none"
+ },
+ {
+  "id": "83ea85d0-9bda-4343-a589-ab83d68d0c13",
+  "slug": "cloudwater-taproom",
+  "name": "Cloudwater Taproom",
+  "type": "bar",
+  "area": "Bermondsey",
+  "kind": "none"
+ },
+ {
+  "id": "a0df01dd-5976-4615-95de-99fcb505140e",
+  "slug": "coco-ichibanya-covent-garden",
+  "name": "CoCo Ichibanya",
+  "type": "restaurant",
+  "area": "Covent Garden",
+  "kind": "none"
+ },
+ {
+  "id": "afb04587-d894-4586-a0de-27624a5c4be2",
+  "slug": "dalston-eastern-curve-garden",
+  "name": "Dalston Eastern Curve Garden",
+  "type": "bar",
+  "area": "Dalston",
+  "kind": "none"
+ },
+ {
+  "id": "7deb96fa-ec69-4601-9cae-fbeb6053f462",
+  "slug": "ganapati",
+  "name": "Ganapati",
+  "type": "restaurant",
+  "area": "Peckham",
+  "kind": "none",
+  "outside": [
+   "cloudeu01.avenista.net"
+  ]
+ },
+ {
+  "id": "0f8fce9a-d48b-42e4-94de-eb9050c67079",
+  "slug": "george",
+  "name": "George",
+  "type": "restaurant",
+  "area": "Mayfair",
+  "kind": "none"
+ },
+ {
+  "id": "22eb9603-f38c-4631-a587-48e1815a90c6",
+  "slug": "great-bakery-and-greek-deli",
+  "name": "Great Bakery & Greek Deli",
+  "type": "restaurant",
+  "area": "Clerkenwell",
+  "kind": "none"
+ },
+ {
+  "id": "450f3da1-5823-41d6-93ed-266eede18421",
+  "slug": "green-note",
+  "name": "Green Note",
+  "type": "bar",
+  "area": "Camden",
+  "kind": "none"
+ },
+ {
+  "id": "5aa03b4b-2105-4961-8fa5-4f88b791b971",
+  "slug": "happiness-forgets",
+  "name": "Happiness Forgets",
+  "type": "bar",
+  "area": "Shoreditch",
+  "kind": "none"
+ },
+ {
+  "id": "00a2925c-695c-4b00-a5dd-a8c45746a539",
+  "slug": "high-water",
+  "name": "High Water",
+  "type": "bar",
+  "area": "Dalston",
+  "kind": "none"
+ },
+ {
+  "id": "36c2a08e-4a0f-40f5-9870-642f8b9c659f",
+  "slug": "lantica-pizzeria",
+  "name": "L'Antica Pizzeria",
+  "type": "restaurant",
+  "area": "Hampstead",
+  "kind": "none"
+ },
+ {
+  "id": "e1cf190c-4fd4-4145-b0ec-351577225003",
+  "slug": "le-relais-de-venise-lentrecote",
+  "name": "Le Relais de Venise L’Entrecôte",
+  "type": "restaurant",
+  "area": "Marylebone",
+  "kind": "none"
+ },
+ {
+  "id": "4ac92476-b2d0-445d-a240-3d9192c7f1ea",
+  "slug": "merchant-house",
+  "name": "Merchant House",
+  "type": "bar",
+  "area": "Bankside",
+  "kind": "none"
+ },
+ {
+  "id": "1f7e7bd4-dbbf-4a5f-92a7-55e4e7dac60b",
+  "slug": "mikkeller-brewpub-london",
+  "name": "Mikkeller Brewpub London",
+  "type": "bar",
+  "area": "Clerkenwell",
+  "kind": "none"
+ },
+ {
+  "id": "36159467-6d91-410d-ac75-3aa13e5d7e77",
+  "slug": "mother-kellys-bottle-shop-and-tap-room",
+  "name": "Mother Kelly's Bottle Shop and Tap Room",
+  "type": "bar",
+  "area": "Bethnal Green",
+  "kind": "none"
+ },
+ {
+  "id": "d3a5927e-eab0-459a-a4ae-6d4aad21de7d",
+  "slug": "newcomer-wines",
+  "name": "Newcomer Wines",
+  "type": "bar",
+  "area": "Dalston",
+  "kind": "none"
+ },
+ {
+  "id": "46e21a30-5f69-4125-94bf-35ed9c9dcf9a",
+  "slug": "padella",
+  "name": "Padella",
+  "type": "restaurant",
+  "area": "Borough",
+  "kind": "none"
+ },
+ {
+  "id": "c5fd7bfb-9cc1-4180-b376-7fe22062a502",
+  "slug": "pitted-olive",
+  "name": "Pitted Olive",
+  "type": "restaurant",
+  "area": "King's Cross",
+  "kind": "none"
+ },
+ {
+  "id": "b81c1bc9-abf6-47cd-a18b-0296c38862e2",
+  "slug": "side-hustle-at-nomad-london",
+  "name": "Side Hustle at NoMad London",
+  "type": "bar",
+  "area": "Covent Garden",
+  "kind": "none"
+ },
+ {
+  "id": "7445b058-1ab5-43b1-9455-5f8e039dc51d",
+  "slug": "the-bill-murray",
+  "name": "The Bill Murray",
+  "type": "bar",
+  "area": "Islington",
+  "kind": "none"
+ },
+ {
+  "id": "fc8a2685-9e52-4512-8be7-ef54072ff9d5",
+  "slug": "the-churchill-arms",
+  "name": "The Churchill Arms",
+  "type": "bar",
+  "area": "Notting Hill",
+  "kind": "none"
+ },
+ {
+  "id": "1b44241e-1500-4635-9866-087241293edf",
+  "slug": "the-churchill-bar",
+  "name": "The Churchill Bar",
+  "type": "bar",
+  "area": "Marylebone",
+  "kind": "none"
+ },
+ {
+  "id": "9f028d1f-7a01-4762-9f3c-d9a8409a2946",
+  "slug": "the-craft-beer-co",
+  "name": "The Craft Beer Co.",
+  "type": "bar",
+  "area": "Covent Garden",
+  "kind": "none"
+ },
+ {
+  "id": "86d2ea6e-d343-4f9e-8ef2-ea698bd01be4",
+  "slug": "the-harp",
+  "name": "The Harp",
+  "type": "bar",
+  "area": "Covent Garden",
+  "kind": "none"
+ },
+ {
+  "id": "816f9fb6-60f3-4657-b15f-7f435564811a",
+  "slug": "the-hawley-arms",
+  "name": "The Hawley Arms",
+  "type": "bar",
+  "area": "Camden",
+  "kind": "none"
+ },
+ {
+  "id": "4a16201f-3850-4cb7-9f29-93b64d06917a",
+  "slug": "the-lady-mildmay",
+  "name": "The Lady Mildmay",
+  "type": "bar",
+  "area": "Dalston",
+  "kind": "none"
+ },
+ {
+  "id": "7ed8db14-9221-4e59-a9fd-505c8b2ce693",
+  "slug": "the-three-johns",
+  "name": "The Three Johns",
+  "type": "bar",
+  "area": "Islington",
+  "kind": "none"
+ },
+ {
+  "id": "4d4eeb1a-4f82-4b62-9e92-d8f9c036b8ad",
+  "slug": "the-zetter-townhouse",
+  "name": "The Zetter Townhouse",
+  "type": "bar",
+  "area": "Clerkenwell",
+  "kind": "none"
+ },
+ {
+  "id": "0569dcf3-e01a-4c7a-be57-8eb8578a8e51",
+  "slug": "ye-olde-mitre",
+  "name": "Ye Olde Mitre",
+  "type": "bar",
+  "area": "Clerkenwell",
+  "kind": "none"
+ },
+ {
+  "id": "bf45a048-6bab-4287-8b65-7d589b4a68a1",
+  "slug": "abeno",
+  "name": "Abeno",
+  "type": "restaurant",
+  "area": "Covent Garden",
+  "kind": "own",
+  "url": "https://www.abeno.co.uk/reserve",
+  "platform": null,
+  "platformId": null,
+  "on": "https://www.abeno.co.uk/reserve",
+  "says": "Reservation Pre-Payment — Abeno Okonomi-Yaki Restaurant"
+ },
+ {
+  "id": "a601c131-fc65-4891-be69-fcf476e8efbd",
+  "slug": "flight-club",
+  "name": "Flight Club",
+  "type": "bar",
+  "area": "Covent Garden",
+  "kind": "own",
+  "url": "https://flightclubdarts.com/uk/book/",
+  "platform": null,
+  "platformId": null,
+  "on": "https://flightclubdarts.com/uk/book/",
+  "says": "Book at Flight Club | Darts, Bar Table or Brunch | Flight Club Darts"
+ },
+ {
+  "id": "68b8cb3f-8205-4965-8387-c6519acffd76",
+  "slug": "69-colebrooke-row",
+  "name": "69 Colebrooke Row",
+  "type": "bar",
+  "area": "Islington",
+  "kind": "platform",
+  "url": "http://exploretock.com/69colebrookerow",
+  "platform": "tock",
+  "platformId": "69colebrookerow",
+  "on": "http://www.69colebrookerow.com/"
+ },
+ {
+  "id": "6063c246-448f-46c3-8b9c-efe6feae710e",
+  "slug": "burger-and-lobster-mayfair",
+  "name": "Burger & Lobster Mayfair",
+  "type": "restaurant",
+  "area": "Mayfair",
+  "kind": "platform",
+  "url": "https://www.opentable.co.uk/restaurant/profile/208032",
+  "platform": "opentable",
+  "platformId": "208032",
+  "on": "https://www.burgerandlobster.com/locations/london/mayfair/"
+ },
+ {
+  "id": "ab9a9b0e-8807-4284-9c1b-d7bf0ea7f2f4",
+  "slug": "coya-mayfair",
+  "name": "COYA Mayfair",
+  "type": "restaurant",
+  "area": "Mayfair",
+  "kind": "platform",
+  "url": "https://www.sevenrooms.com/explore/coyamayfair/reservations/create/search",
+  "platform": "sevenrooms",
+  "platformId": "coyamayfair",
+  "on": "https://coyarestaurant.com/"
+ },
+ {
+  "id": "9a1f2a1c-3ca5-459c-a377-c835d00a9158",
+  "slug": "jamavar",
+  "name": "Jamavar",
+  "type": "restaurant",
+  "area": "Mayfair",
+  "kind": "platform",
+  "url": "https://www.opentable.co.uk/restaurant/profile/110892",
+  "platform": "opentable",
+  "platformId": "110892",
+  "on": "https://jamavarrestaurants.com/"
+ },
+ {
+  "id": "4da81990-ab28-482f-a187-bb14cbc2f73d",
+  "slug": "jean-georges-at-the-connaught",
+  "name": "Jean-Georges at the Connaught",
+  "type": "restaurant",
+  "area": "Mayfair",
+  "kind": "platform",
+  "url": "https://www.sevenrooms.com/explore/jeangeorgesattheconnaught/reservations/create/search",
+  "platform": "sevenrooms",
+  "platformId": "jeangeorgesattheconnaught",
+  "on": "https://www.maybourne.com/en/hotels/the-connaught/booking"
+ },
+ {
+  "id": "894c45ff-8eaf-4560-b611-d16277541641",
+  "slug": "medlar",
+  "name": "Medlar",
+  "type": "restaurant",
+  "area": "Chelsea",
+  "kind": "platform",
+  "url": "https://www.opentable.co.uk/restaurant/profile/92952",
+  "platform": "opentable",
+  "platformId": "92952",
+  "on": "https://www.medlarrestaurant.co.uk/"
+ },
+ {
+  "id": "97922c52-6c6c-4fca-a386-aef51ac002cb",
+  "slug": "mr-foggs-society-of-exploration",
+  "name": "Mr Fogg's Society of Exploration",
+  "type": "bar",
+  "area": "Covent Garden",
+  "kind": "platform",
+  "url": "https://www.sevenrooms.com/explore/foggssociety/reservations/create/search",
+  "platform": "sevenrooms",
+  "platformId": "foggssociety",
+  "on": "https://www.mr-foggs.com/society-of-exploration/",
+  "says": "SevenRooms Experience by(opens in a new tab)SevenRooms Privacy Policy"
+ },
+ {
+  "id": "e29aeb06-a94c-4739-9a6e-3e8a6ba7b6cd",
+  "slug": "randall-and-aubin",
+  "name": "Randall & Aubin",
+  "type": "restaurant",
+  "area": "Soho",
+  "kind": "platform",
+  "url": "https://www.sevenrooms.com/explore/randallandaubin/reservations/create/search",
+  "platform": "sevenrooms",
+  "platformId": "randallandaubin",
+  "on": "https://www.randallandaubin.com/"
+ },
+ {
+  "id": "2bbab563-8199-444a-bc51-b2c65de3f94f",
+  "slug": "the-drapers-arms",
+  "name": "The Drapers Arms",
+  "type": "bar",
+  "area": "Islington",
+  "kind": "platform",
+  "url": "https://www.opentable.co.uk/restaurant/profile/53308",
+  "platform": "opentable",
+  "platformId": "53308",
+  "on": "http://www.thedrapersarms.com/"
+ },
+ {
+  "id": "5795cc43-f2cb-4cbd-a49a-f88610c5f7ef",
+  "slug": "the-winemakers-club",
+  "name": "The Winemakers Club",
+  "type": "bar",
+  "area": "Clerkenwell",
+  "kind": "platform",
+  "url": "https://www.sevenrooms.com/explore/thewinemakersclub/reservations/create/search",
+  "platform": "sevenrooms",
+  "platformId": "thewinemakersclub",
+  "on": "https://www.thewinemakersclub.co.uk/pages/book-menu"
+ },
+ {
+  "id": "8f0eb387-f8c9-4d9b-95d2-2a1a9bfeeaea",
+  "slug": "homeslice",
+  "name": "Homeslice",
+  "type": "restaurant",
+  "area": "Covent Garden",
+  "kind": "unclear",
+  "options": [
+   "https://www.sevenrooms.com/explore/homeslicecity/reservations/create/search"
+  ]
+ },
+ {
+  "id": "bda72854-3b72-413c-a93b-f7b77652761f",
+  "slug": "spiritland-kings-cross",
+  "name": "Spiritland King's Cross",
+  "type": "bar",
+  "area": "King's Cross",
+  "kind": "unclear",
+  "options": [
+   "https://www.sevenrooms.com/explore/spiritlandlondon/reservations/create/search",
+   "https://www.sevenrooms.com/explore/spiritlandatthebarbicanvenue/reservations/create/search"
+  ]
+ },
+ {
+  "id": "a2d128ba-faff-4b61-a0d5-b35afd33dbcd",
+  "slug": "the-american-bar",
+  "name": "The American Bar",
+  "type": "bar",
+  "area": "Mayfair",
+  "kind": "unclear",
+  "options": [
+   "https://www.sevenrooms.com/explore/americanbar/reservations/create/search",
+   "https://www.sevenrooms.com/explore/michaelcainesatthestafford/reservations/create/search",
+   "https://www.sevenrooms.com/explore/thestaffordlondon/reservations/create/search",
+   "https://booking.resdiary.com/widget/Standard/TheAmericanBaratTheStaffordHotel/10889",
+   "https://www.sevenrooms.com/explore/thegamebird/reservations/create/search",
+   "https://www.sevenrooms.com/explore/normalondon/reservations/create/search"
+  ]
+ }
+]
