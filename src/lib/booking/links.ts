@@ -110,10 +110,10 @@ export function stopBooking(venue: Venue, night?: BookingNight): StopBooking | n
   const to = (href: string, kind: StopBooking["kind"], card: string, sheet = card): StopBooking => ({ href, kind, label: card, card, sheet, sure });
   if (venue.bookingUrl) {
     const href = prefilled(venue.bookingUrl, venue.bookingPlatform, night);
-    return { ...to(href, "book", club ? "See tickets" : "Check availability", club ? `See tickets on their website${at}` : `Check availability${at}`), platform: venue.bookingPlatform };
+    return { ...to(href, "book", club ? "See tickets" : "Check availability", club ? `See tickets${at || " on their website"}` : `Check availability${at}`), platform: venue.bookingPlatform };
   }
   if (venue.websiteUrl) {
-    if (club) return to(venue.websiteUrl, "website", "See tickets", `See tickets on their website${at}`);
+    if (club) return to(venue.websiteUrl, "website", "See tickets", `See tickets${at || " on their website"}`);
     return to(venue.websiteUrl, "website", "Check their website", `Check their website${at}`);
   }
   if (venue.phone) return to(`tel:${venue.phone.replace(/[^+\d]/g, "")}`, "phone", "Call to check", `Call to check${at}`);
