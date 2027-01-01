@@ -1,0 +1,3 @@
+foursquare false
+google false
+supabase true
