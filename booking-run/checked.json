@@ -2785,5 +2785,23 @@
   "platform": "designmynight",
   "platformId": null,
   "on": "https://www.theportmanw1.com/"
+ },
+ {
+  "slug": "opera-tavern",
+  "name": "Opera Tavern",
+  "type": "restaurant",
+  "kind": "platform",
+  "url": "https://www.opentable.co.uk/restaurant/profile/164511",
+  "platform": "opentable",
+  "platformId": "164511"
+ },
+ {
+  "slug": "the-lucky-pig-cocktail-bar",
+  "name": "The Lucky Pig Cocktail Bar",
+  "type": "bar",
+  "kind": "platform",
+  "url": "https://www.designmynight.com/london/bars/fitzrovia/the-lucky-pig",
+  "platform": "designmynight",
+  "platformId": "the-lucky-pig"
  }
 ]

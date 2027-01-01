@@ -1,52 +1,33 @@
-# Temporary: looks for booking pages and puts what it finds on this branch. Saves nothing to the database.
+# Temporary: saves the checked booking links (booking-run/checked.json) where a venue has none.
 name: Booking pages (temporary)
 on:
   push:
     branches: [booking-run]
-    paths: [booking-run/limit.txt]
+    paths: [booking-run/save.txt]
+concurrency: venue-import
 permissions:
-  contents: read
+  contents: write
 jobs:
-  look:
+  save:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0, 1, 2, 3, 4, 5]
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run find:bookings -- list
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      - run: |
-          node -e 'const fs=require("fs"),f="bookings/venues.json",d=JSON.parse(fs.readFileSync(f));d.venues=d.venues.filter((_,i)=>i%6===${{ matrix.part }});fs.writeFileSync(f,JSON.stringify(d))'
-          npm run find:bookings -- look --parallel 12 > bookings/log.txt 2>&1 || echo "failed" >> bookings/log.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: part-${{ matrix.part }}
-          path: bookings
-  keep:
-    needs: look
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: booking-run/results
+      - run: mkdir -p bookings && cp booking-run/checked.json bookings/found.json
+      - run: node booking-run/state.mts booking-run/before.json
+      - run: npm run find:bookings -- save --kinds platform,hosted > booking-run/save-log.txt 2>&1 || echo failed >> booking-run/save-log.txt
+      - run: node booking-run/state.mts booking-run/after.json
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add booking-run/results
-          git commit -m "Results"
+          git add booking-run/before.json booking-run/after.json booking-run/save-log.txt
+          git commit -m "Saved"
           git push
