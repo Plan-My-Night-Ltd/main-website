@@ -176,6 +176,24 @@ async function look(context: BrowserContext, v: Target): Promise<Result> {
   return { kind: "none", ...(outside.size ? { outside: [...outside].slice(0, 6) } : {}) };
 }
 
+/** Some venues' own buttons lead to a booking page that has been taken down. A page that only refuses robots is kept. */
+async function takenDown(context: BrowserContext, link: string): Promise<boolean> {
+  const page = await context.newPage();
+  try {
+    const res = await page.goto(link, { waitUntil: "domcontentloaded", timeout: PAGE_MS });
+    return res?.status() === 404 || res?.status() === 410;
+  } catch {
+    return false;
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+async function lookAndCheck(context: BrowserContext, v: Target): Promise<Result> {
+  const found = await look(context, v);
+  return "url" in found && found.kind !== "own" && (await takenDown(context, found.url)) ? { kind: "unclear", options: [found.url] } : found;
+}
+
 /** Where this venue's booking button goes, from a fresh browser session. */
 export async function findBooking(browser: Browser, v: Target): Promise<Result> {
   const context = await browser.newContext({
@@ -189,7 +207,7 @@ export async function findBooking(browser: Browser, v: Target): Promise<Result> 
   let timer: NodeJS.Timeout | undefined;
   try {
     return await Promise.race([
-      look(context, v),
+      lookAndCheck(context, v),
       new Promise<Result>((done) => { timer = setTimeout(() => done({ kind: "failed", why: "took too long" }), VENUE_MS); }),
     ]);
   } catch (e) {

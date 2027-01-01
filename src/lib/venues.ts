@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { isBookingPlatform } from "@/lib/booking/platforms";
+import { isBookingPlatform, standalone } from "@/lib/booking/platforms";
 import { areas, labelsIn, shownArea, shownAreaSlugs } from "@/lib/data/areas";
 import { closedVenues } from "@/lib/data/closed-venues";
 import { deadLinks } from "@/lib/data/dead-links";
@@ -636,7 +636,7 @@ function toVenue(r: VenueRow): Venue {
     cuisine: r.cuisine ?? (r.type === "restaurant" ? cuisineFrom(r.fsq_categories) : undefined),
     dressCode: r.dress_code ?? undefined,
     doorPolicy: r.door_policy ?? undefined,
-    bookingUrl: working(r.booking_url),
+    bookingUrl: standalone(working(r.booking_url)),
     bookingPlatform: isBookingPlatform(r.booking_platform) ? r.booking_platform : undefined,
     // A walk-in someone has checked beats what Google says (L-008).
     acceptsReservations: fitCorrections[r.slug]?.bookings === "walk-in" ? false : (r.accepts_reservations ?? undefined),
