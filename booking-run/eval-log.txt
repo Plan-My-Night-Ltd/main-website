@@ -1,0 +1,299 @@
+
+> planmynights-web@0.1.0 eval:plans
+> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --env-file-if-exists=.env --import ./scripts/lib/register.mjs scripts/eval-recommendations.mts --record
+
+.env.local not found. Continuing without it.
+.env not found. Continuing without it.
+[fit] couldn't load the venue scores no service key
+
+qa1-t1  Date night, Soho, Italian, just dinner  (founder: 4/10)
+  Dinner   Circolo Popolare [fitzrovia] £2, Italian Restaurant
+           says: We couldn't find a restaurant near here that's a hidden gem and fits your night, so this is the best fit instead.
+           or: Bar Remo
+  10 of 14 checks pass
+    ✗ 2+ alternatives (1)
+    ✗ founder's pick offered (Bocca di Lupo)
+    ✗ vibe: hidden gem
+    ✗ in our data: Bocca di Lupo
+
+qa1-t2  Friends (6), central, Japanese, dancing to R&B  (founder: 3/10)
+  Dinner   SUSHISAMBA [covent-garden] £2, Sushi Restaurant/Bar
+           or: Roka, Kintan, Shoryu Ramen Soho, Sticks'n'Sushi
+  Drinks   The Rooftop at the Hippodrome Casino [covent-garden] £2, Rooftop Bar
+           or: Century Club
+  Dancing  Zoo Bar & Club [covent-garden] £2, Night Club/Cocktail Bar
+           or: Sway Bar, Cahoots, Soho Zebrano, Bar Rumba
+  28 of 31 checks pass
+    ✗ founder's pick offered (Aqua Kyoto)
+    ✗ 2+ alternatives (1)
+    ✗ in our data: Aqua Kyoto
+
+qa1-t3  Celebration (8), Mayfair, steak, top budget, house music  (founder: 5/10)
+  Dinner   The Guinea Grill [mayfair] £4, Steakhouse/Bar
+           or: Beast, Sophie’s, Flat Iron, Flat Iron
+  Drinks   Mamounia Lounge [mayfair] £3, Lounge/Middle Eastern Restaurant
+           or: The Nest, The Luggage Room, The Coburg Bar, Connaught Bar
+  Dancing  Maddox Club [soho] £3, Night Club/Restaurant
+           or: Cirque le Soir, The Cuckoo Club, Wyld
+  36 of 37 checks pass
+    ✗ right kind of venue (7.2) (wanted a lively rooftop or a bar with a DJ)
+
+qa1-t4  Work drinks (10), Covent Garden, pub  (founder: 7/10)
+  Drinks   The Cambridge [covent-garden] £1, Pub
+           or: Crown & Anchor, The Nag's Head, Nell Gwynne Tavern, The Porcupine
+  8 of 9 checks pass
+    ✗ founder's pick offered (Mr Fogg's Tavern)
+
+qa1-t5  Just me, Soho, drinks with live music  (founder: 4/10)
+  Drinks   Ain't Nothin But...The Blues Bar [soho] £2, Jazz and Blues Venue/Pub
+           or: Mr Fogg’s Residence, Quaglino's, Cahoots, O'Neill's
+  11 of 12 checks pass
+    ✗ right kind of venue (7.2) (wanted a relaxed cocktail or wine bar)
+
+qa1-t6  Friends (4), Shoreditch, Indian, cheap  (founder: 3/10)
+  Dinner   Indian Masala [bethnal-green] £1, Indian Restaurant
+           or: nothing else
+  Drinks   The Pride of Spitalfields [shoreditch] £1, Pub
+           or: Flight Club Shoreditch, Aviary, Beechwood Sports Pub & Kitchen, Players Social
+  14 of 19 checks pass
+    ✗ 2+ alternatives (0)
+    ✗ founder's pick offered (Gunpowder)
+    ✗ leg time (16 min walk)
+    ✗ right kind of venue (7.2) (wanted a lively bar)
+    ✗ in our data: Gunpowder
+
+qa1-t7  Date night, Marylebone, French, rooftop, by cab  (founder: 2/10)
+  Dinner   Bagatelle London [mayfair] £3, French Restaurant/Bakery
+           or: La Petite Maison, Bar des Prés, 74 Duke, Côte
+  Drinks   The Nest [fitzrovia] £3, Cocktail Bar/Roof Deck
+           or: Soho Sky Terrace, Eagle Bar
+  22 of 26 checks pass
+    ✗ in the area (mayfair)
+    ✗ founder's pick offered (Orrery)
+    ✗ shortlist mostly in area (67% of 3)
+    ✗ in our data: Orrery
+
+qa1-t8  Friends (5), Brixton, Latin American, chart music  (founder: 4/10)
+  Dinner   Cafe Sol [clapham] £1, Mexican Restaurant
+           or: nothing else
+  Drinks   The Railway Tavern [clapham] £1, Pub
+           or: nothing else
+  Dancing  The Duke of Edinburgh [brixton] £1, Pub
+           says: We couldn't find a club near here known for chart and party music that fits your night, so this is the best fit instead.
+           or: The Railway Tavern
+  20 of 31 checks pass
+    ✗ 2+ alternatives (0)
+    ✗ founder's pick offered (Arepa & Co)
+    ✗ 2+ alternatives (0)
+    ✗ right kind of venue (7.2) (wanted a lively bar)
+    ✗ music (no music tags)
+    ✗ leg time (13 min walk)
+    ✗ 2+ alternatives (1)
+    ✗ right kind of venue (7.2) (wanted a late DJ bar)
+    ✗ founder's pick offered (Dogstar)
+    ✗ in our data: Arepa & Co
+    ✗ in our data: Dogstar
+
+grid-dancing-b1  Friends, Shoreditch, drinks only, Dancing, £ — a late DJ bar
+  Drinks   The Horse & Groom [shoreditch] £1, Pub
+           or: Flight Club Shoreditch, The Pride of Spitalfields, The Williams Ale & Cider House, The Grocer
+  7 of 7 checks pass
+
+grid-dancing-b4  Friends of 6, Shoreditch, full night, Dancing, ££££ — drinks at a buzzy bar, then a proper club
+  Dinner   Flat Iron Shoreditch [shoreditch] £4, Steakhouse
+           or: Blacklock Shoreditch, Shoryu Ramen Shoreditch, The Sichuan, Sagardi
+  Drinks   Old Street Records [shoreditch] £3, Lounge
+           or: Aviary
+  Dancing  Concrete [shoreditch] price unknown, Night Club
+           or: Trafik, Q Shoreditch, Avalon, On The Rocks
+  24 of 25 checks pass
+    ✗ 2+ alternatives (1)
+
+grid-chilled-b3  Date night, Mayfair, drinks only, Chilled, £££ — a hotel or rooftop cocktail bar
+  Drinks   The Coburg Bar [mayfair] £3, Cocktail Bar/Hotel Bar
+           or: Connaught Bar, The Luggage Room, The Bar at the Dorchester, Eagle Bar
+  8 of 8 checks pass
+
+grid-pub-b1  Friends, Soho, drinks only, Pub, £ — a proper pub
+  Drinks   Argyll Arms [soho] £1, Pub
+           or: St James Tavern, The Lyric, Blue Posts, The French House
+  7 of 7 checks pass
+
+qa2-live-walk  Friends, Central London, full night, live music, on foot, ££
+  Dinner   Circolo Popolare [fitzrovia] £2, Italian Restaurant
+           or: Bar Remo
+  Drinks   Cahoots [soho] £2, Cocktail Bar/Speakeasy
+           or: Ain't Nothin But...The Blues Bar, O'Neill's, O'Neill's
+  Dancing  Zoo Bar & Club [covent-garden] £2, Night Club/Cocktail Bar
+           or: Cahoots, Bar Rumba, Soho Zebrano, Rhino at the Windmill | Soho, London
+  29 of 32 checks pass
+    ✗ 2+ alternatives (1)
+    ✗ swaps aren't chains (Ain't Nothin But...The Blues Bar, O'Neill's)
+    ✗ leg time (11 min walk)
+
+qa2-live-cg  Friends, Covent Garden, dinner and drinks, live music, on foot, ££
+  Dinner   Bancone [covent-garden] £2, Italian Restaurant
+           or: Ave Mario, L'Ulivo, Strada, Bella Italia
+  Drinks   The Porterhouse [covent-garden] £2, Pub/Irish Pub
+           or: O'Neill's
+  17 of 20 checks pass
+    ✗ 2+ alternatives (1)
+    ✗ swaps aren't chains (O'Neill's)
+    ✗ right kind of venue (7.2) (wanted a busy independent bar)
+
+d58-lgbtq-soho  Friends, Soho, drinks and dancing, LGBTQ+, on foot, ££
+  Drinks   The Friendly Society [soho] £2, Gay Bar
+           or: The Yard, Rupert Street Bar, Admiral Duncan, Duke of Wellington
+  Dancing  The Yard [soho] £2, Gay Bar/English Restaurant
+           or: Ku Bar, Halfway 2 Heaven, Rupert Street Bar, Admiral Duncan
+  17 of 18 checks pass
+    ✗ right kind of venue (7.2) (wanted a late DJ bar or a club)
+
+d53-club-11pm  Friends, Soho, drinks and dancing from 11pm, £££
+  Drinks   Burlock [marylebone] £3, Cocktail Bar
+           or: The Nest
+  Dancing  Maddox Club [soho] £3, Night Club/Restaurant
+           or: Tape London, No.41, Blush
+  16 of 18 checks pass
+    ✗ 2+ alternatives (1)
+    ✗ leg time (11 min walk)
+
+d53-club-midnight  Friends, Shoreditch, straight to a club at midnight, ££
+  Dancing  Strongroom Bar & Kitchen [shoreditch] £2, Pub/Music Venue
+           or: The Book Club, Xoyo, Barrio Shoreditch, Trapeze Bar
+  8 of 8 checks pass
+
+chat1-pub-before-club  Friends, Mayfair, drinks and dancing, ££££, then "add a pub between the first bar and the club" in the chat
+  Drinks   Mamounia Lounge [mayfair] £3, Lounge/Middle Eastern Restaurant
+           or: B Bistro, The Coburg Bar, Connaught Bar, The Lansdowne Club
+  Pub      The Audley [mayfair] £1, Pub/Beer Garden
+           or: The Clarence
+  Dancing  Maddox Club [soho] £3, Night Club/Restaurant
+           or: Amika London, No.41, Kitsch London, Tape London
+  18 of 20 checks pass
+    ✗ right kind of venue (7.2) (wanted a lively rooftop or a bar with a DJ)
+    ✗ leg time (12 min walk)
+
+l20-rnb-shoreditch  Friends, Shoreditch, full night, R&B and hip-hop, on foot, ££
+  Dinner   Pizza East [shoreditch] £2, Pizzeria
+           or: Dishoom, The Blues Kitchen Shoreditch, Smokestak, Cây Tre
+  Drinks   Dream Bags Jaguar Shoes [shoreditch] £2, Bar
+           or: Callooh Callay, Happiness Forgets, Bar Kick, Queen of Hoxton
+  Dancing  Strongroom Bar & Kitchen [shoreditch] £2, Pub/Music Venue
+           says: We couldn't find a club near here known for R&B and hip-hop that fits your night, so this is the best fit instead.
+           or: The Book Club, Xoyo, Barrio Shoreditch, Trapeze Bar
+  27 of 28 checks pass
+    ✗ music (live-jazz)
+
+l20-house-soho  Friends, Soho, drinks and dancing, house, by Tube, £££
+  Drinks   Bar Termini [soho] £3, Cocktail Bar/Café
+           or: Burlock, The Clachan, The Phoenix, Disrepute
+  Dancing  Cirque le Soir [soho] £3, Night Club
+           or: Maddox Club, The Cuckoo Club, Wyld
+  17 of 18 checks pass
+    ✗ right kind of venue (7.2) (wanted a lively rooftop or a bar with a DJ)
+
+l20-chart-clapham  Friends, Clapham, full night, chart and party, on foot, £
+  Dinner   Cafe Sol [clapham] £1, Mexican Restaurant
+           or: Gizel Kebab Bar, Dumplings & Baos, Lievito Madre Pizzeria, Sun Sun Chinese Takeaway
+  Drinks   No 32 The Old Town [clapham] £1, Pub/Restaurant
+           or: The Alexandra, Off With His Head, The Pig's Head, The Rose and Crown
+  Dancing  No 32 The Old Town [clapham] £1, Pub/Restaurant
+           says: We couldn't find a club near here known for chart and party music that fits your night, so this is the best fit instead.
+           or: The Alexandra, The Rose and Crown, Off With His Head, The Belle Vue
+  22 of 25 checks pass
+    ✗ right kind of venue (7.2) (wanted a lively bar)
+    ✗ music (no music tags)
+    ✗ right kind of venue (7.2) (wanted a late DJ bar)
+
+l20-hidden-marylebone  Date night, Marylebone, dinner and drinks, Hidden gem, chilled, £££
+  Dinner   The Ivy Cafe Marylebone [marylebone] price unknown, English Restaurant
+           or: Sunday in Brooklyn, Nac, ROKA Mayfair, Le Relais de Venise L’Entrecôte
+  Drinks   The Luggage Room [mayfair] £3, Hotel Bar
+           or: Regency Club Lounge, The Churchill Bar, SOUND Cafe, Artesian
+  17 of 17 checks pass
+
+l20-aesthetic-dinner  Date night, Covent Garden, just dinner, Aesthetic, chilled, £££
+  Dinner   Sticks'n'Sushi [covent-garden] £3, Sushi Restaurant/Yakitori Restaurant
+           or: Hawksmoor Seven Dials, Opera Tavern, Clos Maggiore, The Savoy Grill
+  9 of 9 checks pass
+
+l20-hidden-pub  Friends, Soho, drinks, Pub, Hidden gem, ££
+  Drinks   Ain't Nothin But...The Blues Bar [soho] £2, Jazz and Blues Venue/Pub
+           or: Waxy O'Connor's, The John Snow, Bricklayers Arms, De Hems
+  10 of 10 checks pass
+
+l20-rooftop-aesthetic  Celebration, Shoreditch, dinner and drinks, Rooftop and Aesthetic, buzzy, £££
+  Dinner   Hawksmoor Spitalfields [shoreditch] £3, Steakhouse/Cocktail Bar
+           or: Boundary, The Princess of Shoreditch, Brawn
+  Drinks   Queen of Hoxton [shoreditch] £2, Rooftop Bar/Bar
+           or: Aviary, Red Lion, The Fox, Llama Inn London
+  18 of 18 checks pass
+
+l21-chart-camden  Friends, Camden, full night, chart and party, on foot, ££
+  Dinner   Andy's Taverna [camden] £2, Greek Restaurant
+           or: Mildreds Camden, Woody Grill, YoKOYA, Alexander the Great
+  Drinks   The Blues Kitchen Camden [camden] £2, Lounge/Southern Food Restaurant
+           or: The Black Heart, Made in Brasil
+  Dancing  The Blues Kitchen Camden [camden] £2, Lounge/Southern Food Restaurant
+           or: Koko, Electric Ballroom, The Underworld, Highlight Comedy Club
+  28 of 28 checks pass
+
+l22-lgbtq-marylebone  Date night, Marylebone, dinner and drinks, LGBTQ+, on foot, ££
+  Dinner   Tommi's Burger Joint [marylebone] £2, Burger Joint
+           or: The Grazing Goat Pub & Boutique Hotel Marylebone, Trishna, Royal China, Roti Chai
+  Drinks   City Of Quebec [marylebone] £2, Gay Bar
+           or: nothing else
+  12 of 14 checks pass
+    ✗ 2+ alternatives (0)
+    ✗ right kind of venue (7.2) (wanted a relaxed cocktail or wine bar)
+
+l25-dj-shoreditch  Friends, Shoreditch, dinner and drinks, Buzzy, DJ, ££
+  Dinner   Pizza East [shoreditch] £2, Pizzeria
+           or: Dishoom, The Blues Kitchen Shoreditch, Smokestak, Cây Tre
+  Drinks   Callooh Callay [shoreditch] £2, Cocktail Bar/Speakeasy
+           or: Strongroom Bar & Kitchen, The Crown and Shuttle, Owl & Pussycat, The Old Blue Last
+  17 of 17 checks pass
+
+l25-pub-islington  Friends, Islington, dinner and drinks, Chilled, Pub, ££
+  Dinner   The Pig and Butcher [islington] £2, Gastropub
+           or: The Old Queens Head, Ottolenghi, Liman Restaurant, Afghan Kitchen
+  Drinks   The Earl of Essex [islington] £2, Pub/Beer Garden
+           or: The Duke of Cambridge, The Camden Head, The Castle, The York
+  17 of 17 checks pass
+
+l25-full-buzzy-rnb  Friends, Soho, full night, Buzzy, DJ, R&B and hip-hop, ££
+  Dinner   Dishoom [soho] £2, Indian Restaurant
+           or: Flat Iron, Kintan, Bone Daddies, Shoryu Ramen Soho
+  Drinks   Cahoots [soho] £2, Cocktail Bar/Speakeasy
+           or: Ain't Nothin But...The Blues Bar, The John Snow, Waxy O'Connor's, The Green Man
+  Dancing  Zoo Bar & Club [covent-garden] £2, Night Club/Cocktail Bar
+           or: Cahoots, Bar Rumba, Soho Zebrano, Rhino at the Windmill | Soho, London
+  28 of 29 checks pass
+    ✗ leg time (11 min walk)
+
+By check, across all cases:
+    4/11  founder's pick offered
+    5/11  founder's pick in our data
+     6/9  music
+   29/41  right kind of venue (7.2)
+   24/30  leg time
+   49/60  2+ alternatives
+   19/20  vibe asked for
+   46/48  swaps aren't chains
+   59/60  in the area
+   59/60  shortlist mostly in area
+     8/8  cuisine (main)
+   58/58  in budget
+   43/43  swaps within a walk
+   58/58  LGBTQ+ only when asked
+   12/12  not a rejected pick
+     8/8  shortlist mostly right cuisine
+   17/17  met, or says so
+   12/12  drinks before dancing
+     4/4  travel shown as chosen
+     1/1  added stop is what they asked for
+     1/1  added stop is on the way
+
+Overall: 522 of 572 checks pass (91%) across 30 cases.
+Added to /home/runner/work/main-website/main-website/docs/recommendations/scoreboard.md. Fill in what changed.
