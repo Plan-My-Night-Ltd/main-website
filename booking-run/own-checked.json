@@ -245,10 +245,10 @@
   "name": "St Swithin's Wine Shippers",
   "type": "bar",
   "area": "Bankside",
-  "kind": "platform",
-  "url": "https://booking.resdiary.com/widget/Standard/StSwithinsWineShippers/53853?includeJquery=false",
-  "platform": "resdiary",
-  "platformId": "StSwithinsWineShippers/53853",
+  "kind": "own",
+  "url": "https://www.stswithinswineshippers.com/bookings",
+  "platform": null,
+  "platformId": null,
   "how": "live"
  },
  {
@@ -545,10 +545,10 @@
   "name": "Made in Italy",
   "type": "restaurant",
   "area": "Chelsea",
-  "kind": "platform",
-  "url": "https://booking.resdiary.com/widget/FixedSize/MADEINITALYKINGSROADCHELSEA/23600?includeJquery=false",
-  "platform": "resdiary",
-  "platformId": "MADEINITALYKINGSROADCHELSEA/23600",
+  "kind": "own",
+  "url": "https://www.madeinitalygroup.co.uk/book",
+  "platform": null,
+  "platformId": null,
   "how": "live"
  },
  {
@@ -641,10 +641,10 @@
   "name": "Gazette Chancery",
   "type": "restaurant",
   "area": "Clerkenwell",
-  "kind": "platform",
-  "url": "https://booking.resdiary.com/widget/Standard/GAZETTECHANCERY/27994?includeJquery=false",
-  "platform": "resdiary",
-  "platformId": "GAZETTECHANCERY/27994",
+  "kind": "own",
+  "url": "https://www.gazettebrasserie.co.uk/book-a-table",
+  "platform": null,
+  "platformId": null,
   "how": "live"
  },
  {
