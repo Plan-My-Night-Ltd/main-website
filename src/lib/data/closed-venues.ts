@@ -7,4 +7,14 @@ export const closedVenues = new Set([
   "lio", // its own website: the London venue has closed
   "lio-london", // the same place, listed twice
   "urban-golf", // its own website: Smithfield's last day was 25 July 2026
+  "raffles", // permanently closed (Varun, 1 Jan 2027); Google says so too
+  // Clubs found closed when the R&B nights were checked, 1 Jan 2027 (L-026).
+  "mahiki", // closed in 2021 (Wikipedia, London Night Guide)
+  "mahiki-kensington", // closed in 2019; Google says closed
+  "amika-london", // All In London, Yelp and Foursquare list it as closed
+  "dstrkt-vip-area", // London Night Guide and Google: closed
+  "wyld", // London Night Guide: closed
+  "no-41", // moved from Conduit Street to Kensington, then closed (Lux Guest List, Licklist)
+  "no-41-kensington", // the same club's last address
+  "the-la-club", // becoming a Nancy Spains pub, December 2026 (CAMRA)
 ]);
