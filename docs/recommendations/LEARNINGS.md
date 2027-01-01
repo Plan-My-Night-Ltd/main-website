@@ -261,7 +261,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 
 ### L-026 Check a venue is open before trusting its score
 - **Evidence:** 1 Jan 2027. R&B and hip-hop nights (27 areas, ££ and £££) found a matching club on 19 of 54, and 7 of those had closed: The LA Club, Wyld, Mahiki, No.41 and others. Google's check of 30 December already had some of them.
-- **Root causes:** Foursquare keeps closed venues listed for years, and the results of `check:closed` were saved as a file (`closed-check-2026-12-30.csv`) but never applied.
+- **Root causes:** Foursquare keeps closed venues listed for years, and the results of `check:closed` were saved as a file (`closed-check-2026-12-30.csv`) but not applied until 1 January (169 unpublished).
 - **Rule:** Run `check:closed -- --apply` after each import. Clubs change name and close more than anywhere else, so look up a club before raising its score.
 - **Status:** Nine clubs are on the closed list and four more count as R&B and hip-hop. 23 of 54 nights now find one, all open. Still none for Camden, King's Cross, Notting Hill, Dalston or Hackney.
 

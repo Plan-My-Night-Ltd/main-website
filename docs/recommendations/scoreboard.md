@@ -19,3 +19,4 @@ One row per `npm run eval:plans -- --record`. Record a run after every change to
 | 2027-01-01 | 30 | 522/572 (91%) | Booking links saved for 233 more restaurants and bars, 461 to 694 (`find:bookings`). No engine change. The code is the same as the row above; four more checks applied and one more passed. |
 | 2027-01-01 | 30 | 522/572 (91%) | Booking links saved for 100 more, 694 to 794: venues that take bookings on a page of their own site. Same picks as the row above. |
 | 2027-01-01 | 30 | 526/571 (92%) | Nine closed clubs off the site, The Cuckoo Club renamed NinetyNine Regent Street, and four clubs count as R&B and hip-hop (L-026). R&B nights that find an open club known for it: 23 of 54, from 12. |
+| 2027-01-01 | 30 | 526/571 (92%) | The 169 venues Google marked closed for good on 30 December unpublished, as `check:closed -- --apply` does: 2,691 live, from 2,860. Same score as the row above. |
