@@ -1,0 +1,1873 @@
+{
+ "totals": {
+  "restaurant": 449,
+  "bar": 12,
+  "club": 0
+ },
+ "rows": [
+  {
+   "slug": "thai-square-covent-garden",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "yayacas",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "mr-foggs-society-of-exploration",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "swift",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "108-brasserie",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "mitsu",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "lore-of-the-land",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "prosecco-house",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "franco-manca-covent-garden",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "mamounia-lounge",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "city-spice",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "sessions-arts-club",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "le-cafe-du-marche",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "rosas-thai-london-fields",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "feng-shang-princess",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "alexandrie-restaurant",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "medlar",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "sizlers",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "maiella-worth",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "myths-and-flames",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "salt-whisky-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "28-50-wine-workshop-and-kitchen",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "gordon-ramsay-street-pizza",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "mercer-roof-terrace",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-little-orange-door",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "humble-grape-islington",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-mall-tavern",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bao",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": true
+  },
+  {
+   "slug": "sabine",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-breakfast-club",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "hawksmoor",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bentleys-oyster-bar-and-grill",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "chelsea-counter",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "chourangi",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bills-restaurant-marylebone",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "palm-court-at-the-langham",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "brat",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "shawarma-bar",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "german-doner-and-grand-chips",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "mezcalito-chelsea",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "blacklock-covent-garden",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-real-greek-bermondsey",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "purezza-camden",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "blacklist-shisha-lounge",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-george",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-barley-mow-pub-mayfair",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "6-cavendish-square",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "quality-wines",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-cadogan-arms",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-trafalgar-public-house",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "randall-and-aubin",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-rooftop-at-the-hippodrome-casino",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bar-termini",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "clarette",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "hard-rock-cafe-london",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "vyta",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "akara-restaurant",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-remedy",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "kricket",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "acme-fire-cult",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "la-petite-auberge",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "fredericks",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "sticksnsushi-islington",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "saperavi-social",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "fatto-a-mano-kings-cross",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "santo-mare",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-williams-ale-and-cider-house",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "upstairs",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "azteca-chelsea",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "brook-house",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-fox-and-pheasant",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-melody-whisky-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-last-talisman",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-pizza-room-hackney",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-drapers-arms",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-duke-of-cambridge",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "may-fair-kitchen",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "mimi-mei-fair",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "jamavar",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-real-greek",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-bloomsbury-club-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "casa-fofo",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "tower-tandoori-restaurant",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-blue-stoops",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "holborn-dining-room",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "balans-soho-no-60",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "barrafina-kings-cross",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-nest",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "comptoir-cafe",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "caxton-grill",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "lagana",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-henderson-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "whiskey-and-seaweed",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "beaufort-house",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-hunters-moon",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bao-borough",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": true
+  },
+  {
+   "slug": "the-harrison-pub-and-hotel",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "keystone-crescent",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-rooftop-at-the-standard",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-duke-of-hamilton",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "uba",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bills-restaurant-covent-garden",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "coya-mayfair",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-wilmington",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "no-fifty-cheyne",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "honest-burgers-peckham",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "mildreds",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "piano-smithfield",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "turntable",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-understudy",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "burger-and-lobster-mayfair",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "brother-marcus-victoria",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "cay-tre",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bibida",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "alley-cats-pizza",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "dolsot",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "jam-delish",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "chapel-market-kitchen",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "harrys-kings-cross",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "vivat-bacchus-london-bridge",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "vivat-bacchus",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-union-tavern",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-abingdon",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-walmer-castle",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-scolt-head",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-corner",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "nine-lives-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "hudsons-house",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "lyaness",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "barts",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "breddos-tacos-clerkenwell",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "jean-georges-at-the-connaught",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-bar-at-the-athenaeum",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "byron",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-old-crown",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "alley-cats-pizza-marylebone",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "burlock",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "made-in-brasil",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "elystan-street",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "homeslice-city",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "lina-stores-bankside",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "eagle-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "kerridges-bar-and-grill",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-ivy-market-grill",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "behind-this-wall",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "ixchel",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "forza-wine",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "eco-restaurant",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "lina-stores",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "ga-kingsx-bar-and-kitchen",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "veeraswamy",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "boundary-rooftop",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "gong-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "franco-manca-bermondsey",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "canton-blue",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "tanakatsu",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-stage-at-the-londoner",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-vincent-rooms",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "whiteleys-kitchen-bar-and-cafe",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bottega-35",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "panta-rei",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bills-restaurant-bankside",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "spring-street-pizza",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bintang",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-coach-makers-arms-pub-marylebone",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "cock-and-lion",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "ninety-one-living-room",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-winemakers-club",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "tabac-cafe",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "raos-bar-and-restarant",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-mitre",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-little-yellow-door",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-kings-arms-bermondsey",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "red-lion-shoreditch-2",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "69-colebrooke-row",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-water-rats",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bar-tozino",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "chakra-kensington",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "umu-restaurant",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "inca-london",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-wine-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "artesian",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "rochelle-canteen",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "da-terra",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "benares",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "3-and-6-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-cavendish",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-orange-pub-and-boutique-hotel-belgravia",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-queens-arms",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bao-noodle-shop",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "players-social",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-princess-royal",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "viajante87",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "11-cadogan-gardens",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-britannia-borough",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-golden-fleece",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "jumbi",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-pigs-head",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-tattershall-castle",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "28-church-row",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": true
+  },
+  {
+   "slug": "the-prince-stoke-newington",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-duke-of-edinburgh",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-jackalope",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-lucky-pig-cocktail-bar",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "opera-tavern",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-earl-of-essex",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-racketeer",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-axe",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-gunmakers",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "farringdon-tap",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "lamb-and-trotter",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bone-daddies-kensington",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-fox",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-portman",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-listing",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-gun",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "gerrys-hot-subs",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bethnal-green-tavern",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "town-of-ramsgate",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-hanbury-arms",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-admiral-codrington",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "red-vine",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "andromeda-restaurant",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-oxford-arms",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "maxwells-bar-and-grill",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "honest-burgers-south-bank-2",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "bone-daddies-bermondsey",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "yum-yum-stoke-newington",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "ibai",
+   "type": "restaurant",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "pub-on-the-park",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "red-hand",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-hillgate",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  },
+  {
+   "slug": "the-leather-exchange",
+   "type": "bar",
+   "booking_url": null,
+   "booking_platform": null,
+   "booking_platform_id": null,
+   "accepts_reservations": null
+  }
+ ]
+}
