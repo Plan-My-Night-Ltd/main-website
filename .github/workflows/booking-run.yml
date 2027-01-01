@@ -1,0 +1,47 @@
+# Temporary: looks for booking pages and puts what it finds on this branch. Saves nothing to the database.
+name: Booking pages (temporary)
+on:
+  push:
+    branches: [booking-run]
+    paths: [booking-run/limit.txt]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run find:bookings -- list
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - run: npm run find:bookings -- look --limit "$(cat booking-run/limit.txt)" --parallel 12 > bookings/log.txt 2>&1 || echo "failed" >> bookings/log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bookings
+          path: bookings
+  keep:
+    needs: look
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bookings
+          path: booking-run/results
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add booking-run/results
+          git commit -m "Results"
+          git push
