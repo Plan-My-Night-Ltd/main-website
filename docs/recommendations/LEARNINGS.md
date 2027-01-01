@@ -36,7 +36,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 | Area | Every stop in the chosen neighbourhood. For Anywhere central, one cluster of stops. | Same street or Tube between stops. | Every stop within 1.3 km of the centre, nearer ranking higher; a note when it has to look wider. Area *labels* still come from the nearest area centre (Mayfair venues show as Carnaby). ✓ engine, ✗ labels |
 | Getting around | Each leg ≤ 10 min walking, ≤ 15 min by Tube or cab. The time is shown for the mode chosen. | | Hops up to 0.8/2/3 km. Cab legs show as cab (walk only next door). ~ |
 | Who's coming | Date: somewhere you can talk, not loud. Just me: bar seating, not a group-booking bar. Celebration: a sense of occasion, takes bookings. Work: bookable for groups. | Matching tags. | Tags only add points, and the tags are unreliable (L-004). ✗ |
-| Party size | 6 or more: takes bookings and has room. | | Booking data only nudges the score. Known for 563 of 2,860 venues. ✗ |
+| Party size | 6 or more: takes bookings and has room. | | Booking data only nudges the score. Booking links known for 794 venues (1 Jan 2027). ✗ |
 | Kind of night | The stops asked for, in order. | | ✓ |
 | Budget | Price band = the level chosen (one below only when nothing at the level fits). | | ✓ The exact level when any fits. 469 venues have no price at all. |
 | Energy | Chilled = conversation level. Pub = a proper pub. Dancing = a DJ or dance floor at the late stop. | | Tags only. ~ |
@@ -258,6 +258,12 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 - **Rule:** A bar is right for Chilled by its noise score, not because it's a cocktail bar: Mr Fogg's Residence is one, and it's loud.
 - **Still open:** R&B clubs are few (19 of 54 nights find one; the page says so on the rest). That's venue data, not the engine.
 - **Status:** Live from 31 Dec. Tested on the live venues first: 521 of 568 checks (92%).
+
+### L-026 Check a venue is open before trusting its score
+- **Evidence:** 1 Jan 2027. R&B and hip-hop nights (27 areas, ££ and £££) found a matching club on 19 of 54, and 7 of those had closed: The LA Club, Wyld, Mahiki, No.41 and others. Google's check of 30 December already had some of them.
+- **Root causes:** Foursquare keeps closed venues listed for years, and the results of `check:closed` were saved as a file (`closed-check-2026-12-30.csv`) but never applied.
+- **Rule:** Run `check:closed -- --apply` after each import. Clubs change name and close more than anywhere else, so look up a club before raising its score.
+- **Status:** Nine clubs are on the closed list and four more count as R&B and hip-hop. 23 of 54 nights now find one, all open. Still none for Camden, King's Cross, Notting Hill, Dalston or Hackney.
 
 ## Venue corrections from testing
 
