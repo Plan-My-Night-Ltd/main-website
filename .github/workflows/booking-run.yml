@@ -3,7 +3,7 @@ name: Recommendation test (temporary)
 on:
   push:
     branches: [booking-run]
-    paths: [booking-run/rename.txt]
+    paths: [booking-run/hide.txt]
 permissions:
   contents: write
 jobs:
@@ -18,9 +18,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: |
-          node booking-run/rename.mts
+          node booking-run/hide.mts
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/lib/register.mjs booking-run/rnb.mts now > booking-run/rnb-log.txt 2>&1 || true
-          npm run eval:plans -- --record > booking-run/eval3-log.txt 2>&1 || true
+          npm run eval:plans -- --record > booking-run/eval4-log.txt 2>&1 || true
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -29,5 +29,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add booking-run docs
-          git commit -m "Renamed"
+          git commit -m "Hidden"
           git push
