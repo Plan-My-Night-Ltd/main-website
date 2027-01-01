@@ -5,14 +5,13 @@ import { AreaTile } from "@/components/area-tile";
 import { NightLine } from "@/components/night-line";
 import { button } from "@/components/ui";
 import { VenueFacts } from "@/components/venue-facts";
-import { regionLabel } from "@/lib/data/areas";
 import { buildPlan } from "@/lib/plan/build";
 import { photo } from "@/lib/photos";
 import { impliedTags, wantedTags, type Answers } from "@/lib/plan/answers";
 import { venueTagLabels } from "@/lib/plan/venue-tags";
 import type { Venue } from "@/lib/types";
 import { hoursLine, priceLine, venueTypeLabel } from "@/lib/format";
-import { getArea, listAreas, planCandidates, shownAreas, venueCountsByArea } from "@/lib/venues";
+import { getArea, listAreas, planCandidates, shownAreas } from "@/lib/venues";
 
 const SATURDAY = 5;
 
@@ -36,7 +35,7 @@ const exampleAnswers: Answers = {
 
 export default async function Home() {
   // A real plan from the engine, so the example always matches what guests get.
-  const [candidates, counts] = await Promise.all([planCandidates(exampleAnswers), venueCountsByArea()]);
+  const candidates = await planCandidates(exampleAnswers);
   const example = buildPlan(exampleAnswers, candidates, listAreas());
   // The door-policy example needs a venue we've checked; the section is hidden until there is one.
   const factsVenue = example.stops.map((s) => s.venue).find((v) => v?.verified && v.dressCode && v.doorPolicy);
@@ -104,18 +103,11 @@ export default async function Home() {
             </Link>
           }
         >
-          {areas.map((area) => {
-            const count = counts.get(area.slug) ?? 0;
-            return (
-              <li key={area.slug} className="w-[68vw] shrink-0 snap-start sm:w-[38vw] lg:w-[23vw] xl:w-[18.5rem]">
-                <AreaTile
-                  area={area}
-                  note={count > 0 ? `${count} places` : regionLabel[area.region]}
-                  sizes="(min-width: 1280px) 296px, (min-width: 1024px) 23vw, (min-width: 640px) 38vw, 68vw"
-                />
-              </li>
-            );
-          })}
+          {areas.map((area) => (
+            <li key={area.slug} className="w-[68vw] shrink-0 snap-start sm:w-[38vw] lg:w-[23vw] xl:w-[18.5rem]">
+              <AreaTile area={area} sizes="(min-width: 1280px) 296px, (min-width: 1024px) 23vw, (min-width: 640px) 38vw, 68vw" />
+            </li>
+          ))}
         </AreaCarousel>
       </section>
 
