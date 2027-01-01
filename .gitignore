@@ -48,3 +48,6 @@ next-env.d.ts
 scripts/.last-tag-batch
 scripts/.tag-results/
 scripts/.venue-scores/
+
+# npm run find:bookings
+/bookings/
