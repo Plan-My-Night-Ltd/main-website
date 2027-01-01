@@ -30,9 +30,10 @@ const notTable = /gift|voucher|event|part(y|ies)|private|hire|christmas|xmas|new
 const ownBookingPath = /\/(book|book-now|book-online|book-a-table|book-table|booking|bookings|reserve|reserve-a-table|reservation|reservations|table-bookings?|make-a-(booking|reservation))(\.html?|\.php)?\/?$/i;
 
 // Booking systems with no id we can read. The page the button opens is saved as it is.
-const bookingHosts = /(^|\.)(opentable\.[a-z.]+|sevenrooms\.com|resy\.com|resdiary\.com|exploretock\.com|thefork\.[a-z.]+|designmynight\.com|quandoo\.[a-z.]+|tablein\.com|eveve\.com|favouritetable\.com|dojo\.app|zonal\.co\.uk|tablepath\.com|mozrest\.com|superbexperience\.com|nowbookit\.com|tablecheck\.com|tableagent\.com|simpleerb\.com|guestplan\.com|liveres\.co\.uk|bookatable\.[a-z.]+|stampede\.ai|useyourlocal\.com)$/i;
+const bookingHosts = /(^|\.)(opentable\.[a-z.]+|sevenrooms\.com|resy\.com|resdiary\.com|exploretock\.com|thefork\.[a-z.]+|designmynight\.com|quandoo\.[a-z.]+|tablein\.com|eveve\.com|favouritetable\.com|dojo\.app|zonal\.co\.uk|tablepath\.com|mozrest\.com|superbexperience\.com|nowbookit\.com|tablecheck\.com|tableagent\.com|simpleerb\.com|guestplan\.com|liveres\.co\.uk|bookatable\.[a-z.]+|stampede\.ai|walkup\.co|useyourlocal\.com)$/i;
 
 const host = (link: string) => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const secure = (link: string) => cleanBookingUrl(link).replace(/^http:/i, "https:");
 const plainUrl = (link: string) => { try { const u = new URL(link); u.hash = ""; return u.toString(); } catch { return link; } };
 
 type Button = { text: string; href: string; index: number };
@@ -103,9 +104,9 @@ async function look(context: BrowserContext, v: Target): Promise<Result> {
     if (!links.length) return null;
     const mine = pickBranch(links, { name: v.name, area: v.area, address: v.address });
     if (!mine) { unclear ??= links.map((l) => l.url).slice(0, 12); return null; }
-    return { kind: "platform", url: cleanBookingUrl(mine.url), platform: mine.platform, platformId: mine.id, on: page.url(), says: await saysOn(page) };
+    return { kind: "platform", url: secure(mine.url), platform: mine.platform, platformId: mine.id, on: page.url(), says: await saysOn(page) };
   };
-  const hosted = (link: string, on: string, says?: string): Found => ({ kind: "hosted", url: cleanBookingUrl(link), platform: platformFromName(host(link)) ?? "other", platformId: null, on, says });
+  const hosted = (link: string, on: string, says?: string): Found => ({ kind: "hosted", url: secure(link), platform: platformFromName(host(link)) ?? "other", platformId: null, on, says });
 
   while (queue.length && visited.size < MAX_PAGES) {
     const link = plainUrl(queue.shift()!);
