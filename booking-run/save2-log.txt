@@ -1,0 +1,8 @@
+
+> planmynights-web@0.1.0 find:bookings
+> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/find-bookings.mts save --kinds platform,own
+
+102 of 102 booking pages saved.
+the-real-greek-bermondsey corrected {"booking_url":null,"accepts_reservations":null}
+the-real-greek corrected {"booking_url":null,"accepts_reservations":null}
+the-old-crown corrected {"booking_url":"https://www.theoldcrownpublichouse.com/reservations"}
