@@ -1,39 +1,15 @@
-# Temporary: saves the checked booking links where a venue has none, and corrects three.
-name: Booking pages (temporary)
+# Temporary: runs the recommendation test on the live venue data. Reads only.
+name: Recommendation test (temporary)
 on:
   push:
     branches: [booking-run]
-    paths: [booking-run/save2.txt]
-concurrency: venue-import
+    paths: [booking-run/eval2.txt]
+permissions:
+  contents: write
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: node booking-run/test-finder.mts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: test
-          path: booking-run/test-finder.json
-  save:
-    needs: test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,18 +17,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
-        with:
-          name: test
-          path: booking-run
-      - run: mkdir -p bookings && cp booking-run/own-checked.json bookings/found.json
-      - run: node booking-run/state.mts booking-run/before2.json
-      - run: npm run find:bookings -- save --kinds platform,own > booking-run/save2-log.txt 2>&1 || echo failed >> booking-run/save2-log.txt
-      - run: node booking-run/correct.mts >> booking-run/save2-log.txt 2>&1 || echo failed >> booking-run/save2-log.txt
-      - run: node booking-run/state.mts booking-run/after2.json
+      - run: npm run eval:plans -- --record > booking-run/eval2-log.txt 2>&1 || echo failed >> booking-run/eval2-log.txt
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add booking-run/before2.json booking-run/after2.json booking-run/save2-log.txt booking-run/test-finder.json
-          git commit -m "Saved 2"
+          git add booking-run docs
+          git commit -m "Tested 2"
           git push
