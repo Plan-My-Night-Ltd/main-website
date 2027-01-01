@@ -1,0 +1,102 @@
+
+> planmynights-web@0.1.0 find:bookings
+> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/find-bookings.mts look --parallel 12
+
+50 of 282
+100 of 282
+150 of 282
+200 of 282
+250 of 282
+hosted  28 Church Row (Hampstead): https://app.walkup.co/create_booking/vendor/xeF1tLqEu9tmiCLycVDYKZmQ6T4Hoalw8wEeFNv6HDo_restaurant
+hosted  Star of Bethnal Green (Bethnal Green): https://www.designmynight.com/london/pubs/bethnal-green/the-star-of-bethnal-green/slay-the-night-new-years-eve-party?t=tickets
+hosted  The Dugout (Borough): https://www.designmynight.com/london/bars/london-bridge/belushis-london-bridge/superbowl-lxi-at-belushis-london-bridge?t=tickets
+hosted  The Kings Arms (Bermondsey): https://bookings.designmynight.com/book?venue_id=531d87670a8efb64743520ca
+hosted  The Star of Kings (King's Cross): https://www.designmynight.com/london/pubs/kings-cross/the-star-of-kings/the-star-of-kings-presents-the-alternative-80s-new-years-eve-ball?t=tickets
+hosted  The Water Rats (King's Cross): https://web.dojo.app/create_booking/vendor/5SQ3Ft9csGhlTqAQQhovfTOBtW6b7qCbKeFyWPMX2K0_restaurant
+hosted  Yum Yum (Stoke Newington): https://booking.favouritetable.com/?SiteCode=2297
+own  Bad Moon Cafe (Borough): https://www.badmooncafe.co.uk/bookings/
+own  Bermondsey Bar & Kitchen (Bermondsey): https://www.bermondseybarandkitchen.co.uk/bookings
+own  Caphe House (Bermondsey): https://www.caphehouse.com/bookings
+own  Cherry On (Notting Hill): https://cherryon.co.uk/book-a-table/
+own  Craft Cocktail Company (Bethnal Green): https://craftcocktailcompany.com/reservations/
+own  Crown & Anchor (Covent Garden): https://crownandanchornealst.co.uk/book/
+own  Dog and Duck (Soho): https://www.nicholsonspubs.co.uk/restaurants/london/thedogandducksoholondon/bookings
+own  Doña (Stoke Newington): https://bardonalondon.com/reservations
+own  Flavours of Naples (Borough): https://www.flavoursofnaples.com/bookings
+own  Goat Tavern (Kensington): https://www.greeneking.co.uk/book
+own  La Patagonia (Camden): https://www.lapatagonia.co.uk/book-a-table/
+own  Masala Zone Soho (Soho): https://www.masalazone.com/reservations/
+own  Megan's Old Town (Clapham): https://megans.co.uk/bookings/
+own  Niche (Islington): https://www.nichefoodanddrink.com/book
+own  Old Thameside Inn (Bankside): https://www.nicholsonspubs.co.uk/restaurants/london/theoldthamesideinnlondonbridge/bookings
+own  Pizza Union (Covent Garden): https://www.pizzaunion.com/book-now/
+own  Prince Alfred (Notting Hill): https://prince-alfred.co.uk/book/
+own  Rising Sun (Clerkenwell): https://risingsunfarringdon.co.uk/book/
+own  Simmons Bar (Soho): https://www.simmonsbar.co.uk/book-now/
+own  Tequila Mockingbird (Brixton): https://www.tequilamock.com/bookings
+own  The Barrel Project (Bermondsey): https://www.thebarrelproject.co.uk/bookings
+own  The Bobbin (Clapham): https://www.thebobbinclapham.com/booking/
+own  The Boot & Flogger (Borough): https://www.davy.co.uk/bookings/?venue_id=52b048160a8efb325f0a4a52
+own  The Clachan (Carnaby): https://www.nicholsonspubs.co.uk/restaurants/london/theclachankinglystreetlondon/bookings
+own  The CLF Art Lounge (Peckham): https://www.clfartlounge.com/book
+own  The Cocktail Club (Shoreditch): https://www.thecocktailclub.com/bars/shaftesbury-avenue/book
+own  The Golden Lion (Camden): https://www.goldenlioncamden.com/reservations
+own  The Good Egg Restaurant Stoke Newington (Islington): https://www.thegoodegg.co/book-a-table/
+own  The Horse & Groom (Shoreditch): https://www.thehorseandgroom.net/bookings
+own  The King & Co (Clapham): https://thekingandco.uk/book/
+own  The Port House (Covent Garden): https://www.porthouse.ie/book
+own  The Sekforde (Clerkenwell): https://www.thesekforde.com/book
+own  The Ten Bells (Shoreditch): https://www.tenbells.com/bookings
+own  The White Swan (Covent Garden): https://www.nicholsonspubs.co.uk/restaurants/london/thewhiteswanlondon/bookings
+own  The Windsor Castle (Victoria): https://windsorcastle-victoria.co.uk/book/
+own  The World's End (Camden): https://theworldsend.co.uk/book/
+own  Ye Olde Watling (Bankside): https://www.nicholsonspubs.co.uk/restaurants/london/yeoldewatlingwatlingstreetlondon/bookings
+platform  108 Brasserie (Marylebone): https://www.sevenrooms.com/explore/108brasserie/reservations/create/search
+platform  BAO (King's Cross): https://www.sevenrooms.com/explore/baokingscross/reservations/create/search
+platform  Bentley's Oyster Bar & Grill (Soho): https://www.sevenrooms.com/explore/bentleys/reservations/create/search
+platform  Bill's Restaurant (Marylebone): https://www.opentable.co.uk/r/bills-restaurant-and-bar-baker-street-london
+platform  Brat (Shoreditch): https://www.sevenrooms.com/explore/bratshoreditch/reservations/create/search
+platform  Chelsea Counter (Mayfair): https://www.sevenrooms.com/explore/chelseacounter/reservations/create/search
+platform  City Spice (Shoreditch): https://www.opentable.co.uk/restaurant/profile/87796
+platform  Feng Shang Princess (Camden): https://www.sevenrooms.com/explore/fengshangprincess/reservations/create/search
+platform  German Doner & Grand Chips (Dalston): https://www.opentable.co.uk/restaurant/profile/465948
+platform  Gordon Ramsay Street Pizza (Bankside): https://www.opentable.co.uk/r/gordon-ramsay-street-pizza-st-pauls-london
+platform  Hawksmoor (Soho): https://www.opentable.co.uk/restaurant/profile/92079
+platform  Humble Grape Islington (Islington): https://www.sevenrooms.com/explore/humblegrapeislington/reservations/create/search
+platform  Le Cafe du Marche (Clerkenwell): https://www.sevenrooms.com/explore/lecafedumarche/reservations/create/search
+platform  Lore of the Land (Fitzrovia): https://www.opentable.co.uk/restaurant/profile/184053
+platform  Medlar (Chelsea): https://www.opentable.co.uk/restaurant/profile/92952
+platform  Mercer Roof Terrace (Bankside): https://www.opentable.co.uk/r/mercer-roof-terrace-reservations-london?restref=145677&lang=en-GB
+platform  Mitsu (Shoreditch): https://www.sevenrooms.com/explore/mitsulondon/reservations/create/search
+platform  Myths & Flames (Camden): https://www.opentable.co.uk/restaurant/profile/319194
+platform  Purezza Camden (Camden): https://www.opentable.co.uk/r/purezza-camden-london
+platform  Quality Wines (Clerkenwell): https://www.opentable.co.uk/r/quality-wines-reservations-london?restref=282684
+platform  Santo Remedio (Shoreditch): https://www.opentable.co.uk/restaurant/profile/330555
+platform  Sessions Arts Club (Clerkenwell): https://www.sevenrooms.com/explore/sessionsartsclub/reservations/create/search
+platform  Sizlers (Hammersmith): https://www.opentable.co.uk/restaurant/profile/97161
+platform  Thai Square (Covent Garden): https://www.sevenrooms.com/explore/thaisquaretrafalgarsquare/reservations/create/search
+platform  The Breakfast Club (Soho): https://www.sevenrooms.com/explore/thebreakfastclubsohoberwickstreet/reservations/create/search
+platform  The Cadogan Arms (Chelsea): https://www.sevenrooms.com/explore/thecadoganarms/reservations/create/search
+platform  The Courtroom Bar (Bermondsey): https://www.sevenrooms.com/explore/shakedownbarrestaurantlondx/reservations/create/search
+platform  The George (Fitzrovia): https://www.sevenrooms.com/explore/thegeorgepub/reservations/create/search
+platform  The Little Orange Door (Clapham): https://www.sevenrooms.com/explore/thelittleorangedoor/reservations/create/search
+platform  The Mall Tavern (Notting Hill): https://www.sevenrooms.com/explore/themalltavernnottinghill/reservations/create/search
+platform  The Real Greek (Bermondsey): https://eu.sevenrooms.com/explore/therealgreek-towerbridge/reservations/create/search
+platform  The Trafalgar Public House (Chelsea): https://booking.resdiary.com/widget/Standard/TheTrafalgarPub/63684?includeJquery=true
+platform  Town House Restaurant (Chelsea): https://www.sevenrooms.com/explore/thekensington/reservations/create/search
+platform  Vagabond Wines (Shoreditch): https://www.sevenrooms.com/explore/vagabondwines/reservations/create/search
+platform  Yayacas (Shoreditch): https://www.sevenrooms.com/explore/yayacas/reservations/create/search
+
+bar: failed: 19
+bar: hosted: 5
+bar: none: 96
+bar: own: 27
+bar: platform: 14
+bar: unclear: 6
+restaurant: failed: 19
+restaurant: hosted: 2
+restaurant: none: 54
+restaurant: own: 10
+restaurant: platform: 21
+restaurant: unclear: 9
+Nothing saved.

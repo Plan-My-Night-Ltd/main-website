@@ -1,0 +1,90 @@
+
+> planmynights-web@0.1.0 find:bookings
+> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/find-bookings.mts look --parallel 12
+
+50 of 282
+100 of 282
+150 of 282
+200 of 282
+250 of 282
+hosted  Andromeda Restaurant (Camden): https://web.dojo.app/create_enquiry/vendor/JU8UvvQOur4qciCVZCMw4ai_-xGzxkCgWEm_KlpZ59g_restaurant
+hosted  Bone Daddies (Bermondsey): https://web.dojo.app/create_booking/vendor/mC_K6GPPIjevSb7YHzwfE0XOrfLr-V1-YSgH2RkrA2s_restaurant
+hosted  Ibai (Clerkenwell): https://www.sevenrooms.com/landing/ibailondon
+hosted  Maxwell's Bar & Grill (Covent Garden): https://bookings.designmynight.com/book?venue_id=57222ad8426ba18079e17c09&venue_group=543cf9ca2b588fb934ce0840&type=67ef9c03728b117db81021d3&num_people=&time=&duration=&notes=&locale=en-GB
+hosted  The Admiral Codrington (Chelsea): https://bookings.designmynight.com/book?venue_id=54aa6dc20df690f01951d59b&type=616d5c05ae2917474b528e73
+hosted  The Axe (Stoke Newington): https://web.dojo.app/create_booking/vendor/0xXoI3GwYrnaSajl_DoI1aQEBc3wG6DuJI8I8HpYCzI_restaurant
+hosted  The Listing (Bankside): https://bookings.designmynight.com/book?venue_id=62f26c9b42edd3703811e683
+own  Albert's Schloss (Soho): https://www.albertsschloss.com/book-now/
+own  Alexander the Great (Camden): https://alexanderthegreatgreekrestaurant.co.uk/en/reservation
+own  All Bar One (Covent Garden): https://www.allbarone.co.uk/bookings
+own  Be At One (Shoreditch): https://www.beatone.co.uk/bookings
+own  Belle Livingstone's 58th Street Country Club (Peckham): https://58thstreet.co.uk/reservations/
+own  Blame Gloria (Covent Garden): https://www.blamegloria.co.uk/book
+own  Bloomsbury Lanes (King's Cross): https://bloomsburybowling.com/book-now
+own  Bourne & Hollingsworth Buildings (Clerkenwell): https://www.bandhbuildings.com/book-now
+own  Cafe Pacifico (Covent Garden): https://cafe-pacifico.com/reservations/
+own  Cosy Kettle (King's Cross): https://www.thesomerstowncoffeehouse.co.uk/book
+own  Doggett's Coat & Badge (Bankside): https://www.nicholsonspubs.co.uk/restaurants/london/doggettscoatandbadgesouthbanklondon/bookings
+own  Homeboy (Islington): https://homeboybar.com/book-now/
+own  Made in Italy (Chelsea): https://www.madeinitalygroup.co.uk/book
+own  Masala Zone Covent Garden (Covent Garden): https://www.masalazone.com/reservations/
+own  Nineteen Twenty (Clerkenwell): https://www.19-20.co.uk/bookings/
+own  Nonos (King's Cross): https://www.nonos.co.uk/pages/book-a-table
+own  Prince of Wales (Kensington): https://www.greeneking.co.uk/pubs/greater-london/prince-of-wales-kensington/book
+own  Simmons Bar (Clapham): https://www.simmonsbar.co.uk/book-now/
+own  St George's Tavern (Victoria): https://www.nicholsonspubs.co.uk/restaurants/london/thestgeorgestavernvictorialondon/bookings
+own  Supawan (King's Cross): https://supawan.co.uk/reservations
+own  The Cocktail Club (Bethnal Green): https://www.thecocktailclub.com/bars/shaftesbury-avenue/book
+own  The Mudlark (Bankside): https://www.nicholsonspubs.co.uk/restaurants/london/themudlarklondonbridge/bookings
+own  The Porterhouse (Covent Garden): https://porterhouse.london/bookings/
+own  The Thirsty Scholar (Marylebone): https://thirstyscholar.london/reservation/
+platform  11 Cadogan Gardens (Chelsea): https://www.sevenrooms.com/explore/chelseabar/reservations/create/search
+platform  Acme Fire Cult (Dalston): https://www.sevenrooms.com/explore/acmefirecult/reservations/create/search
+platform  Barrafina (King's Cross): https://www.sevenrooms.com/explore/barrafinacoaldropsyard/reservations/create/search
+platform  Behind This Wall (Hackney): https://www.opentable.co.uk/r/behind-this-wall-london?avt=eyJ2IjoyLCJtIjowLCJwIjowLCJzIjowLCJuIjowfQ&p=2&sd=2023-04-27T19%3A00%3A00
+platform  Bill's Restaurant (Covent Garden): https://www.opentable.co.uk/r/bills-restaurant-and-bar-covent-garden-london
+platform  Breddos Tacos Clerkenwell (Clerkenwell): https://www.sevenrooms.com/explore/breddostacosclerkenwell/reservations/create/search
+platform  Brother Marcus (Chelsea): https://www.sevenrooms.com/explore/brothermarcusangel/reservations/create/search
+platform  Brother Marcus (Victoria): https://www.sevenrooms.com/explore/brothermarcusvictoria/reservations/create/search
+platform  Burger & Lobster Mayfair (Mayfair): https://www.opentable.co.uk/restaurant/profile/208032
+platform  Byron (Covent Garden): https://www.sevenrooms.com/explore/byroncentralstgiles/reservations/create/search
+platform  Carluccio's (Chelsea): https://www.opentable.co.uk/restaurant/profile/209991
+platform  Eco Restaurant (Clapham): https://www.sevenrooms.com/explore/ecorestaurant/reservations/create/search
+platform  Forza Wine (Peckham): https://www.sevenrooms.com/explore/forzawine/reservations/create/search
+platform  GA KingsX Bar & Kitchen (King's Cross): https://www.opentable.co.uk/restaurant/profile/23421
+platform  Harry's King's Cross (King's Cross): https://www.opentable.co.uk/r/harrys-kings-cross-london?avt=eyJ2IjozLCJtIjowLCJwIjowLCJzIjowLCJuIjowfQ&p=2&sd=2026-10-28T19%3A00%3A00
+platform  Jam Delish (Islington): https://www.opentable.co.uk/restaurant/profile/269517
+platform  Kaso Rooftop Bar & Kitchen (Shoreditch): https://www.sevenrooms.com/explore/onehundredshoreditchrooftop/reservations/create/search
+platform  Made in Brasil (Camden): https://www.sevenrooms.com/explore/madeinbrasil/reservations/create/search
+platform  Mildreds (King's Cross): https://www.sevenrooms.com/explore/mildredskingscross/reservations/create/search
+platform  Nine Lives Bar (Bermondsey): https://www.sevenrooms.com/explore/nineliveslondon/reservations/create/search
+platform  Piano Smithfield (Clerkenwell): https://www.designmynight.com/london/bars/city-of-london/piano-smithfield
+platform  The Abingdon (Kensington): https://www.sevenrooms.com/explore/theabingdon/reservations/create/search
+platform  The Bar at The Athenaeum (Mayfair): https://www.sevenrooms.com/explore/attheathenaeum/reservations/create/search
+platform  The Corner (Bankside): https://www.sevenrooms.com/explore/cornercafebar/reservations/create/search
+platform  The Ivy Market Grill (Covent Garden): https://www.opentable.co.uk/restaurant/profile/116793
+platform  The Old Crown (Covent Garden): https://booking.resdiary.com/widget/Standard/TheOldCrownPublicHouse/27080?includeJquery=false
+platform  The Scolt Head (Dalston): https://www.opentable.co.uk/restaurant/profile/103380
+platform  The Understudy (South Bank): https://www.sevenrooms.com/explore/theunderstudyatnationaltheatre/reservations/create/search
+platform  The Union Tavern (Clerkenwell): https://www.sevenrooms.com/explore/theuniontavernfarringdon/reservations/create/search
+platform  The Walmer Castle (Notting Hill): https://www.opentable.co.uk/restaurant/profile/317190
+platform  The Wilmington (Clerkenwell): https://www.opentable.co.uk/restaurant/profile/98361
+platform  Three Sheets Dalston (Dalston): https://www.opentable.co.uk/restaurant/profile/352743
+platform  Turntable (Clerkenwell): https://www.opentable.co.uk/restaurant/profile/113220
+platform  Uba (Shoreditch): https://www.sevenrooms.com/explore/uba/reservations/create/search
+platform  Vivat Bacchus (Clerkenwell): https://www.sevenrooms.com/explore/vivatbacchusfarringdon/reservations/create/search
+platform  Vivat Bacchus London Bridge (Borough): https://www.sevenrooms.com/explore/vivatbacchuslondonbridge/reservations/create/search
+
+bar: failed: 22
+bar: hosted: 3
+bar: none: 95
+bar: own: 17
+bar: platform: 22
+bar: unclear: 4
+restaurant: failed: 18
+restaurant: hosted: 4
+restaurant: none: 73
+restaurant: own: 7
+restaurant: platform: 14
+restaurant: unclear: 3
+Nothing saved.
