@@ -1,4 +1,4 @@
-// Monthly Foursquare import: the best-rated restaurants, bars and clubs in the
+// The Foursquare import: the best-rated restaurants, bars and clubs in the
 // chosen areas, written to the venues table. Which columns the import may change is described in
 // supabase/migrations/20261109000100_foursquare_venues.sql.
 //
@@ -6,14 +6,20 @@
 //   options: --types bar,club  --max-calls 200  --radius 700
 //            --save file.json  (keep what Foursquare returned)  --from file.json  (reuse it, no API calls)
 //            --dry-run         (don't write to the database)
+//            --if-due          (stop, at no cost, unless a live venue was last refreshed 29 days ago or more)
+//
+// Foursquare lets us keep its data for 30 days without a refresh. So venues on the site that
+// the searches below don't bring back are then asked for one by one, and any that still can't
+// be refreshed are taken off the site. Running every 29 days keeps everything live inside the 30.
 //
 // Each area is one box around its centre, searched best-rated first, so a few
 // calls get the places worth recommending and skip the long tail of stale and
 // unrated listings. Every call asks for opening hours and social media, which makes
-// it a Premium call (about 1.9 cents): 5 calls an area, about $2.80 for all 30.
+// it a Premium call (about 1.9 cents): 5 calls an area, about $2.80 for all 30. Asking for
+// one venue is a call too, so the 500 or so the searches miss add about $9.
 // Instagram handles only fill gaps: one set by hand is never replaced.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { areas, launchAreaSlugs } from "../src/lib/data/areas.ts";
@@ -41,7 +47,7 @@ type Place = {
 
 type Found = { place: Place; types: VenueType[] };
 
-const FSQ_SEARCH = "https://places-api.foursquare.com/places/search";
+const FSQ_PLACES = "https://places-api.foursquare.com/places";
 const FSQ_VERSION = "2025-06-17";
 const USD_PER_CALL = 18.75 / 1000; // Premium tier, first 100,000 calls a month
 const FIELDS = "fsq_place_id,name,categories,location,latitude,longitude,hours,price,rating,tastes,website,social_media,menu,tel,date_closed";
@@ -52,8 +58,12 @@ const CATEGORY: Record<VenueType, string> = {
 };
 // Pages of 50 per area. Clubs are rare enough that one page holds them all.
 const PAGES: Record<VenueType, number> = { restaurant: 2, bar: 2, club: 1 };
-// Not seen for this long (three monthly runs) means closed or no longer near the top.
-const STALE_AFTER_DAYS = 90;
+const REFRESH_EVERY_DAYS = 29;
+// A live venue this old after a run is one Foursquare no longer has, or we no longer want.
+const STALE_AFTER_DAYS = 28;
+// More than this share at once means something has gone wrong, not that London has closed.
+const MAX_STALE_SHARE = 0.15;
+const PLACES_AT_ONCE = 5;
 const MAX_TUBE_KM = 1.5;
 
 const { values: args } = parseArgs({
@@ -65,6 +75,7 @@ const { values: args } = parseArgs({
     save: { type: "string" },
     from: { type: "string" },
     "dry-run": { type: "boolean", default: false },
+    "if-due": { type: "boolean", default: false },
   },
 });
 
@@ -80,7 +91,7 @@ if (!runTypes.every((t) => t in CATEGORY)) throw new Error(`--types must be from
 class BudgetSpent extends Error {}
 let calls = 0;
 
-async function fsqFetch(url: string): Promise<Response> {
+async function fsqFetch(url: string, orMissing = false): Promise<Response> {
   const key = process.env.FOURSQUARE_API_KEY;
   if (!key) throw new Error("FOURSQUARE_API_KEY isn't set.");
   if (calls >= maxCalls) throw new BudgetSpent();
@@ -89,7 +100,7 @@ async function fsqFetch(url: string): Promise<Response> {
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${key}`, "X-Places-Api-Version": FSQ_VERSION, Accept: "application/json" },
     });
-    if (res.ok) return res;
+    if (res.ok || (orMissing && res.status === 404)) return res;
     if ((res.status === 429 || res.status >= 500) && attempt < 3) {
       await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
       continue;
@@ -115,7 +126,7 @@ async function searchArea(box: Box, type: VenueType, found: Map<string, Found>) 
     limit: "50",
     fields: FIELDS,
   });
-  let url: string | null = `${FSQ_SEARCH}?${params}`;
+  let url: string | null = `${FSQ_PLACES}/search?${params}`;
   for (let page = 0; url && page < PAGES[type]; page++) {
     const res = await fsqFetch(url);
     for (const p of ((await res.json()) as { results: Place[] }).results) {
@@ -125,6 +136,12 @@ async function searchArea(box: Box, type: VenueType, found: Map<string, Found>) 
     }
     url = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get("link") ?? "")?.[1] ?? null;
   }
+}
+
+/** One place by its id, or null when Foursquare no longer has it. */
+async function fetchPlace(id: string): Promise<Place | null> {
+  const res = await fsqFetch(`${FSQ_PLACES}/${encodeURIComponent(id)}?${new URLSearchParams({ fields: FIELDS })}`, true);
+  return res.ok ? ((await res.json()) as Place) : null;
 }
 
 function inBox(b: Box, lat: number, lng: number): boolean {
@@ -318,6 +335,45 @@ function slugify(s: string): string {
 
 // ---------- Run ----------
 
+function database() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.");
+  return createClient(url, serviceKey, { auth: { persistSession: false } });
+}
+
+async function selectAll<T>(table: string, columns: string, liveOnly = false): Promise<T[]> {
+  const client = database();
+  const rows: T[] = [];
+  for (let start = 0; ; start += 1000) {
+    const all = client.from(table).select(columns).order("id");
+    const { data, error } = await (liveOnly ? all.eq("published", true).eq("source", "foursquare") : all).range(start, start + 999);
+    if (error) throw new Error(`Reading ${table}: ${error.message}`);
+    rows.push(...(data as T[]));
+    if (data.length < 1000) return rows;
+  }
+}
+
+// Counted in whole days, so a run that starts a few minutes earlier than the last still counts.
+if (args["if-due"]) {
+  const { data, error } = await database()
+    .from("venues")
+    .select("last_seen_at")
+    .eq("source", "foursquare")
+    .eq("verified", false)
+    .eq("published", true)
+    .order("last_seen_at", { ascending: true, nullsFirst: true })
+    .limit(1);
+  if (error) throw new Error(`Reading the last refresh: ${error.message}`);
+  const oldest = data[0] && new Date(data[0].last_seen_at ?? 0);
+  const day = (d: Date) => Math.floor(d.getTime() / 86_400_000);
+  const age = oldest ? day(runStart) - day(oldest) : Infinity;
+  if (age < REFRESH_EVERY_DAYS) {
+    console.log(`Not due: the oldest live venue was refreshed ${age} days ago. Next run in ${REFRESH_EVERY_DAYS - age} days.`);
+    process.exit(0);
+  }
+}
+
 const found = new Map<string, Found>();
 const boxes = runAreas.map((a) => boxAround(a, radiusM));
 let complete = true;
@@ -344,6 +400,39 @@ if (args.from) {
   }
 }
 
+const inRun = (v: { lat: number; lng: number; type: string }) =>
+  runTypes.includes(v.type as VenueType) && (args.areas === "all" || boxes.some((b) => inBox(b, v.lat, v.lng)));
+
+// Live venues the searches didn't bring back, oldest first so a run cut short starts where it matters.
+if (complete && !args.from && !args["dry-run"]) {
+  const live = await selectAll<{ fsq_id: string | null; lat: number; lng: number; type: VenueType; last_seen_at: string | null }>(
+    "venues", "id, fsq_id, lat, lng, type, last_seen_at, published", true,
+  );
+  const missed = live
+    .filter((v) => v.fsq_id && !found.has(v.fsq_id) && inRun(v))
+    .sort((a, b) => (a.last_seen_at ?? "").localeCompare(b.last_seen_at ?? ""));
+  const before = calls;
+  let gone = 0;
+  const queue = [...missed];
+  try {
+    await Promise.all(
+      Array.from({ length: PLACES_AT_ONCE }, async () => {
+        for (let v = queue.shift(); v; v = queue.shift()) {
+          const place = await fetchPlace(v.fsq_id!);
+          if (place) found.set(v.fsq_id!, { place: { ...place, fsq_place_id: v.fsq_id! }, types: [v.type] });
+          else gone++;
+        }
+      }),
+    );
+  } catch (e) {
+    queue.length = 0;
+    if (!(e instanceof BudgetSpent)) throw e;
+    complete = false;
+    console.warn(`\nStopped at the --max-calls limit (${maxCalls}) with venues left to refresh; none will be unpublished as stale.`);
+  }
+  console.log(`\n${missed.length} live venues the searches missed: ${calls - before} asked for by id, about $${((calls - before) * USD_PER_CALL).toFixed(2)}; ${gone} no longer on Foursquare.`);
+}
+
 const mapped = [...found.values()].map(toRow).filter((m) => m !== null);
 const byAreaType = new Map<string, number>();
 for (const { row } of mapped) byAreaType.set(`${row.area_slug} ${row.type}`, (byAreaType.get(`${row.area_slug} ${row.type}`) ?? 0) + 1);
@@ -361,20 +450,7 @@ if (args["dry-run"]) {
   process.exit(0);
 }
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!url || !serviceKey) throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.");
-const db = createClient(url, serviceKey, { auth: { persistSession: false } });
-
-async function selectAll<T>(table: string, columns: string): Promise<T[]> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from(table).select(columns).range(from, from + 999);
-    if (error) throw new Error(`Reading ${table}: ${error.message}`);
-    rows.push(...(data as T[]));
-    if (data.length < 1000) return rows;
-  }
-}
+const db = database();
 
 function chunks<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
@@ -494,8 +570,8 @@ if ((await db.from("venues").select("phone").limit(1)).error?.code === "42703") 
   }
 }
 
-// Venues missing from three runs in a row have closed or dropped well down the
-// ratings. Only venues inside the boxes searched this run are judged, and only after a full run.
+// Live venues this run couldn't refresh come off the site: Foursquare no longer has them, or
+// they're no longer a kind we list. Only after a full run, and only in the areas it covered.
 let stale = 0;
 if (complete && !args.from) {
   const cutoff = new Date(runStart.getTime() - STALE_AFTER_DAYS * 86_400_000).toISOString();
@@ -505,10 +581,13 @@ if (complete && !args.from) {
     .eq("source", "foursquare")
     .eq("verified", false)
     .eq("published", true)
-    .lt("last_seen_at", cutoff)
+    .or(`last_seen_at.is.null,last_seen_at.lt.${cutoff}`)
     .in("type", runTypes);
   if (error) throw new Error(`Finding stale venues: ${error.message}`);
-  const ids = data.filter((v) => boxes.some((b) => inBox(b, v.lat, v.lng))).map((v) => v.id);
+  const ids = data.filter(inRun).map((v) => v.id);
+  if (ids.length > Math.max(20, MAX_STALE_SHARE * existing.length)) {
+    throw new Error(`${ids.length} venues couldn't be refreshed, too many to be right. None were taken off; look into it before the next run.`);
+  }
   for (const batch of chunks(ids, 200)) {
     const { error: e } = await db.from("venues").update({ published: false }).in("id", batch);
     if (e) throw new Error(`Unpublishing stale venues: ${e.message}`);
@@ -520,3 +599,6 @@ console.log(
   `\nDatabase: ${inserted} added, ${updated} refreshed, ${verifiedTouched} checked venues refreshed, ` +
     `${unpublished} closed and ${stale} stale venues unpublished, ${handles} Instagram accounts added, ${menus} menu links and ${phones} phone numbers saved.`,
 );
+
+// Tells the workflow an import really ran, so the closed check after it isn't paid for on other days.
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "imported=true\n");

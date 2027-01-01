@@ -1,9 +1,11 @@
 // Opens a venue's website in a real browser and finds where its booking button goes. It reads
 // pages and taps booking buttons, nothing else: it never types, submits a form or accepts
-// cookies, and a site that refuses it is left alone.
+// cookies, and a site that refuses it is left alone. Pages a site's robots.txt closes to bots are
+// never opened (robots.mts); where a button leads is still noted, as the address is on the button.
 
 import type { Browser, BrowserContext, Page, Request } from "playwright-core";
 import { branchWords, cleanBookingUrl, detectAllBookings, pickBranch, platformFromName, type BookingPlatform, type DetectedBooking } from "../../src/lib/booking/platforms.ts";
+import { BOT_AGENT, mayOpen } from "./robots.mts";
 
 export type Target = { id: string; slug: string; name: string; type: string; area?: string; address: string | null; website: string; /** When sister venues share its site and part of its name: the words only it has. */ tells?: string[] };
 
@@ -64,7 +66,10 @@ async function open(context: BrowserContext, link: string): Promise<{ page: Page
   page.on("close", () => context.off("request", note));
   page.on("dialog", (d) => void d.dismiss().catch(() => {}));
   try {
+    if (!(await mayOpen(link))) { await page.close(); return "asks bots to stay out"; }
     const res = await page.goto(link, { waitUntil: "domcontentloaded", timeout: PAGE_MS });
+    // A redirect can end somewhere with rules of its own.
+    if (!(await mayOpen(page.url()))) { await page.close(); return "asks bots to stay out"; }
     if (res && res.status() >= 400) { await page.close(); return `status ${res.status()}`; }
     await page.waitForLoadState("networkidle", { timeout: SETTLE_MS }).catch(() => {});
     return { page, seen };
@@ -90,7 +95,8 @@ async function saysOn(page: Page): Promise<string | undefined> {
   return undefined;
 }
 
-async function look(context: BrowserContext, v: Target): Promise<Result> {
+/** refused: addresses this session asked for and didn't open, because robots.txt says not to. */
+async function look(context: BrowserContext, v: Target, refused: string[]): Promise<Result> {
   const site = host(v.website);
   const queue = [v.website];
   const visited = new Set<string>();
@@ -144,13 +150,15 @@ async function look(context: BrowserContext, v: Target): Promise<Result> {
         const note = (p: Page) => popups.push(p);
         context.on("page", note);
         const before = page.url();
+        refused.length = 0;
         await page.evaluate((i) => document.querySelectorAll<HTMLElement>("a, button, [role=button]")[i]?.click(), b.index).catch(() => {});
         await page.waitForTimeout(SETTLE_MS);
         context.off("page", note);
         for (const p of popups) {
           await p.waitForLoadState("domcontentloaded", { timeout: 8_000 }).catch(() => {});
-          const got = await settle(p, new Set([p.url()]));
-          const to = p.url();
+          // A tab closed to bots never loads, so its address is the one it asked for.
+          const to = /^https?:/i.test(p.url()) ? p.url() : (refused.at(-1) ?? p.url());
+          const got = await settle(p, new Set([to]));
           const says = await saysOn(p);
           await p.close().catch(() => {});
           if (got) return { ...got, on: before };
@@ -160,6 +168,8 @@ async function look(context: BrowserContext, v: Target): Promise<Result> {
         }
         const got = await settle(page, seen);
         if (got) return { ...got, on: before };
+        const asked = popups.length ? undefined : refused.at(-1);
+        if (asked && bookingHosts.test(host(asked)) && !unclear) return hosted(asked, before);
         if (plainUrl(page.url()) !== plainUrl(before)) {
           if (bookingHosts.test(host(page.url())) && !unclear) return hosted(page.url(), before);
           if (host(page.url()) === host(before)) queue.unshift(page.url());
@@ -178,6 +188,7 @@ async function look(context: BrowserContext, v: Target): Promise<Result> {
 
 /** Some venues' own buttons lead to a booking page that has been taken down. A page that only refuses robots is kept. */
 async function takenDown(context: BrowserContext, link: string): Promise<boolean> {
+  if (!(await mayOpen(link))) return false;
   const page = await context.newPage();
   try {
     const res = await page.goto(link, { waitUntil: "domcontentloaded", timeout: PAGE_MS });
@@ -189,9 +200,14 @@ async function takenDown(context: BrowserContext, link: string): Promise<boolean
   }
 }
 
-async function lookAndCheck(context: BrowserContext, v: Target): Promise<Result> {
-  const found = await look(context, v);
+async function lookAndCheck(context: BrowserContext, v: Target, refused: string[]): Promise<Result> {
+  const found = await look(context, v, refused);
   return "url" in found && found.kind !== "own" && (await takenDown(context, found.url)) ? { kind: "unclear", options: [found.url] } : found;
+}
+
+/** A page of its own rather than a frame in one. A new tab has no frame yet when it first asks. */
+function isWholePage(r: Request): boolean {
+  try { return !r.frame().parentFrame(); } catch { return true; }
 }
 
 /** Where this venue's booking button goes, from a fresh browser session. */
@@ -200,14 +216,24 @@ export async function findBooking(browser: Browser, v: Target): Promise<Result> 
     locale: "en-GB",
     timezoneId: "Europe/London",
     viewport: { width: 1280, height: 900 },
-    userAgent: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version().split(".")[0]}.0.0.0 Safari/537.36 PlanMyNightsBot/1.0 (+https://www.planmynights.co.uk)`,
+    userAgent: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version().split(".")[0]}.0.0.0 Safari/537.36 ${BOT_AGENT}`,
     acceptDownloads: false,
   });
-  await context.route("**/*", (r) => (["image", "media", "font"].includes(r.request().resourceType()) ? r.abort() : r.continue()));
+  const refused: string[] = [];
+  await context.route("**/*", async (r) => {
+    const req = r.request();
+    if (["image", "media", "font"].includes(req.resourceType())) return r.abort();
+    // Covers what a tap opens, in this tab, a new one or a frame, as well as the pages we ask for.
+    if (req.isNavigationRequest() && !(await mayOpen(req.url()))) {
+      if (isWholePage(req)) refused.push(req.url());
+      return r.abort();
+    }
+    return r.continue();
+  });
   let timer: NodeJS.Timeout | undefined;
   try {
     return await Promise.race([
-      lookAndCheck(context, v),
+      lookAndCheck(context, v, refused),
       new Promise<Result>((done) => { timer = setTimeout(() => done({ kind: "failed", why: "took too long" }), VENUE_MS); }),
     ]);
   } catch (e) {

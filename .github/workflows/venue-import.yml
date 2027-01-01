@@ -1,7 +1,9 @@
-# The monthly Foursquare import (scripts/import-venues.mts) for all 30 areas: new
-# venues, refreshed hours and details, Instagram handles, and closed or stale venues
-# unpublished. About 150 Premium calls, roughly $2.80. Runs at 06:00 UTC on the 15th;
-# "Run workflow" on the Actions tab runs it by hand.
+# The Foursquare import (scripts/import-venues.mts) for all 30 areas: new venues,
+# refreshed hours and details, Instagram handles, and closed or stale venues unpublished.
+# It runs every 29 days, because Foursquare lets us keep its data for 30 without a refresh.
+# GitHub can't schedule "every 29 days", so this looks at 06:00 UTC every day and stops at
+# no cost until it's due. A failed run is tried again the next morning. About 650 Premium
+# calls, roughly $12. "Run workflow" on the Actions tab runs it there and then, due or not.
 #
 # Needs these repository secrets (Settings > Secrets and variables > Actions):
 # FOURSQUARE_API_KEY, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
@@ -10,11 +12,11 @@
 # taken off the site (scripts/check-closed.mts, D-56). That needs one more secret, and is
 # skipped without it: GOOGLE_MAPS_API_KEY, for a key with "Places API (New)" and billing on.
 
-name: Monthly venue import
+name: Venue import
 
 on:
   schedule:
-    - cron: "0 6 15 * *"
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 concurrency: venue-import
@@ -32,12 +34,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run import:venues -- --areas all
+      - id: import
+        run: npm run import:venues -- --areas all --max-calls 1000 ${{ github.event_name == 'schedule' && '--if-due' || '' }}
         env:
           FOURSQUARE_API_KEY: ${{ secrets.FOURSQUARE_API_KEY }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      - if: env.GOOGLE_MAPS_API_KEY != ''
+      - if: steps.import.outputs.imported == 'true' && env.GOOGLE_MAPS_API_KEY != ''
         run: npm run check:closed -- --apply
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}

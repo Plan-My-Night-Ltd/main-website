@@ -1,5 +1,6 @@
 // Finds venues' Instagram accounts on their own websites, for the Instagram button. Free:
 // it reads the homepage each venue already links to, and the contact page if that has none.
+// Pages a site's robots.txt closes to bots aren't read.
 //
 //   npm run find:instagram                 dry run: prints what it would save, writes nothing
 //   npm run find:instagram -- --apply      saves them
@@ -12,6 +13,7 @@
 import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { accountsIn, ownAccount } from "./lib/instagram-finder.mts";
+import { BOT_AGENT, mayOpen } from "./lib/robots.mts";
 
 const PARALLEL = 16;
 const TIMEOUT_MS = 15_000;
@@ -46,10 +48,11 @@ console.log(`${venues.length} venues with a website and no Instagram account.`);
 
 async function page(address: string): Promise<{ html: string; at: string } | null> {
   try {
+    if (!(await mayOpen(address))) return null;
     const res = await fetch(address, {
       redirect: "follow",
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "User-Agent": "PlanMyNightsBot/1.0 (+https://www.planmynights.co.uk)", Accept: "text/html" },
+      headers: { "User-Agent": BOT_AGENT, Accept: "text/html" },
     });
     if (!res.ok || !/html/i.test(res.headers.get("content-type") ?? "")) return null;
     return { html: (await res.text()).slice(0, MAX_BYTES), at: res.url };

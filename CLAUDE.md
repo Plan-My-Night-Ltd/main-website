@@ -41,7 +41,7 @@ These scripts cost money or write to the live database. Never run them without b
 | Logo | `src/components/logo.tsx` (header, footer, plan link preview); `src/components/logo-globe.webp` (All set); `src/app/icon.svg`, `favicon.ico` and `apple-icon.png` (browser tab, phone home screen) |
 | Admin area | `src/app/control-center/` |
 | Database | `supabase/migrations/` (add a new file; never edit an old one) |
-| Monthly venue import | `.github/workflows/venue-import.yml` |
+| Venue import, every 29 days | `.github/workflows/venue-import.yml`; Foursquare's data can't be kept longer than 30 days without a refresh |
 
 ## Rules
 
