@@ -9,7 +9,11 @@ permissions:
 jobs:
   look:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,10 +27,12 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      - run: npm run find:bookings -- look --limit "$(cat booking-run/limit.txt)" --parallel 12 > bookings/log.txt 2>&1 || echo "failed" >> bookings/log.txt
+      - run: |
+          node -e 'const fs=require("fs"),f="bookings/venues.json",d=JSON.parse(fs.readFileSync(f));d.venues=d.venues.filter((_,i)=>i%6===${{ matrix.part }});fs.writeFileSync(f,JSON.stringify(d))'
+          npm run find:bookings -- look --parallel 12 > bookings/log.txt 2>&1 || echo "failed" >> bookings/log.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: bookings
+          name: part-${{ matrix.part }}
           path: bookings
   keep:
     needs: look
@@ -37,7 +43,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: bookings
           path: booking-run/results
       - run: |
           git config user.name "github-actions[bot]"
