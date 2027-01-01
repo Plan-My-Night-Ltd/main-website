@@ -1,7 +1,8 @@
 # Finds the booking page of restaurants and bars that have none, by opening their own websites
-# (scripts/find-bookings.mts). Free. Runs on the 16th, the day after the venue import, and saves
-# only links that name that very venue. By hand: Actions tab > "Find booking pages" > "Run
-# workflow"; leave the box unticked to see what it finds without saving. Uses the import's secrets.
+# (scripts/find-bookings.mts). Free. Runs on the 16th of each month and saves only links that
+# name that very venue. Pages a site closes to bots (its robots.txt) aren't opened. By hand:
+# Actions tab > "Find booking pages" > "Run workflow"; leave the box unticked to see what it
+# finds without saving. Uses the import's secrets.
 # The step that opens websites isn't given the database key.
 
 name: Find booking pages
