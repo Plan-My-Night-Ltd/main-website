@@ -1,29 +1,43 @@
-# Temporary: runs the recommendation test on the live venue data. Reads only.
-name: Recommendation test (temporary)
+# Temporary: looks at venues' own booking pages. No database key; saves nothing.
+name: Booking pages (temporary)
 on:
   push:
     branches: [booking-run]
-    paths: [booking-run/eval.txt]
+    paths: [booking-run/own.txt]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  test:
+  look:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run eval:plans -- --record > booking-run/eval-log.txt 2>&1 || echo failed >> booking-run/eval-log.txt
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - run: node booking-run/own-pages.mts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: own
+          path: booking-run/own-results.json
+  keep:
+    needs: look
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: own
+          path: booking-run
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add booking-run docs
-          git commit -m "Tested"
+          git add booking-run/own-results.json
+          git commit -m "Own pages looked at"
           git push
