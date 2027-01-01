@@ -52,7 +52,7 @@ export function bookingTarget(venue: Venue): BookingTarget {
   const platform = venue.bookingPlatform;
 
   if (venue.bookingUrl) {
-    const label = tickets ? "See tickets" : "Check availability";
+    const label = tickets ? "Check tickets" : "Check availability";
     return { href: venue.bookingUrl, label, kind: "book", platform };
   }
   if (venue.websiteUrl) {
@@ -89,7 +89,7 @@ export function isWalkIn(venue: Venue, stop: Slot, answers: Pick<Answers, "walkI
 export type StopBooking = Omit<BookingTarget, "kind"> & {
   kind: BookingTarget["kind"] | "phone";
   card: string; // the button on the stop card
-  sheet: string; // the main button in the venue pop-up, with the time when it's about a table
+  sheet: string; // the main button in the venue pop-up, with the time they arrive
   sure: boolean; // false when we don't know whether they take bookings
 };
 
@@ -105,17 +105,18 @@ export function stopBooking(venue: Venue, night?: BookingNight): StopBooking | n
   if (known === "walk-in") return null;
   const club = venue.type === "club";
   const sure = known === "takes-bookings";
+  // The pop-up shows the time nowhere else, so its button says it wherever it leads.
+  const at = night ? ` for ${friendlyTime(clock(night.arrive))}` : "";
   const to = (href: string, kind: StopBooking["kind"], card: string, sheet = card): StopBooking => ({ href, kind, label: card, card, sheet, sure });
   if (venue.bookingUrl) {
     const href = prefilled(venue.bookingUrl, venue.bookingPlatform, night);
-    const sheet = night ? `Check availability for ${friendlyTime(clock(night.arrive))}` : "Check availability";
-    return { ...to(href, "book", club ? "See tickets" : "Check availability", club ? "See tickets on their website" : sheet), platform: venue.bookingPlatform };
+    return { ...to(href, "book", club ? "Check tickets" : "Check availability", club ? `Check tickets${at || " on their website"}` : `Check availability${at}`), platform: venue.bookingPlatform };
   }
   if (venue.websiteUrl) {
-    if (club) return to(venue.websiteUrl, "website", "See tickets", "See tickets on their website");
-    return to(venue.websiteUrl, "website", "Check their website");
+    if (club) return to(venue.websiteUrl, "website", "Check tickets", `Check tickets${at || " on their website"}`);
+    return to(venue.websiteUrl, "website", "Check their website", `Check their website${at}`);
   }
-  if (venue.phone) return to(`tel:${venue.phone.replace(/[^+\d]/g, "")}`, "phone", "Call to check");
+  if (venue.phone) return to(`tel:${venue.phone.replace(/[^+\d]/g, "")}`, "phone", "Call to check", `Call to check${at}`);
   return to(mapsSearch(venue), "maps", sure ? "Find their number" : "Look them up");
 }
 
