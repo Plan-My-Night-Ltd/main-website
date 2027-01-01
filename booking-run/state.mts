@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
-const slugs: string[] = JSON.parse(readFileSync("booking-run/checked.json", "utf8")).map((l: { slug: string }) => l.slug);
+const slugs: string[] = ["booking-run/checked.json", "booking-run/own-checked.json"].flatMap((f) => JSON.parse(readFileSync(f, "utf8")).map((l: { slug: string }) => l.slug));
 const rows: unknown[] = [];
 for (let i = 0; i < slugs.length; i += 50) {
   const { data, error } = await db.from("venues").select("slug, type, booking_url, booking_platform, booking_platform_id, accepts_reservations").in("slug", slugs.slice(i, i + 50));
