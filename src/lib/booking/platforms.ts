@@ -156,10 +156,18 @@ export function cleanBookingUrl(raw: string): string {
     const url = new URL(raw);
     if (/(^|\.)google\.[a-z.]+$/.test(url.hostname)) url.search = "";
     for (const key of [...url.searchParams.keys()]) if (trackingParam.test(key)) url.searchParams.delete(key);
-    return url.toString();
+    return standalone(url.toString());
   } catch {
     return raw;
   }
+}
+
+/**
+ * ResDiary's booking box as a page of its own. A link copied from a venue's site often says
+ * includeJquery=false, as that site brings its own copy, and opens blank without it.
+ */
+export function standalone<T extends string | undefined>(link: T): T {
+  return (link && /\/\/booking\.resdiary\.com\/widget\//i.test(link) ? link.replace(/includeJquery=false/i, "includeJquery=true") : link) as T;
 }
 
 /** Google's "Reserve a table" provider name ("OpenTable", "SevenRooms", ...) as a platform. */
