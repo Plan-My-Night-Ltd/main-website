@@ -36,7 +36,7 @@ This is the contract the engine owes the guest. **Must** = never broken (when no
 | Area | Every stop in the chosen neighbourhood. For Anywhere central, one cluster of stops. | Same street or Tube between stops. | Every stop within 1.3 km of the centre, nearer ranking higher; a note when it has to look wider. Area *labels* still come from the nearest area centre (Mayfair venues show as Carnaby). ✓ engine, ✗ labels |
 | Getting around | Each leg ≤ 10 min walking, ≤ 15 min by Tube or cab. The time is shown for the mode chosen. | | Hops up to 0.8/2/3 km. Cab legs show as cab (walk only next door). ~ |
 | Who's coming | Date: somewhere you can talk, not loud. Just me: bar seating, not a group-booking bar. Celebration: a sense of occasion, takes bookings. Work: bookable for groups. | Matching tags. | Tags only add points, and the tags are unreliable (L-004). ✗ |
-| Party size | 6 or more: takes bookings and has room. | | Booking data only nudges the score. Known for 563 of 2,860 venues. ✗ |
+| Party size | 6 or more: takes bookings and has room. | | Booking data only nudges the score. Booking links known for 694 venues (1 Jan 2027). ✗ |
 | Kind of night | The stops asked for, in order. | | ✓ |
 | Budget | Price band = the level chosen (one below only when nothing at the level fits). | | ✓ The exact level when any fits. 469 venues have no price at all. |
 | Energy | Chilled = conversation level. Pub = a proper pub. Dancing = a DJ or dance floor at the late stop. | | Tags only. ~ |
