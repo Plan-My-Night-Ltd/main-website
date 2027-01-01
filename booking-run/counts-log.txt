@@ -1,9 +1,0 @@
-file:///home/runner/work/main-website/main-website/booking-run/counts.mts:7
-  if (error) throw new Error(error.message);
-                   ^
-
-Error: column venues.website does not exist
-    at file:///home/runner/work/main-website/main-website/booking-run/counts.mts:7:20
-    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
-
-Node.js v24.24.0
