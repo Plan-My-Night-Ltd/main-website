@@ -1,5 +1,0 @@
-
-> planmynights-web@0.1.0 find:bookings
-> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/find-bookings.mts save --kinds platform,hosted
-
-233 of 233 booking pages saved.

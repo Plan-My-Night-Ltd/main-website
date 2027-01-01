@@ -1,31 +1,25 @@
-# Temporary: runs the recommendation test on the live venue data. Reads only.
-name: Recommendation test (temporary)
+# Temporary, on this branch only: says which keys GitHub holds. Yes or no, never the key itself.
+name: Which keys are set (temporary)
 on:
   push:
     branches: [booking-run]
-    paths: [booking-run/ages.txt]
+    paths: [booking-run/keys.txt]
 permissions:
   contents: write
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: |
-          node booking-run/ages.mts > booking-run/ages-log.txt 2>&1 || true
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      - run: |
+      - env:
+          FOURSQUARE: ${{ secrets.FOURSQUARE_API_KEY != '' }}
+          GOOGLE: ${{ secrets.GOOGLE_MAPS_API_KEY != '' }}
+          SUPABASE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        run: |
+          printf 'foursquare %s\ngoogle %s\nsupabase %s\n' "$FOURSQUARE" "$GOOGLE" "$SUPABASE" > booking-run/keys-log.txt
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add booking-run
-          git commit -m "Data ages"
+          git add booking-run/keys-log.txt
+          git commit -m "Which keys are set"
           git push
