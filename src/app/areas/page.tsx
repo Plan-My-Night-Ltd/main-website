@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
 import { AreaTile } from "@/components/area-tile";
 import { regionLabel } from "@/lib/data/areas";
-import { shownAreas, venueCountsByArea } from "@/lib/venues";
+import { shownAreas } from "@/lib/venues";
 
 export const metadata: Metadata = {
   title: "London areas for a night out",
   description: "Where to eat, drink and dance in London, area by area.",
 };
 
-export const revalidate = 3600;
-
-export default async function AreasPage() {
+export default function AreasPage() {
   const areas = shownAreas();
-  const counts = await venueCountsByArea();
   return (
     <div className="mx-auto max-w-7xl px-4 pt-16 sm:px-8 sm:pt-24">
       <h1 className="max-w-3xl text-display font-light text-balance">London, area by area</h1>
@@ -24,18 +21,11 @@ export default async function AreasPage() {
           <ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {areas
               .filter((a) => a.region === region)
-              .map((a) => {
-                const count = counts.get(a.slug) ?? 0;
-                return (
-                  <li key={a.slug}>
-                    <AreaTile
-                      area={a}
-                      note={count > 0 ? `${count} places` : undefined}
-                      sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-                    />
-                  </li>
-                );
-              })}
+              .map((a) => (
+                <li key={a.slug}>
+                  <AreaTile area={a} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw" />
+                </li>
+              ))}
           </ul>
         </section>
       ))}

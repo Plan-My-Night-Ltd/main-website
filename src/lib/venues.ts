@@ -285,18 +285,6 @@ export async function venuesInArea(areaSlug: string, perType = 12): Promise<Venu
   return lists.flat();
 }
 
-export async function venueCountsByArea(): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
-  if (usingSampleData) {
-    for (const v of sampleVenues) counts.set(v.areaSlug, (counts.get(v.areaSlug) ?? 0) + 1);
-    return counts;
-  }
-  const { data, error } = await db().from("area_venue_counts").select("area_slug, venues");
-  if (error) fail("venue counts", error);
-  for (const row of data) counts.set(shownArea(row.area_slug), (counts.get(shownArea(row.area_slug)) ?? 0) + row.venues);
-  return counts;
-}
-
 // How many venues per stop come back from the database for build.ts to filter and rank.
 const candidatesPerStop = 100;
 
