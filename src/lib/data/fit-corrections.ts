@@ -5,6 +5,11 @@ import type { VenueFit } from "@/lib/plan/fit";
 export const fitCorrections: Record<string, Partial<VenueFit>> = {
   "bar-remo": { chilled: 0, buzzy: 2 }, // loud and busy on Regent St
   "the-social": { rnb_hiphop: 1 }, // R&B nights not confirmed
+  // Regular R&B and hip-hop nights in their own or ticket sites' listings, 1 Jan 2027 (L-026).
+  "trapeze-bar": { rnb_hiphop: 2 }, // every Friday and Saturday
+  lighthouse: { rnb_hiphop: 2 }, // every Friday
+  "zoo-bar-and-club": { rnb_hiphop: 2 }, // with house and pop
+  "the-reign": { rnb_hiphop: 2 }, // hip-hop and pop
   "the-coburg-bar": { bookings: "walk-in" },
   "the-williams-ale-and-cider-house": { chain: true, hidden: 0 },
   "the-porterhouse": { live_music: 1 }, // not on most nights
