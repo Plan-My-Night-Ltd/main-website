@@ -1,9 +1,9 @@
-# Temporary, on this branch only: says which keys GitHub holds. Yes or no, never the key itself.
-name: Which keys are set (temporary)
+# Temporary, on this branch only: counts venues. Reads only.
+name: Venue counts (temporary)
 on:
   push:
     branches: [booking-run]
-    paths: [booking-run/keys.txt]
+    paths: [booking-run/counts.txt]
 permissions:
   contents: write
 jobs:
@@ -12,14 +12,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - env:
-          FOURSQUARE: ${{ secrets.FOURSQUARE_API_KEY != '' }}
-          GOOGLE: ${{ secrets.GOOGLE_MAPS_API_KEY != '' }}
-          SUPABASE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
-        run: |
-          printf 'foursquare %s\ngoogle %s\nsupabase %s\n' "$FOURSQUARE" "$GOOGLE" "$SUPABASE" > booking-run/keys-log.txt
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node booking-run/counts.mts > booking-run/counts-log.txt 2>&1 || true
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add booking-run/keys-log.txt
-          git commit -m "Which keys are set"
+          git add booking-run/counts-log.txt
+          git commit -m "Venue counts"
           git push
