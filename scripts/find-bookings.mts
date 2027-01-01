@@ -9,14 +9,12 @@
 //
 // Three steps so that only list and save, which open no websites, hold the database key. Save never
 // replaces a link, and by default saves only "platform": a link that names this very venue.
-// Hand-checked links go in src/lib/data/booking-corrections.ts.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright-core";
 import { areas } from "../src/lib/data/areas.ts";
-import { bookingCorrections } from "../src/lib/data/booking-corrections.ts";
 import { closedVenues } from "../src/lib/data/closed-venues.ts";
 import { deadLinks } from "../src/lib/data/dead-links.ts";
 import { fitCorrections } from "../src/lib/data/fit-corrections.ts";
@@ -71,7 +69,7 @@ async function list() {
   for (const r of rows) {
     if (closedVenues.has(r.slug)) continue;
     const why =
-      r.booking_url || bookingCorrections[r.slug] ? "has a booking page"
+      r.booking_url ? "has a booking page"
       : r.accepts_reservations === false || fitCorrections[r.slug]?.bookings === "walk-in" ? "walk-in only"
       : !r.website_url ? "no website saved"
       : dead.has(r.website_url) ? "website is a dead link"
@@ -131,7 +129,7 @@ async function save() {
   let saved = 0;
   for (const l of lines) {
     const update = { booking_url: l.url, booking_platform: l.platform, booking_platform_id: l.platformId, ...(l.kind === "own" ? {} : { accepts_reservations: true }) };
-    const { data, error } = await db.from("venues").update(update).eq("id", l.id).is("booking_url", null).select("id");
+    const { data, error } = await db.from("venues").update(update).eq("slug", l.slug).is("booking_url", null).select("id");
     if (error) throw new Error(`Saving ${l.name}: ${error.message}`);
     saved += data.length;
   }

@@ -33,7 +33,7 @@ These scripts cost money or write to the live database. Never run them without b
 | Choosing venues | `src/lib/plan/build.ts`, `src/lib/venues.ts`, `src/lib/ai/curate.ts` |
 | Plan chat | `src/components/plan-chat.tsx`, `src/lib/ai/chat.ts` |
 | AI models and daily limits | `src/lib/ai/config.ts` |
-| Booking links | `src/lib/booking/`; hand-checked ones in `src/lib/data/booking-corrections.ts`; the monthly search is `scripts/find-bookings.mts` |
+| Booking links | `src/lib/booking/`; the links are in the database (`venues.booking_url`) and the monthly search for missing ones is `scripts/find-bookings.mts` |
 | Sign-up and sign-in | `src/components/auth-form.tsx`, `src/app/auth/callback/route.ts` |
 | Colours, type sizes, phone nav height | `src/app/globals.css` |
 | Button styles | `src/components/ui.ts` |

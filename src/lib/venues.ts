@@ -2,7 +2,6 @@ import { cache } from "react";
 import { isBookingPlatform } from "@/lib/booking/platforms";
 import { areas, labelsIn, shownArea, shownAreaSlugs } from "@/lib/data/areas";
 import { closedVenues } from "@/lib/data/closed-venues";
-import { bookingCorrections } from "@/lib/data/booking-corrections";
 import { deadLinks } from "@/lib/data/dead-links";
 import { sampleVenues } from "@/lib/data/sample-venues";
 import { londonToday, weekdayOf } from "@/lib/format";
@@ -606,7 +605,6 @@ function toVenue(r: VenueRow): Venue {
   const aiTagged = r.ai_tagged_at != null;
   const fit = usingFit() ? fits.get(r.slug)?.fit : undefined;
   const fromFit = fit && tagsFromFit(fit);
-  const checked = bookingCorrections[r.slug];
   const ai = fit ? { ...judgementFromFit(fit), ...(r.cuisine ? { cuisine: undefined } : {}) } : aiTagged ? judgement(r) : undefined;
   // A chain is never a hidden gem (L-004), whatever a keyword rule said.
   const vibes = tagsOf(r.vibe_tags, r.auto_vibe_tags, fromFit?.vibes ?? r.ai_tags, Boolean(fit) || aiTagged).filter((t) => !(t === "hidden" && ai?.chain));
@@ -638,8 +636,8 @@ function toVenue(r: VenueRow): Venue {
     cuisine: r.cuisine ?? (r.type === "restaurant" ? cuisineFrom(r.fsq_categories) : undefined),
     dressCode: r.dress_code ?? undefined,
     doorPolicy: r.door_policy ?? undefined,
-    bookingUrl: checked?.url ?? working(r.booking_url),
-    bookingPlatform: checked ? checked.platform : isBookingPlatform(r.booking_platform) ? r.booking_platform : undefined,
+    bookingUrl: working(r.booking_url),
+    bookingPlatform: isBookingPlatform(r.booking_platform) ? r.booking_platform : undefined,
     // A walk-in someone has checked beats what Google says (L-008).
     acceptsReservations: fitCorrections[r.slug]?.bookings === "walk-in" ? false : (r.accepts_reservations ?? undefined),
     popularTimes: r.popular_times ?? undefined,
