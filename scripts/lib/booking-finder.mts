@@ -3,9 +3,9 @@
 // cookies, and a site that refuses it is left alone.
 
 import type { Browser, BrowserContext, Page, Request } from "playwright-core";
-import { cleanBookingUrl, detectAllBookings, pickBranch, platformFromName, type BookingPlatform, type DetectedBooking } from "../../src/lib/booking/platforms.ts";
+import { branchWords, cleanBookingUrl, detectAllBookings, pickBranch, platformFromName, type BookingPlatform, type DetectedBooking } from "../../src/lib/booking/platforms.ts";
 
-export type Target = { id: string; slug: string; name: string; type: string; area?: string; address: string | null; website: string };
+export type Target = { id: string; slug: string; name: string; type: string; area?: string; address: string | null; website: string; /** When sister venues share its site and part of its name: the words only it has. */ tells?: string[] };
 
 export type Found = {
   /** platform: this venue's page on OpenTable and the like. hosted: another booking system's page. own: a booking page on its own site. */
@@ -30,7 +30,7 @@ const notTable = /gift|voucher|event|part(y|ies)|private|hire|christmas|xmas|new
 const ownBookingPath = /\/(book|book-now|book-online|book-a-table|book-table|booking|bookings|reserve|reserve-a-table|reservation|reservations|table-bookings?|make-a-(booking|reservation))(\.html?|\.php)?\/?$/i;
 
 // Booking systems with no id we can read. The page the button opens is saved as it is.
-const bookingHosts = /(^|\.)(opentable\.[a-z.]+|sevenrooms\.com|resy\.com|resdiary\.com|exploretock\.com|thefork\.[a-z.]+|designmynight\.com|quandoo\.[a-z.]+|tablein\.com|eveve\.com|favouritetable\.com|dojo\.app|zonal\.co\.uk|tablepath\.com|mozrest\.com|superbexperience\.com|nowbookit\.com|tablecheck\.com|tableagent\.com|simpleerb\.com|guestplan\.com|liveres\.co\.uk|bookatable\.[a-z.]+|stampede\.ai|walkup\.co|useyourlocal\.com)$/i;
+const bookingHosts = /(^|\.)(opentable\.[a-z.]+|sevenrooms\.com|resy\.com|resdiary\.com|exploretock\.com|thefork\.[a-z.]+|bookings\.designmynight\.com|quandoo\.[a-z.]+|tablein\.com|eveve\.com|favouritetable\.com|dojo\.app|zonal\.co\.uk|tablepath\.com|mozrest\.com|superbexperience\.com|nowbookit\.com|tablecheck\.com|tableagent\.com|simpleerb\.com|guestplan\.com|liveres\.co\.uk|bookatable\.[a-z.]+|stampede\.ai|walkup\.co|useyourlocal\.com)$/i;
 
 const host = (link: string) => { try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const secure = (link: string) => cleanBookingUrl(link).replace(/^http:/i, "https:");
@@ -198,4 +198,27 @@ export async function findBooking(browser: Browser, v: Target): Promise<Result> 
     clearTimeout(timer);
     await context.close().catch(() => {});
   }
+}
+
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Whether a link is surely this venue's, good enough to save unread. Hotels link their other
+ * restaurants and groups their other branches, so a named id must share a word with the venue's
+ * name, and a group's link (or the page it was on) must also say which branch.
+ */
+export function surelyTheirs(v: Target, found: Found): boolean {
+  const id = squash(found.platformId ?? found.url);
+  const says = (words: string[], text: string) => words.some((w) => text.includes(w));
+  if (/[a-z]/.test(id) && !says(branchWords(v.name), id)) return false;
+  if (!v.tells) return true;
+  const which = [...v.tells, ...branchWords(v.area ?? ""), ...branchWords(v.address ?? "").filter((w) => !/\d/.test(w))];
+  return says(which, id) || says(which, squash(found.on.replace(/^https?:\/\/[^/]+/, "")));
+}
+
+/** For a venue whose site other venues share: the words in its name that those with a similar name lack. */
+export function tellsApart(name: string, others: string[]): string[] | undefined {
+  const words = branchWords(name);
+  const sisters = others.map(branchWords).filter((o) => o.some((w) => words.includes(w)));
+  return sisters.length ? words.filter((w) => !sisters.some((o) => o.includes(w))) : undefined;
 }

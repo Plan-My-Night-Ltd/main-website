@@ -20,7 +20,7 @@ There are no unit tests. Lint, the type check and the build are the checks for e
 
 Without Supabase keys, `npm run dev` shows sample venues with sign-in switched off, which is enough for most design and copy work. `eval:plans` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. If a task needs any other key, say so and stop.
 
-These scripts cost money or write to the live database. Never run them without being asked: `import:venues`, `tag:venues`, `score:venues`, `enrich:booking`, `fetch:instagram`, `find:instagram -- --apply`, `check:closed -- --apply`.
+These scripts cost money or write to the live database. Never run them without being asked: `import:venues`, `tag:venues`, `score:venues`, `enrich:booking`, `fetch:instagram`, `find:instagram -- --apply`, `find:bookings -- save`, `check:closed -- --apply`.
 
 ## Where things are
 
@@ -33,7 +33,7 @@ These scripts cost money or write to the live database. Never run them without b
 | Choosing venues | `src/lib/plan/build.ts`, `src/lib/venues.ts`, `src/lib/ai/curate.ts` |
 | Plan chat | `src/components/plan-chat.tsx`, `src/lib/ai/chat.ts` |
 | AI models and daily limits | `src/lib/ai/config.ts` |
-| Booking links | `src/lib/booking/` |
+| Booking links | `src/lib/booking/`; hand-checked ones in `src/lib/data/booking-corrections.ts`; the monthly search is `scripts/find-bookings.mts` |
 | Sign-up and sign-in | `src/components/auth-form.tsx`, `src/app/auth/callback/route.ts` |
 | Colours, type sizes, phone nav height | `src/app/globals.css` |
 | Button styles | `src/components/ui.ts` |

@@ -98,7 +98,7 @@ export function detectAllBookings(html: string): DetectedBooking[] {
 // Words that say nothing about which branch a link is for.
 const genericWord = /^(the|and|london|street|road|lane|place|square|restaurant|restaurants|bar|kitchen|reservations?|booking|book|table|www|com|http|https)$/;
 
-function branchWords(text: string): string[] {
+export function branchWords(text: string): string[] {
   return text
     .normalize("NFKD")
     .toLowerCase()
@@ -114,7 +114,7 @@ const placeNames = [
   "brixton", "borough", "bankside", "bermondsey", "peckham", "clapham", "southbank", "camden", "islington",
   "kingscross", "hampstead", "stokenewington", "city", "westend", "waterloo", "battersea", "canarywharf",
   "spitalfields", "londonbridge", "piccadilly", "westfield", "richmond", "wimbledon", "stratford", "greenwich",
-  "paddington", "euston", "holborn", "bloomsbury", "exmouthmarket", "seven dials", "sevendials", "tottenhamctrd",
+  "paddington", "euston", "ealing", "angel", "stalbans", "holborn", "bloomsbury", "exmouthmarket", "seven dials", "sevendials", "tottenhamctrd",
   "manchester", "birmingham", "edinburgh", "glasgow", "bristol", "leeds", "liverpool", "brighton", "cambridge",
   "oxford", "newcastle", "dubai", "newyork", "nyc", "paris", "geneva", "miami", "doha", "riyadh", "bicester",
 ].map((p) => p.replace(/\s/g, ""));

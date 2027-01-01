@@ -20,7 +20,7 @@ import { bookingCorrections } from "../src/lib/data/booking-corrections.ts";
 import { closedVenues } from "../src/lib/data/closed-venues.ts";
 import { deadLinks } from "../src/lib/data/dead-links.ts";
 import { fitCorrections } from "../src/lib/data/fit-corrections.ts";
-import { findBooking, type Found, type Result, type Target } from "./lib/booking-finder.mts";
+import { findBooking, surelyTheirs, tellsApart, type Found, type Result, type Target } from "./lib/booking-finder.mts";
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
@@ -62,6 +62,9 @@ async function list() {
     if (data.length < 1000) break;
   }
   const dead = new Set(deadLinks);
+  const site = (link: string | null) => { try { return new URL(link!).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  const onSite = new Map<string, Row[]>();
+  for (const r of rows) onSite.set(site(r.website_url), [...(onSite.get(site(r.website_url)) ?? []), r]);
   const tally = new Map<string, number>();
   const count = (k: string) => tally.set(k, (tally.get(k) ?? 0) + 1);
   const venues: Target[] = [];
@@ -75,7 +78,7 @@ async function list() {
       : "to check";
     count(`${r.type}: ${why}`);
     if (why !== "to check" || r.type === "club") continue;
-    venues.push({ id: r.id, slug: r.slug, name: r.name, type: r.type, area: areas.find((a) => a.slug === r.area_slug)?.name, address: r.address, website: r.website_url! });
+    venues.push({ id: r.id, slug: r.slug, name: r.name, type: r.type, area: areas.find((a) => a.slug === r.area_slug)?.name, address: r.address, website: r.website_url!, tells: tellsApart(r.name, onSite.get(site(r.website_url))!.filter((o) => o !== r).map((o) => o.name)) });
   }
   const taken = rows.filter((r) => r.booking_platform_id).map((r) => `${r.booking_platform}:${r.booking_platform_id}`);
   mkdirSync(args.dir!, { recursive: true });
@@ -85,12 +88,14 @@ async function list() {
   console.log(`\n${venues.length} restaurants and bars to check.`);
 }
 
-/** A link two venues share can't be both of theirs: a group's site opens the same branch for all. */
-function dropShared(lines: Line[], taken: string[]): Line[] {
+/** Leaves out links that may be somewhere else's: two venues can't share one, and see surelyTheirs(). */
+function onlySure(lines: Line[], venues: Target[], taken: string[]): Line[] {
+  const venue = new Map(venues.map((v) => [v.id, v]));
   const key = (l: Line) => (l.kind === "platform" ? `${l.platform}:${l.platformId ?? l.url}` : l.kind === "hosted" || l.kind === "own" ? l.url.toLowerCase().replace(/\/$/, "") : "");
   const uses = new Map<string, number>(taken.map((t) => [t, 1]));
   for (const l of lines) if (key(l)) uses.set(key(l), (uses.get(key(l)) ?? 0) + 1);
-  return lines.map((l) => (key(l) && uses.get(key(l))! > 1 ? { id: l.id, slug: l.slug, name: l.name, type: l.type, area: l.area, kind: "unclear", options: [(l as Found).url] } : l));
+  const unsure = (l: Line) => uses.get(key(l))! > 1 || (l.kind === "platform" && !surelyTheirs(venue.get(l.id)!, l));
+  return lines.map((l) => (key(l) && unsure(l) ? { id: l.id, slug: l.slug, name: l.name, type: l.type, area: l.area, kind: "unclear", options: [(l as Found).url] } : l));
 }
 
 async function look() {
@@ -111,7 +116,7 @@ async function look() {
   }
   await Promise.all(Array.from({ length: Number(args.parallel) }, worker));
   await browser.close();
-  const done = dropShared(lines, taken).sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+  const done = onlySure(lines, venues, taken).sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
   write(foundFile, done);
   const tally = new Map<string, number>();
   for (const l of done) tally.set(`${l.type}: ${l.kind}`, (tally.get(`${l.type}: ${l.kind}`) ?? 0) + 1);

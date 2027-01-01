@@ -5,6 +5,7 @@ import type { BookingPlatform } from "@/lib/booking/platforms";
 export const bookingCorrections: Record<string, { url: string; platform?: BookingPlatform }> = {
   // OpenTable lists it at 23 Catherine Street under the id its own booking page uses (Varun, 1 Jan 2027).
   "opera-tavern": { url: "https://www.opentable.co.uk/restaurant/profile/164511", platform: "opentable" },
-  // Takes bookings through its own page. No OpenTable listing found (1 Jan 2027).
-  "the-lucky-pig-cocktail-bar": { url: "https://www.theluckypig.co.uk/reservations" },
+  // Books through DesignMyNight; its own reservations page is an email address and a phone
+  // number. No OpenTable listing found (1 Jan 2027).
+  "the-lucky-pig-cocktail-bar": { url: "https://www.designmynight.com/london/bars/fitzrovia/the-lucky-pig", platform: "designmynight" },
 };
