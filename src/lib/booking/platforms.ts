@@ -33,7 +33,7 @@ const patterns: Pattern[] = [
   { platform: "opentable", re: new RegExp(`(?:https?:)?//(?:www\\.)?opentable\\.(?:co\\.uk|com|ie)/r/([a-z0-9-]+)${urlChars}*`, "i"), id: (m) => m[1].toLowerCase() },
   { platform: "opentable", re: new RegExp(`(?:https?:)?//(?:www\\.|widget\\.)?opentable\\.(?:co\\.uk|com|ie)/${urlChars}*?[?&;](?:rid|restref)=(\\d+)${urlChars}*`, "i"), id: (m) => m[1], url: (m) => `https://www.opentable.co.uk/restaurant/profile/${m[1]}` },
   { platform: "opentable", re: new RegExp(`(?:https?:)?//(?:www\\.)?opentable\\.(?:co\\.uk|com|ie)/restaurant/profile/(\\d+)${urlChars}*`, "i"), id: (m) => m[1] },
-  { platform: "sevenrooms", re: new RegExp(`(?:https?:)?//(?:www\\.)?sevenrooms\\.com/(?:reservations|explore)/([a-z0-9_-]+)${urlChars}*`, "i"), id: (m) => m[1].toLowerCase(), url: (m) => sevenRoomsUrl(m[1]) },
+  { platform: "sevenrooms", re: new RegExp(`(?:https?:)?//(?:www\\.|(eu)\\.)?sevenrooms\\.com/(?:reservations|explore)/([a-z0-9_-]+)${urlChars}*`, "i"), id: (m) => m[2].toLowerCase(), url: (m) => sevenRoomsUrl(m[2], m[1]) },
   { platform: "resy", re: new RegExp(`(?:https?:)?//(?:www\\.)?resy\\.com/cities/([a-z-]+)/(?:venues/)?([a-z0-9-]+)${urlChars}*`, "i"), id: (m) => `${m[1]}/${m[2]}`.toLowerCase() },
   { platform: "resdiary", re: new RegExp(`(?:https?:)?//(?:booking\\.|www\\.)?resdiary\\.com/(?:widget/[a-z]+/|restaurant/)([a-z0-9_-]+)(?:/(\\d+))?${urlChars}*`, "i"), id: (m) => (m[2] ? `${m[1]}/${m[2]}` : m[1]) },
   { platform: "tock", re: new RegExp(`(?:https?:)?//(?:www\\.)?exploretock\\.com/([a-z0-9-]+)${urlChars}*`, "i"), id: (m) => m[1].toLowerCase() },
@@ -44,9 +44,10 @@ const patterns: Pattern[] = [
 
 // SevenRooms' plain booking page for a venue: the one its own widget opens, and
 // the one that reads date, party_size and start_time. Saved links often carry an
-// old date or a private-dining path, so they're rebuilt from the id.
-function sevenRoomsUrl(id: string): string {
-  return `https://www.sevenrooms.com/explore/${id.toLowerCase()}/reservations/create/search`;
+// old date or a private-dining path, so they're rebuilt from the id. Venues on its
+// European system (eu.sevenrooms.com) stay there.
+function sevenRoomsUrl(id: string, region = "www"): string {
+  return `https://${region.toLowerCase()}.sevenrooms.com/explore/${id.toLowerCase()}/reservations/create/search`;
 }
 
 /** The first booking-platform link in a URL or a page's HTML, most specific platform first. */
@@ -78,7 +79,7 @@ export function detectAllBookings(html: string): DetectedBooking[] {
     const branches = d.platform === "sevenrooms" ? /[?&]venues=([^&]+)/.exec(m[0])?.[1] : undefined;
     if (branches) {
       for (const id of decodeURIComponent(branches).split(",").map((b) => b.trim().toLowerCase()).filter(Boolean)) {
-        if (!notASlug.test(id)) found.set(`sevenrooms:${id}`, { platform: "sevenrooms", id, url: sevenRoomsUrl(id) });
+        if (!notASlug.test(id)) found.set(`sevenrooms:${id}`, { platform: "sevenrooms", id, url: sevenRoomsUrl(id, /\/\/eu\./i.test(m[0]) ? "eu" : undefined) });
       }
     } else {
       found.set(`${d.platform}:${d.id ?? d.url}`, d);
@@ -97,7 +98,7 @@ export function detectAllBookings(html: string): DetectedBooking[] {
 // Words that say nothing about which branch a link is for.
 const genericWord = /^(the|and|london|street|road|lane|place|square|restaurant|restaurants|bar|kitchen|reservations?|booking|book|table|www|com|http|https)$/;
 
-function branchWords(text: string): string[] {
+export function branchWords(text: string): string[] {
   return text
     .normalize("NFKD")
     .toLowerCase()
@@ -113,7 +114,7 @@ const placeNames = [
   "brixton", "borough", "bankside", "bermondsey", "peckham", "clapham", "southbank", "camden", "islington",
   "kingscross", "hampstead", "stokenewington", "city", "westend", "waterloo", "battersea", "canarywharf",
   "spitalfields", "londonbridge", "piccadilly", "westfield", "richmond", "wimbledon", "stratford", "greenwich",
-  "paddington", "euston", "holborn", "bloomsbury", "exmouthmarket", "seven dials", "sevendials", "tottenhamctrd",
+  "paddington", "euston", "ealing", "angel", "stalbans", "holborn", "bloomsbury", "exmouthmarket", "seven dials", "sevendials", "tottenhamctrd",
   "manchester", "birmingham", "edinburgh", "glasgow", "bristol", "leeds", "liverpool", "brighton", "cambridge",
   "oxford", "newcastle", "dubai", "newyork", "nyc", "paris", "geneva", "miami", "doha", "riyadh", "bicester",
 ].map((p) => p.replace(/\s/g, ""));

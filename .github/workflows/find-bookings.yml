@@ -1,0 +1,47 @@
+# Finds the booking page of restaurants and bars that have none, by opening their own websites
+# (scripts/find-bookings.mts). Free. Runs on the 16th, the day after the venue import, and saves
+# only links that name that very venue. By hand: Actions tab > "Find booking pages" > "Run
+# workflow"; leave the box unticked to see what it finds without saving. Uses the import's secrets.
+# The step that opens websites isn't given the database key.
+
+name: Find booking pages
+
+on:
+  schedule:
+    - cron: "0 6 16 * *"
+  workflow_dispatch:
+    inputs:
+      save:
+        description: "Save what it finds to the live venue list"
+        type: boolean
+        default: false
+
+concurrency: venue-import
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: List the venues with no booking page
+        run: npm run find:bookings -- list
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Look on their websites
+        run: npm run find:bookings -- look
+      - name: Save the links
+        if: github.event_name == 'schedule' || inputs.save
+        run: npm run find:bookings -- save
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
